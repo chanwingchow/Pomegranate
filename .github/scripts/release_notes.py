@@ -106,7 +106,6 @@ def main():
               '- Windows：`windows-x64.msi` 为安装包；`windows-x64-portable.zip` 为免安装包，解压后运行目录中的 EXE，请保留所有附带文件。',
               '- macOS：`macos-arm64.dmg`，适用于 Apple Silicon；当前未配置 Developer ID 签名和公证。',
               '- Linux：`linux-x64.deb`。',
-              '- iOS：`ios-simulator-arm64.zip` 仅用于 Apple Silicon 上的模拟器，不能安装到 iPhone。',
               '- `SHA256SUMS.txt` 可用于校验下载文件。', '']
     Path(args.output).write_text('\n'.join(notes), encoding='utf-8')
 

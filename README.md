@@ -54,10 +54,6 @@
 - <code>Pomegranate-x.x.x-<strong>macos</strong>-arm64.dmg</code>：Apple Silicon Mac 安装包。
 - <code>Pomegranate-x.x.x-<strong>linux</strong>-x64.deb</code>：Linux 安装包。
 
-### iOS（模拟器，经费不足）
-
-- <code>Pomegranate-x.x.x-<strong>ios-simulator</strong>-arm64.zip</code>：模拟器包，不能安装到 iPhone。
-
 ## 许可证
 
 本项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。

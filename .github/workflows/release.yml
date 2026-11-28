@@ -124,7 +124,6 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
 
-  # macOS and iOS share one ARM runner to reduce hosted-runner queue pressure.
   apple:
     needs: prepare
     runs-on: macos-15
@@ -148,34 +147,6 @@ jobs:
         with:
           name: package-macos-arm64
           path: artifacts/*.dmg
-          if-no-files-found: error
-          overwrite: true
-      - name: Build iOS simulator app
-        env:
-          # The pinned Toolchain starts konanc with a fixed 3 GB heap. Apply the
-          # override to its JVM child as well; the optimized Compose link needs 4 GB.
-          _JAVA_OPTIONS: -Xmx4g
-        run: |
-          xcodebuild build \
-            -project iosApp/module.xcodeproj \
-            -scheme iosApp \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath iosApp/build \
-            CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION="$PACKAGE_VERSION" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-      - name: Package simulator app
-        run: |
-          mkdir -p artifacts
-          python .github/scripts/archive_directory.py \
-            iosApp/build/Build/Products/Release-iphonesimulator/Pomegranate.app \
-            "artifacts/Pomegranate-${RELEASE_VERSION}-ios-simulator-arm64.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: package-ios-simulator
-          path: artifacts/*.zip
           if-no-files-found: error
           overwrite: true
 
