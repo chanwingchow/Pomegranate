@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 
@@ -30,8 +32,41 @@ private class AndroidUpdateInstaller(private val context: Context) : UpdateInsta
     } else {
         UpdateTarget.AndroidOther
     }
-    override val directory = Path(File(context.cacheDir, "app-updates").absolutePath)
+    override val directory = updateDirectory(context)
     override val openLabel = "安装更新"
+
+    override suspend fun activeDownload(): PendingUpdateDownload? = withContext(Dispatchers.Main.immediate) {
+        AndroidUpdateTransfer.active?.download
+    }
+
+    override suspend fun download(
+        updates: AppUpdates,
+        download: PendingUpdateDownload,
+        onProgress: (UpdateDownloadProgress) -> Unit,
+    ): Path = coroutineScope {
+        val transfer = withContext(Dispatchers.Main.immediate) {
+            AndroidUpdateTransfer.active?.takeIf { it.download == download } ?: AndroidUpdateTransfer(download).also {
+                check(AndroidUpdateTransfer.active == null)
+                AndroidUpdateTransfer.active = it
+                try {
+                    context.startForegroundService(Intent(context, UpdateDownloadService::class.java))
+                } catch (error: RuntimeException) {
+                    AndroidUpdateTransfer.active = null
+                    throw UpdateFailure("无法启动后台下载，请回到应用后重试。")
+                }
+            }
+        }
+        val observer = launch { transfer.progress.collect(onProgress) }
+        try {
+            transfer.result.await()
+        } finally {
+            observer.cancel()
+        }
+    }
+
+    override suspend fun pauseDownload() {
+        withContext(Dispatchers.Main.immediate) { AndroidUpdateTransfer.active?.pause() }
+    }
 
     override suspend fun open(path: Path): String {
         val manager = context.packageManager

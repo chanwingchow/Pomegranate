@@ -129,6 +129,7 @@ import com.chow.pomegranate.ui.screen.otp.OtpScanRoute
 import com.chow.pomegranate.ui.screen.otp.otpEntry
 import com.chow.pomegranate.ui.screen.settings.AppUpdateRoute
 import com.chow.pomegranate.ui.screen.settings.AppUpdateViewModel
+import com.chow.pomegranate.ui.screen.settings.UpdateDownloadIndicator
 import com.chow.pomegranate.ui.screen.settings.ClassroomBuiltinRulesRoute
 import com.chow.pomegranate.ui.screen.settings.ClassroomRuleDeleteRoute
 import com.chow.pomegranate.ui.screen.settings.ClassroomRuleEditorRoute
@@ -253,8 +254,8 @@ fun App(
             val updateViewModel = koinViewModel<AppUpdateViewModel>()
             val updateInstaller = rememberUpdateInstaller()
             val isPreview = LocalInspectionMode.current
-            LaunchedEffect(isPreview, updateInstaller?.target) {
-                if (!isPreview) updateViewModel.checkAtStartup(updateInstaller?.target)
+            LaunchedEffect(isPreview, updateInstaller) {
+                if (!isPreview) updateViewModel.checkAtStartup(updateInstaller)
             }
             val snackbarHostState = remember { SnackbarHostState() }
             val feedbackScope = rememberCoroutineScope()
@@ -313,6 +314,14 @@ fun App(
                 if (startupPromptPending && updateViewModel.takeStartupPrompt() &&
                     backStack.none { it is AppUpdateRoute }) {
                     backStack.add(AppUpdateRoute(automatic = true))
+                }
+            }
+
+            val installPromptPending by updateViewModel.installPromptPending
+                .collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
+            LaunchedEffect(installPromptPending) {
+                if (installPromptPending && updateViewModel.takeInstallPrompt() && backStack.none { it is AppUpdateRoute }) {
+                    backStack.add(AppUpdateRoute())
                 }
             }
 
@@ -379,6 +388,14 @@ fun App(
                         },
                     )
 
+                    if (backStack.none { it is AppUpdateRoute }) {
+                        UpdateDownloadIndicator(
+                            updateViewModel,
+                            Modifier.align(Alignment.TopCenter)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+                        ) { if (backStack.none { it is AppUpdateRoute }) backStack.add(AppUpdateRoute()) }
+                    }
+
                     // 只在根布局绘制一次，所有页面沿用原来的导航与内容布局。
                     if (demoEnabled == true) {
                         DemoModeBadge(
@@ -388,10 +405,12 @@ fun App(
                         )
                     }
 
-                    AppSnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
+                    if (backStack.lastOrNull() !is AppUpdateRoute) {
+                        AppSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
         }

@@ -1,5 +1,8 @@
 package com.chow.pomegranate.ui.screen.settings
 
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.BuildConfig
 import com.chow.pomegranate.service.update.AppRelease
 import com.chow.pomegranate.service.update.RELEASES_URL
+import com.chow.pomegranate.service.update.UpdateTarget
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.navigation.LocalBackStack
@@ -54,17 +56,17 @@ internal data object VersionHistoryRoute : NavKey
 internal data class VersionDetailsRoute(val tag: String) : NavKey
 
 @Composable
-internal fun VersionHistoryScreen() {
+internal fun VersionHistoryScreen(target: UpdateTarget?) {
     val viewModel = LocalAppUpdateViewModel.current ?: return
     val state by viewModel.history.collectAsState()
-    val latest by viewModel.latest.collectAsState()
+    val updateAction = versionUpdateAction(viewModel)
     val backStack = LocalBackStack.current
-    LaunchedEffect(viewModel) { viewModel.loadHistory() }
+    LaunchedEffect(viewModel, target) { viewModel.loadHistory(target) }
 
     VersionPage("版本列表") {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(history.message, viewModel::loadHistory)
+            is ReleaseHistoryState.Failed -> HistoryError(history.message) { viewModel.loadHistory(target) }
             is ReleaseHistoryState.Loaded -> LazyColumn(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
@@ -82,7 +84,7 @@ internal fun VersionHistoryScreen() {
                     item { Text("暂无公开发布的版本。") }
                 }
                 items(history.releases, key = AppRelease::tag) { release ->
-                    VersionRow(release, isNew = latest?.release?.tag == release.tag) {
+                    VersionRow(release, canUpdate = updateAction?.tag == release.tag) {
                         backStack.add(VersionDetailsRoute(release.tag))
                     }
                 }
@@ -92,7 +94,7 @@ internal fun VersionHistoryScreen() {
 }
 
 @Composable
-private fun VersionRow(release: AppRelease, isNew: Boolean, onClick: () -> Unit) {
+private fun VersionRow(release: AppRelease, canUpdate: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -113,7 +115,7 @@ private fun VersionRow(release: AppRelease, isNew: Boolean, onClick: () -> Unit)
                     Text(release.tag, style = MaterialTheme.typography.titleMedium)
                     val label = when {
                         release.version == BuildConfig.versionName.removePrefix("v") -> "当前安装"
-                        isNew -> "可更新"
+                        canUpdate -> "可更新"
                         release.prerelease -> "预发布"
                         else -> null
                     }
@@ -134,18 +136,22 @@ private fun VersionRow(release: AppRelease, isNew: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-internal fun VersionDetailsScreen(tag: String) {
+internal fun VersionDetailsScreen(tag: String, target: UpdateTarget?) {
     val viewModel = LocalAppUpdateViewModel.current ?: return
     val state by viewModel.history.collectAsState()
-    LaunchedEffect(viewModel) { viewModel.loadHistory() }
+    val updateLabel = versionUpdateAction(viewModel)?.takeIf { it.tag == tag }?.label
+    val backStack = LocalBackStack.current
+    LaunchedEffect(viewModel, target) { viewModel.loadHistory(target) }
 
     VersionPage("版本详情") {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(history.message, viewModel::loadHistory)
+            is ReleaseHistoryState.Failed -> HistoryError(history.message) { viewModel.loadHistory(target) }
             is ReleaseHistoryState.Loaded -> {
                 val release = history.releases.firstOrNull { it.tag == tag }
-                if (release != null) VersionDetails(release)
+                if (release != null) VersionDetails(release, updateLabel) {
+                    if (backStack.lastOrNull() !is AppUpdateRoute) backStack.add(AppUpdateRoute())
+                }
                 else Text("此版本的发布说明暂不可用。", Modifier.padding(16.dp))
             }
         }
@@ -153,11 +159,13 @@ internal fun VersionDetailsScreen(tag: String) {
 }
 
 @Composable
-private fun VersionDetails(release: AppRelease) {
+private fun VersionDetails(release: AppRelease, updateLabel: String?, onUpdate: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    var browserError by remember(release.tag) { mutableStateOf(false) }
+    val snackbar = LocalSnackbarHostState.current
+    val scope = rememberCoroutineScope()
+    val browserError = "无法打开浏览器。"
     val openRelease: (String) -> Unit = { url ->
-        browserError = runCatching { uriHandler.openUri(url) }.isFailure
+        runCatching { uriHandler.openUri(url) }.onFailure { scope.launch { snackbar.showSnackbar(browserError) } }
     }
     Column(
         modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()
@@ -168,10 +176,29 @@ private fun VersionDetails(release: AppRelease) {
         release.publishedDate()?.let { date ->
             Text("发布于 $date", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (updateLabel != null) Button(onClick = onUpdate) { Text(updateLabel) }
+        else release.downloadUrl?.let { url -> Button(onClick = { openRelease(url) }) { Text("用浏览器下载安装包") } }
         ReleaseNotes(release.notes, openRelease)
         TextButton(onClick = { openRelease(release.page) }) { Text("查看发布页") }
-        if (browserError) Text("无法打开浏览器。", color = MaterialTheme.colorScheme.error)
     }
+}
+
+private data class VersionUpdateAction(val tag: String, val label: String)
+
+@Composable
+private fun versionUpdateAction(viewModel: AppUpdateViewModel): VersionUpdateAction? {
+    val state by viewModel.state.collectAsState()
+    val latest by viewModel.latest.collectAsState()
+    val current = state
+    val tag = current?.release?.tag ?: latest?.release?.tag ?: return null
+    val label = when (current) {
+        is AppUpdateState.Downloading -> "查看下载"
+        is AppUpdateState.Paused -> "继续下载"
+        is AppUpdateState.Ready -> "安装更新"
+        is AppUpdateState.Available -> if (current.update.packages.isEmpty()) "查看更新" else "下载更新"
+        null -> if (latest?.packages.orEmpty().isEmpty()) "查看更新" else "下载更新"
+    }
+    return VersionUpdateAction(tag, label)
 }
 
 @Composable

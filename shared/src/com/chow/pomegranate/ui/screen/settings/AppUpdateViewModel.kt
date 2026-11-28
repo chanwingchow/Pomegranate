@@ -8,12 +8,15 @@ import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.service.update.AppRelease
 import com.chow.pomegranate.service.update.AppUpdate
 import com.chow.pomegranate.service.update.AppUpdates
+import com.chow.pomegranate.service.update.PendingUpdateDownload
+import com.chow.pomegranate.service.update.UpdateDownloadProgress
 import com.chow.pomegranate.service.update.UpdateFailure
 import com.chow.pomegranate.service.update.UpdateInstaller
 import com.chow.pomegranate.service.update.UpdatePackage
 import com.chow.pomegranate.service.update.UpdateTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,13 +32,23 @@ import kotlin.time.Duration.Companion.days
 
 internal sealed interface AppUpdateState {
     data class Available(val update: AppUpdate, val error: String? = null) : AppUpdateState
-    data class Downloading(val update: AppUpdate, val progress: Float = 0f) : AppUpdateState
+    data class Downloading(
+        val download: PendingUpdateDownload,
+        val progress: UpdateDownloadProgress = UpdateDownloadProgress(),
+        val stopping: Boolean = false,
+    ) : AppUpdateState
+    data class Paused(
+        val download: PendingUpdateDownload,
+        val received: Long,
+        val error: String? = null,
+    ) : AppUpdateState
     data class Ready(
         val update: AppUpdate,
         val asset: UpdatePackage,
         val path: Path,
         val opening: Boolean = false,
         val message: String? = null,
+        val error: String? = null,
     ) : AppUpdateState
 }
 
@@ -44,6 +57,14 @@ internal sealed interface ReleaseHistoryState {
     data class Loaded(val releases: List<AppRelease>) : ReleaseHistoryState
     data class Failed(val message: String) : ReleaseHistoryState
 }
+
+internal val AppUpdateState.release: AppRelease
+    get() = when (this) {
+        is AppUpdateState.Available -> update.release
+        is AppUpdateState.Downloading -> download.update.release
+        is AppUpdateState.Paused -> download.update.release
+        is AppUpdateState.Ready -> update.release
+    }
 
 @KoinViewModel
 internal class AppUpdateViewModel(private val preferences: AppPreferenceRepository) : ViewModel() {
@@ -54,8 +75,12 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
     val latest = mutableLatest.asStateFlow()
     private val mutableLatestResolved = MutableStateFlow(false)
     val latestResolved = mutableLatestResolved.asStateFlow()
+    private val mutableCheckError = MutableStateFlow<String?>(null)
+    val checkError = mutableCheckError.asStateFlow()
     private val mutableStartupPromptPending = MutableStateFlow(false)
     val startupPromptPending = mutableStartupPromptPending.asStateFlow()
+    private val mutableInstallPromptPending = MutableStateFlow(false)
+    val installPromptPending = mutableInstallPromptPending.asStateFlow()
     val startupPromptsEnabled = preferences.observe(PreferenceKeys.STARTUP_UPDATE_PROMPTS)
         .map { it != "false" }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -67,14 +92,26 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
     private var historyRequest: Job? = null
     private var operation: Job? = null
 
-    fun checkAtStartup(target: UpdateTarget?) {
-        if (latestRequest != null) return
+    fun checkAtStartup(installer: UpdateInstaller?) {
+        if (latestRequest == null) checkLatest(installer, startup = true)
+    }
+
+    fun openUpdate(installer: UpdateInstaller?) {
+        if (mutableState.value == null && latestRequest?.isActive != true) checkLatest(installer, startup = false)
+    }
+
+    private fun checkLatest(installer: UpdateInstaller?, startup: Boolean) {
+        mutableLatestResolved.value = false
+        mutableCheckError.value = null
         latestRequest = viewModelScope.launch {
             try {
-                val update = updates.latestUpdate(BuildConfig.versionName, target)
+                if (startup && installer != null) restoreDownload(installer)
+                val update = updates.latestUpdate(BuildConfig.versionName, installer?.target)
                 mutableLatest.value = update
                 if (update != null) {
-                    mutableStartupPromptPending.value = shouldShowStartupUpdate(
+                    val offer = mutableState.value == null
+                    if (offer) mutableState.value = AppUpdateState.Available(update)
+                    mutableStartupPromptPending.value = startup && offer && shouldShowStartupUpdate(
                         version = update.release.version,
                         enabled = preferences.get(PreferenceKeys.STARTUP_UPDATE_PROMPTS) != "false",
                         skipped = preferences.get(PreferenceKeys.SKIPPED_UPDATE_VERSIONS),
@@ -84,13 +121,36 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                // A failed background check must not interrupt startup.
+            } catch (error: Exception) {
+                mutableCheckError.value = error.updateMessage("无法检查更新，请检查网络后重试。")
             } finally {
                 mutableLatestResolved.value = true
             }
         }
     }
+
+    private suspend fun restoreDownload(installer: UpdateInstaller) {
+        try {
+            val saved = updates.savedDownload(installer.directory) ?: return
+            if (!saved.update.release.isNewerThan(BuildConfig.versionName)) {
+                updates.discardDownload(installer.directory, saved)
+                return
+            }
+            if (installer.activeDownload() == saved) {
+                startTransfer(saved, installer)
+                return
+            }
+            val file = updates.savedPackage(installer.directory, saved.asset)
+            mutableState.value = if (file != null) AppUpdateState.Ready(saved.update, saved.asset, file)
+            else AppUpdateState.Paused(saved, updates.savedProgress(installer.directory, saved.asset))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Still check for new releases if a stored update is no longer readable.
+        }
+    }
+
+    fun takeInstallPrompt(): Boolean = mutableInstallPromptPending.compareAndSet(expect = true, update = false)
 
     fun takeStartupPrompt(): Boolean {
         val pending = mutableStartupPromptPending.value
@@ -138,12 +198,12 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
         }
     }
 
-    fun loadHistory() {
+    fun loadHistory(target: UpdateTarget?) {
         if (historyRequest?.isActive == true || mutableHistory.value is ReleaseHistoryState.Loaded) return
         mutableHistory.value = ReleaseHistoryState.Loading
         historyRequest = viewModelScope.launch {
             mutableHistory.value = try {
-                ReleaseHistoryState.Loaded(updates.releases())
+                ReleaseHistoryState.Loaded(updates.releases(target))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -152,56 +212,98 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
         }
     }
 
-    fun openUpdate() {
-        val update = mutableLatest.value ?: return
-        if (mutableState.value == null) mutableState.value = AppUpdateState.Available(update)
-    }
-
-    fun dismissUpdate(): Boolean {
-        if ((mutableState.value as? AppUpdateState.Ready)?.opening == true) return false
-        cancelDownload()
-        mutableState.value = null
-        return true
-    }
-
     fun download(asset: UpdatePackage, installer: UpdateInstaller) {
         val current = mutableState.value as? AppUpdateState.Available ?: return
         if (operation?.isActive == true || asset !in current.update.packages) return
-        val update = current.update
-        val downloading = AppUpdateState.Downloading(update)
-        mutableState.value = downloading
+        startTransfer(PendingUpdateDownload(current.update, asset), installer)
+    }
+
+    fun resumeDownload(installer: UpdateInstaller) {
+        val current = mutableState.value as? AppUpdateState.Paused ?: return
+        if (operation?.isActive != true) startTransfer(current.download, installer, current.received)
+    }
+
+    private fun startTransfer(download: PendingUpdateDownload, installer: UpdateInstaller, received: Long = 0) {
+        mutableState.value = AppUpdateState.Downloading(download, UpdateDownloadProgress(received))
         operation = viewModelScope.launch {
             mutableState.value = try {
-                val path = updates.download(asset, installer.directory) { progress ->
+                updates.rememberDownload(installer.directory, download)
+                val path = installer.download(updates, download) { progress ->
                     ensureActive()
                     mutableState.update { state ->
-                        if (state is AppUpdateState.Downloading && state.update === update) {
+                        if (state is AppUpdateState.Downloading && state.download == download && !state.stopping) {
                             state.copy(progress = progress)
                         } else {
                             state
                         }
                     }
                 }
-                AppUpdateState.Ready(update, asset, path)
+                AppUpdateState.Ready(download.update, download.asset, path)
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                ensureActive()
+                paused(download, installer, "下载已暂停，可以继续。")
             } catch (error: Exception) {
                 ensureActive()
-                AppUpdateState.Available(update, error.updateMessage("下载未完成，请检查网络和剩余空间后重试。"))
+                paused(download, installer, error.updateMessage("下载未完成，请检查网络和剩余空间后重试。"))
+            }
+            if (mutableState.value is AppUpdateState.Ready) mutableInstallPromptPending.value = true
+        }
+    }
+
+    fun pauseDownload(installer: UpdateInstaller) = stopDownload(installer, discard = false)
+
+    fun cancelDownload(installer: UpdateInstaller) = stopDownload(installer, discard = true)
+
+    private fun stopDownload(installer: UpdateInstaller, discard: Boolean) {
+        val current = mutableState.value
+        val download = when (current) {
+            is AppUpdateState.Downloading -> {
+                if (current.stopping) return
+                mutableState.value = current.copy(stopping = true)
+                current.download
+            }
+            is AppUpdateState.Paused -> {
+                if (!discard || operation?.isActive == true) return
+                current.download
+            }
+            else -> return
+        }
+        val transfer = operation
+        operation = viewModelScope.launch {
+            try {
+                transfer?.cancelAndJoin()
+                installer.pauseDownload()
+                if (discard) {
+                    updates.discardDownload(installer.directory, download)
+                    mutableState.value = AppUpdateState.Available(mutableLatest.value ?: download.update)
+                } else {
+                    val file = updates.savedPackage(installer.directory, download.asset)
+                    mutableState.value = if (file != null) AppUpdateState.Ready(download.update, download.asset, file)
+                    else paused(download, installer)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.value = paused(download, installer, "无法完成此操作，请重试。")
             }
         }
     }
 
-    fun cancelDownload() {
-        val current = mutableState.value as? AppUpdateState.Downloading ?: return
-        operation?.cancel()
-        mutableState.value = AppUpdateState.Available(current.update)
+    private suspend fun paused(download: PendingUpdateDownload, installer: UpdateInstaller, error: String? = null): AppUpdateState.Paused {
+        val received = try {
+            updates.savedProgress(installer.directory, download.asset)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            0L
+        }
+        return AppUpdateState.Paused(download, received, error)
     }
 
     fun openInstaller(installer: UpdateInstaller) {
         val current = mutableState.value as? AppUpdateState.Ready ?: return
         if (operation?.isActive == true) return
-        mutableState.value = current.copy(opening = true, message = null)
+        mutableState.value = current.copy(opening = true, message = null, error = null)
         operation = viewModelScope.launch {
             try {
                 updates.verify(current.path, current.asset)
@@ -213,14 +315,13 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 )
                 return@launch
             }
-            val message = try {
-                installer.open(current.path)
+            mutableState.value = try {
+                current.copy(message = installer.open(current.path))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                error.updateMessage("无法打开系统安装程序，请前往发布页。")
+                current.copy(message = null, error = error.updateMessage("无法打开系统安装程序，请前往发布页。"))
             }
-            mutableState.value = current.copy(message = message)
         }
     }
 

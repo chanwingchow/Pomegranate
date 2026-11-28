@@ -38,6 +38,8 @@ dependencies:
   - $libs.pdfkmp
   - $libs.pdfkmp.viewer
   - $libs.calendar
+  - $libs.markdown.renderer.core
+  - $libs.markdown.renderer.m3
   - $libs.koin.core
   - $libs.koin.annotations
   - $libs.koin.compose

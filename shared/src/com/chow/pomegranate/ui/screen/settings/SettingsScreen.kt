@@ -108,9 +108,9 @@ import kotlin.math.roundToInt
  */
 internal fun EntryProviderScope<NavKey>.settingsEntry(updateInstaller: UpdateInstaller?) {
     entry<SettingsRoute> { SettingsScreen() }
-    entry<AppUpdateRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { AppUpdateDialog(it, updateInstaller) }
-    entry<VersionHistoryRoute> { VersionHistoryScreen() }
-    entry<VersionDetailsRoute> { VersionDetailsScreen(it.tag) }
+    entry<AppUpdateRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { AppUpdateSheet(it, updateInstaller) }
+    entry<VersionHistoryRoute> { VersionHistoryScreen(updateInstaller?.target) }
+    entry<VersionDetailsRoute> { VersionDetailsScreen(it.tag, updateInstaller?.target) }
     entry<WeekSettingRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { WeekSettingSheet(it) }
     entry<ClassroomRulesRoute> { ClassroomRulesScreen() }
     entry<ClassroomRuleEditorRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { ClassroomRuleEditorSheet(it) }
@@ -138,12 +138,20 @@ private fun SettingsScreen(
 ) {
     val updates = LocalAppUpdateViewModel.current
     val latest = updates?.latest?.collectAsState()?.value
+    val updateState = updates?.state?.collectAsState()?.value
     val backStack = LocalBackStack.current
     SettingsContent(
         viewModel = viewModel,
-        onUpdate = if (latest != null) {
+        onUpdate = if (updates != null) {
             { if (backStack.lastOrNull() !is AppUpdateRoute) backStack.add(AppUpdateRoute()) }
         } else null,
+        updateLabel = when (updateState) {
+            is AppUpdateState.Downloading -> "下载中"
+            is AppUpdateState.Paused -> "继续下载"
+            is AppUpdateState.Ready -> "待安装"
+            is AppUpdateState.Available -> "有新版本"
+            null -> if (latest != null) "有新版本" else "检查更新"
+        },
         startupPromptsEnabled = updates?.startupPromptsEnabled?.collectAsState()?.value ?: true,
         startupPromptsError = updates?.startupPromptsError?.collectAsState()?.value,
         onStartupPromptsChange = updates?.let { it::setStartupPromptsEnabled },
@@ -167,6 +175,7 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel? = null,
     onUpdate: (() -> Unit)? = null,
+    updateLabel: String = "检查更新",
     startupPromptsEnabled: Boolean = true,
     startupPromptsError: String? = null,
     onStartupPromptsChange: ((Boolean) -> Unit)? = null,
@@ -215,6 +224,7 @@ private fun SettingsContent(
                 AppCard(
                     onOpenProject = { uriHandler.openUri(PROJECT_URL) },
                     onUpdate = onUpdate,
+                    updateLabel = updateLabel,
                 )
             }
 
@@ -310,6 +320,7 @@ private fun TopBar(
 private fun AppCard(
     onOpenProject: () -> Unit,
     onUpdate: (() -> Unit)?,
+    updateLabel: String,
     modifier: Modifier = Modifier,
 ) {
     ElevatedCard(
@@ -355,7 +366,7 @@ private fun AppCard(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ) {
-                            Text("有新版本", modifier = Modifier.padding(horizontal = 4.dp))
+                            Text(updateLabel, modifier = Modifier.padding(horizontal = 4.dp))
                         }
                     }
                     Text(
