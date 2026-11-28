@@ -4,6 +4,13 @@ import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.ui.component.StudyField
 import com.chow.pomegranate.ui.component.StudySection
 import com.chow.pomegranate.ui.screen.cet.CetNoteRoute
+import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
+import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
+import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
+import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
+import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
+import com.chow.pomegranate.ui.screen.feature.NationalHolidayDetailRoute
+import com.chow.pomegranate.ui.screen.feature.CampusCalendarRoute
 import com.chow.pomegranate.ui.screen.feature.CourseFiltersRoute
 import com.chow.pomegranate.ui.screen.feature.TeacherSearchRoute
 import com.chow.pomegranate.ui.screen.settings.WeekSettingRoute
@@ -22,12 +29,30 @@ import com.chow.pomegranate.ui.screen.feature.CourseInstructionsRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import com.chow.pomegranate.ui.screen.login.LoginErrorRoute
 import com.chow.pomegranate.ui.screen.main.me.ThemeColorRoute
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NavigationStateTest {
+    @Test fun newAcademicPagesRestoreFromSavedNavigationState() {
+        val json = Json { serializersModule = savedStateConfiguration.serializersModule }
+        val serializer = PolymorphicSerializer(NavKey::class)
+        val routes = listOf<NavKey>(
+            CampusCalendarRoute,
+            NationalHolidayDetailRoute(LocalDate(2026, 10, 10), "国庆节", isOffDay = false),
+            ExemptionRoute,
+            AcademicAlertRoute,
+            GraduationAuditRoute,
+            GraduationReportRoute("demo:graduation-report", "demo"),
+            MyEventsRoute,
+        )
+        routes.forEach { route ->
+            assertEquals(route, json.decodeFromString(serializer, json.encodeToString(serializer, route)))
+        }
+    }
+
     @Test fun timetableCourseSheetRestoresTeacherLinksAndAllCoursesInTheSlot() {
         val json = Json { serializersModule = savedStateConfiguration.serializersModule }
         val serializer = PolymorphicSerializer(NavKey::class)

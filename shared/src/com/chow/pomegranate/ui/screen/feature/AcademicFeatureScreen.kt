@@ -64,6 +64,8 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<TeachersRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers) }
     entry<CourseTimetableRoute>(metadata = listMetadata) { StudyCatalogScreen("全校课表", AcademicFeature.CourseTimetable) }
     entry<AcademicPlanRoute>(metadata = listMetadata) { StudyCatalogScreen("执行计划", AcademicFeature.AcademicPlan) }
+    entry<CampusCalendarRoute> { CampusCalendarScreen() }
+    entry<NationalHolidayDetailRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { NationalHolidayDetailDialog(it) }
     entry<AcademicAlertRoute> { AcademicAlertScreen() }
     entry<GraduationAuditRoute> { GraduationAuditScreen() }
     entry<GraduationReportRoute> { GraduationReportScreen(it) }

@@ -37,6 +37,7 @@ dependencies:
   - $libs.lifecycle.viewmodel.navigation3
   - $libs.pdfkmp
   - $libs.pdfkmp.viewer
+  - $libs.calendar
   - $libs.koin.core
   - $libs.koin.annotations
   - $libs.koin.compose

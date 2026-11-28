@@ -21,6 +21,7 @@ import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_program
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.academic_notice
+import com.chow.pomegranate.campus_calendar
 import com.chow.pomegranate.cet
 import com.chow.pomegranate.course_selection
 import com.chow.pomegranate.course_timetable
@@ -103,6 +104,12 @@ enum class Module(
     Teachers(
         label = Res.string.teachers,
         icon = Icons.TwoTone.ContactPage,
+    ),
+
+    /** 校历 */
+    CampusCalendar(
+        label = Res.string.campus_calendar,
+        icon = Icons.TwoTone.CalendarMonth,
     ),
 
     /** 全校课表 */

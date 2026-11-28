@@ -33,6 +33,7 @@ navigation3 = "1.2.0-beta01"
 room = "3.0.3"
 sqlite = "2.7.1"
 pdfkmp = "1.3.0"
+calendar = "2.10.1"
 # Utils
 koin = "4.2.2"
 koinCompiler = "1.2.1"
@@ -101,6 +102,7 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 pdfkmp = { module = "io.github.conamobiledev:pdfkmp", version.ref = "pdfkmp" }
 pdfkmp-viewer = { module = "io.github.conamobiledev:pdfkmp-viewer", version.ref = "pdfkmp" }
+calendar = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
 # Utils
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core" }

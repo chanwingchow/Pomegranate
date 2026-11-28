@@ -54,6 +54,7 @@ import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
+import com.chow.pomegranate.ui.screen.feature.CampusCalendarRoute
 import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicPlanRoute
@@ -98,7 +99,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val academic = listOf(
         listOf(Module.ExamSchedule, Module.CET),
         listOf(Module.CourseSelection),
-        listOf(Module.CourseTimetable),
+        listOf(Module.CourseTimetable, Module.CampusCalendar),
         listOf(Module.Transcript, Module.Exemption),
         listOf(Module.AcademicNotice),
         listOf(Module.Teachers),
@@ -244,6 +245,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.Exemption -> ExemptionRoute
     Module.Extracurricular -> ExtracurricularRoute
     Module.Teachers -> TeachersRoute
+    Module.CampusCalendar -> CampusCalendarRoute
     Module.CourseTimetable -> CourseTimetableRoute
     Module.AcademicPlan -> AcademicPlanRoute
     Module.AcademicProgress -> AcademicProgressRoute

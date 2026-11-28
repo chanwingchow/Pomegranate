@@ -9,6 +9,7 @@ import com.chow.pomegranate.di.AppModule
 import com.chow.pomegranate.di.AUTH_ACADEMIC_AFFAIRS
 import com.chow.pomegranate.repository.AcademicProgramRepository
 import com.chow.pomegranate.repository.CourseSelectionRepository
+import com.chow.pomegranate.repository.NationalHolidayRepository
 import com.chow.pomegranate.repository.StudyCatalogRepository
 import com.chow.pomegranate.ui.screen.settings.SettingsViewModel
 import com.chow.pomegranate.tool.ocr.OcrEngine
@@ -79,11 +80,13 @@ class DemoModeIntegrationTest {
                 assertEquals(false, session.awaitLogin())
                 assertEquals(MockAcademicAffairs.USER_ID, koin.get<AcademicProgramRepository>().getAcademicProgram().userId)
                 val semester = Semester.now()
+                assertEquals(semester, academic.enrollment.getCampusCalendar(semester).semester)
                 assertTrue(academic.enrollment.getExemption(semester).items.isNotEmpty())
                 assertTrue(academic.academic.getAcademicAlert().items.isNotEmpty())
                 val report = academic.academic.getGraduationAudit().items.single().reportUrlString
                 assertTrue(academic.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-"))
                 assertTrue(koin.get<StudyCatalogRepository>().myEvents(EventState.Enrolled).isNotEmpty())
+                assertTrue(koin.get<NationalHolidayRepository>().cached(2026)?.days.orEmpty().isNotEmpty())
                 val courses = koin.get<CourseSelectionRepository>()
                 val course = courses.search("人工智能").single()
                 assertTrue(courses.select(course.id).isSuccess)
