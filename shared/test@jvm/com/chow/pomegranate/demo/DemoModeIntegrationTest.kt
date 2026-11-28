@@ -79,6 +79,7 @@ class DemoModeIntegrationTest {
                 assertEquals(MockAcademicAffairs.USER_ID, koin.get<AcademicProgramRepository>().getAcademicProgram().userId)
                 val semester = Semester.now()
                 assertTrue(academic.enrollment.getExemption(semester).items.isNotEmpty())
+                assertTrue(academic.academic.getAcademicAlert().items.isNotEmpty())
                 val courses = koin.get<CourseSelectionRepository>()
                 val course = courses.search("人工智能").single()
                 assertTrue(courses.select(course.id).isSuccess)

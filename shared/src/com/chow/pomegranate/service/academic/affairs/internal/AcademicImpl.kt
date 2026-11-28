@@ -63,7 +63,7 @@ internal class AcademicImpl(
             },
         ).bodyAsText()
 
-        return AcademicAlertParser.parse(html, userId = userId.value!!)
+        return AcademicAlertParser.parse(html, userId = userId.value!!, requestedPageIndex = pageIndex)
     }
 
     override suspend fun getAcademicProgram(): AcademicProgram {

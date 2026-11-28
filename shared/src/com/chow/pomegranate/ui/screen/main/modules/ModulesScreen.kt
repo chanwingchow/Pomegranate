@@ -53,6 +53,7 @@ import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
+import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
 import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicPlanRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgramRoute
@@ -102,7 +103,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
         listOf(Module.Teachers),
         listOf(Module.Extracurricular),
         listOf(Module.AcademicPlan),
-        listOf(Module.AcademicProgress, Module.AcademicProgram),
+        listOf(Module.AcademicProgress, Module.AcademicProgram, Module.AcademicAlert),
     )
     val open: (Module) -> Unit = { module -> onModuleOpened(module); backStack.add(module.route()) }
     Scaffold { innerPadding ->
@@ -237,6 +238,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.CET -> CetRoute
     Module.Transcript -> TranscriptRoute
     Module.CourseSelection -> CourseSelectionRoute
+    Module.AcademicAlert -> AcademicAlertRoute
     Module.Exemption -> ExemptionRoute
     Module.Extracurricular -> ExtracurricularRoute
     Module.Teachers -> TeachersRoute

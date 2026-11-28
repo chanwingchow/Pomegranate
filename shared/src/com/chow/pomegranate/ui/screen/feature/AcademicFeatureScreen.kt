@@ -63,6 +63,7 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<TeachersRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers) }
     entry<CourseTimetableRoute>(metadata = listMetadata) { StudyCatalogScreen("全校课表", AcademicFeature.CourseTimetable) }
     entry<AcademicPlanRoute>(metadata = listMetadata) { StudyCatalogScreen("执行计划", AcademicFeature.AcademicPlan) }
+    entry<AcademicAlertRoute> { AcademicAlertScreen() }
     entry<ExemptionRoute> { ExemptionScreen() }
     entry<AcademicProgressRoute>(metadata = listMetadata) { StudyCatalogScreen("学业进度", AcademicFeature.AcademicProgress) }
     entry<AdaptiveStudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()) { AdaptiveStudyDetailScreen(it) }

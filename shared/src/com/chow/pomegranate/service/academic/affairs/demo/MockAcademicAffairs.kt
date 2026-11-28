@@ -167,9 +167,15 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
 
         override suspend fun getAcademicAlert(pageIndex: Int): AcademicAlert {
             require(pageIndex >= 1)
-            val items = (0 until 30).map { index -> AcademicAlertItem(semester,
-                AcademicAlertLevel.Low,
-                "${demoCourseNames[index]}：请关注学分完成情况（演示）", "还需 ${index % 3 + 1} 学分") }
+            val items = (0 until 30).map { index ->
+                val level = when (index % 7) {
+                    0 -> AcademicAlertLevel.High
+                    1, 2 -> AcademicAlertLevel.Medium
+                    else -> AcademicAlertLevel.Low
+                }
+                AcademicAlertItem(semester, level,
+                    "${demoCourseNames[index]}：请关注学分完成情况（演示）", "还需 ${index % 3 + 1} 学分")
+            }
             return AcademicAlert(USER_ID, pageIndex, 3, items.drop((pageIndex - 1) * 10).take(10))
         }
 

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.twotone.Verified
 import androidx.compose.material.icons.twotone.Web
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_alert
 import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_program
 import com.chow.pomegranate.academic_progress
@@ -119,6 +120,12 @@ enum class Module(
     AcademicProgress(
         label = Res.string.academic_progress,
         icon = Icons.AutoMirrored.TwoTone.TrendingUp,
+    ),
+
+    /** 学业预警 */
+    AcademicAlert(
+        label = Res.string.academic_alert,
+        icon = Icons.TwoTone.NotificationsActive,
     ),
 
     /** 免听申请 */

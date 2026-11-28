@@ -1,0 +1,128 @@
+package com.chow.pomegranate.ui.screen.feature
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
+import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertLevel
+import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.SessionExpiredException
+import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.session.isLoggedInWithWait
+import com.chow.pomegranate.utils.runSuspendCatching
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.koin.core.annotation.KoinViewModel
+
+internal enum class AcademicAlertLoad { Initial, Refresh, NextPage }
+
+internal data class AcademicAlertLoadError(val load: AcademicAlertLoad, val cause: Throwable)
+
+internal data class AcademicAlertFilter(val level: AcademicAlertLevel? = null, val semester: Semester? = null) {
+    val isActive: Boolean get() = level != null || semester != null
+}
+
+internal data class AcademicAlertUiState(
+    val page: AcademicAlert? = null,
+    val loading: AcademicAlertLoad? = AcademicAlertLoad.Initial,
+    val error: AcademicAlertLoadError? = null,
+    val notLoggedIn: Boolean = false,
+    val successfulRefreshes: Int = 0,
+    val filter: AcademicAlertFilter = AcademicAlertFilter(),
+) {
+    val filteredItems get() = page?.items.orEmpty().filter { item ->
+        (filter.level == null || item.level == filter.level) && (filter.semester == null || item.semester == filter.semester)
+    }
+    val hasMorePages: Boolean get() = page?.let { it.pageIndex < it.pageCount } == true
+    val canLoadMore: Boolean
+        get() = loading == null && hasMorePages && error?.load != AcademicAlertLoad.NextPage
+}
+
+@KoinViewModel
+internal class AcademicAlertViewModel(
+    private val academic: AcademicAffairs,
+    private val session: SessionManager,
+) : ViewModel() {
+    val uiState: StateFlow<AcademicAlertUiState>
+        field = MutableStateFlow(AcademicAlertUiState())
+
+    private var request: Job? = null
+
+    init {
+        viewModelScope.launch {
+            session.userId.combine(session.state, ::Pair).collect {
+                uiState.value = AcademicAlertUiState(successfulRefreshes = uiState.value.successfulRefreshes)
+                loadPage(1, AcademicAlertLoad.Initial)
+            }
+        }
+        viewModelScope.launch {
+            // The server only accepts a page number. Keep searching until a page matches or the server runs out.
+            uiState.map { state ->
+                state.page?.pageIndex?.takeIf { state.filter.isActive && state.canLoadMore && state.filteredItems.isEmpty() }
+            }.distinctUntilChanged().collect { if (it != null) loadMore() }
+        }
+    }
+
+    fun setFilter(filter: AcademicAlertFilter) {
+        val current = uiState.value
+        if (current.filter != filter) uiState.value = current.copy(filter = filter)
+    }
+
+    fun refresh() {
+        val current = uiState.value
+        if (current.loading == AcademicAlertLoad.Initial || current.loading == AcademicAlertLoad.Refresh) return
+        loadPage(1, if (current.page == null) AcademicAlertLoad.Initial else AcademicAlertLoad.Refresh)
+    }
+
+    fun loadMore() {
+        val current = uiState.value
+        if (!current.canLoadMore) return
+        loadPage(requireNotNull(current.page).pageIndex + 1, AcademicAlertLoad.NextPage)
+    }
+
+    fun retryLoadMore() {
+        val current = uiState.value
+        if (current.loading != null || current.error?.load != AcademicAlertLoad.NextPage) return
+        loadPage(requireNotNull(current.page).pageIndex + 1, AcademicAlertLoad.NextPage)
+    }
+
+    private fun loadPage(pageIndex: Int, load: AcademicAlertLoad) {
+        request?.cancel()
+        val previous = uiState.value
+        uiState.value = previous.copy(loading = load, error = null, notLoggedIn = false)
+        request = viewModelScope.launch {
+            val result = runSuspendCatching {
+                if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+                academic.academic.getAcademicAlert(pageIndex).also { page ->
+                    check(page.pageIndex == pageIndex && page.pageCount >= page.pageIndex) { "教务系统返回的预警页码有误。" }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            val current = uiState.value
+            uiState.value = result.fold(
+                onSuccess = { page ->
+                    val items = if (load == AcademicAlertLoad.NextPage) previous.page!!.items + page.items else page.items
+                    current.copy(
+                        page = page.copy(items = items),
+                        loading = null,
+                        error = null,
+                        notLoggedIn = false,
+                        successfulRefreshes = previous.successfulRefreshes + if (load == AcademicAlertLoad.Refresh) 1 else 0,
+                    )
+                },
+                onFailure = { cause ->
+                    if (cause is SessionExpiredException) {
+                        AcademicAlertUiState(loading = null, notLoggedIn = true, successfulRefreshes = previous.successfulRefreshes)
+                    } else current.copy(loading = null, error = AcademicAlertLoadError(load, cause))
+                },
+            )
+        }
+    }
+}

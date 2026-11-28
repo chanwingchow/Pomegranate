@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  * 学业预警解析器。
  */
 internal object AcademicAlertParser {
-    private val pageCountRegex = Regex("""共(\d+)页""")
+    private val pageCountRegex = Regex("""共\s*(\d+)\s*页""")
 
     /**
      * 解析 [html] 为 [AcademicAlert]。
@@ -24,6 +24,7 @@ internal object AcademicAlertParser {
     suspend fun parse(
         html: String,
         userId: String,
+        requestedPageIndex: Int,
     ): AcademicAlert = withContext(Dispatchers.Default) {
         val document = Ksoup.parse(html)
 
@@ -38,6 +39,7 @@ internal object AcademicAlertParser {
         // 跳过表头
         for (rowIndex in 1..rowLastIndex) {
             val tr = tbody.child(rowIndex)
+            if (tr.childrenSize() < 8) continue
 
             items += AcademicAlertItem(
                 semester = Semester.parse(tr.child(1).text()),
@@ -48,18 +50,19 @@ internal object AcademicAlertParser {
         }
 
         // 页数信息
-        val pageInfoDiv = document.selectFirst(Evaluator.Class("Nsb_r_list_fy"))!!
-        // 当前页数；分页控件没有 value（首页/无翻页）时按第 1 页处理，不要让 toInt 抛异常
-        val pageIndex = pageInfoDiv.child(0)
-            .child(1)
-            .attr("value")
-            .trim()
-            .toIntOrNull()
+        val pageInfoDiv = document.selectFirst(Evaluator.Class("Nsb_r_list_fy"))
+        val pageInput = pageInfoDiv?.selectFirst("input[name=pageIndex], input#pageIndex")
+            ?: pageInfoDiv?.children()?.firstOrNull()?.children()?.getOrNull(1)
+        val pageIndex = pageInput
+            ?.attr("value")
+            ?.trim()
+            ?.toIntOrNull()
             ?.takeIf { it > 0 }
-            ?: 1
+            ?: requestedPageIndex
         // 总页数
-        val pageCount = pageCountRegex.find(pageInfoDiv.child(1).child(0).text())
-            ?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 } ?: 1
+        val pageCount = pageInfoDiv?.text()
+            ?.let(pageCountRegex::find)
+            ?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it >= pageIndex } ?: pageIndex
 
         return@withContext AcademicAlert(
             userId = userId,
