@@ -53,6 +53,7 @@ import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
+import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicPlanRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgramRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgressRoute
@@ -96,7 +97,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
         listOf(Module.ExamSchedule, Module.CET),
         listOf(Module.CourseSelection),
         listOf(Module.CourseTimetable),
-        listOf(Module.Transcript),
+        listOf(Module.Transcript, Module.Exemption),
         listOf(Module.AcademicNotice),
         listOf(Module.Teachers),
         listOf(Module.Extracurricular),
@@ -236,6 +237,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.CET -> CetRoute
     Module.Transcript -> TranscriptRoute
     Module.CourseSelection -> CourseSelectionRoute
+    Module.Exemption -> ExemptionRoute
     Module.Extracurricular -> ExtracurricularRoute
     Module.Teachers -> TeachersRoute
     Module.CourseTimetable -> CourseTimetableRoute

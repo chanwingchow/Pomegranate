@@ -41,6 +41,7 @@ internal object ExemptionParser {
         // 跳过表头
         for (rowIndex in 1..rowLastIndex) {
             val tr = tbody.child(rowIndex)
+            if (tr.childrenSize() < 12) continue
 
             items += ExemptionItem(
                 courseId = tr.child(2).text(),
@@ -55,7 +56,7 @@ internal object ExemptionParser {
                 appliedDate = tr.child(11).text().ifBlank { null }?.let {
                     LocalDate.parse(it)
                 },
-                applyUrl = tr.child(12).firstElementChild()?.run {
+                applyUrl = tr.children().getOrNull(12)?.firstElementChild()?.run {
                     if (hasAttr("onclick")) {
                         insetJavaScriptUrlRegex.find(attr("onclick"))?.groupValues[1]
                     } else {
