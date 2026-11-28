@@ -41,7 +41,7 @@ class TimetableViewModelTest {
             assertEquals(8, reopened.week.value)
             assertEquals(today, reopened.focusedDate.value)
             assertEquals(today.dayOfWeek.ordinal, reopened.selectedDay.value)
-            assertEquals("8", preferences.get(PreferenceKeys.WEEK))
+            assertEquals(8, AcademicWeekRepository(preferences).get(today))
         }
     }
 
@@ -61,15 +61,16 @@ class TimetableViewModelTest {
             viewModel.returnToToday()
             assertEquals(8, viewModel.week.value)
             assertEquals(today, viewModel.focusedDate.value)
-            assertEquals("8", preferences.get(PreferenceKeys.WEEK))
+            assertEquals(8, AcademicWeekRepository(preferences).get(today))
         }
     }
 
     @Test fun crossingIntoAnotherWeekUpdatesTheCalendarWithoutSavingTemporaryBrowsing() = runTest(dispatcher) {
         withFixture { preferences, _, model ->
-            val today = currentLocalDate()
+            val today = LocalDate(2026, 11, 8)
             AcademicWeekRepository(preferences).set(8, today)
             val viewModel = model()
+            viewModel.updateDate(today)
             advanceUntilIdle()
             viewModel.setWeek(12)
             val nextWeek = today.plus(DatePeriod(days = 7))
@@ -78,7 +79,7 @@ class TimetableViewModelTest {
             assertEquals(9, viewModel.currentWeek.value)
             assertEquals(9, viewModel.week.value)
             assertEquals(nextWeek, viewModel.focusedDate.value)
-            assertEquals("8", preferences.get(PreferenceKeys.WEEK))
+            assertEquals(8, AcademicWeekRepository(preferences).get(today))
         }
     }
 

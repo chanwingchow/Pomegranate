@@ -1,6 +1,6 @@
 package com.chow.pomegranate.service.foundation
 
-import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -39,25 +39,14 @@ data class Semester(
         /**
          * 返回当前学期。
          */
-        fun now(): Semester {
-            val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-            val year = now.year
+        fun now(): Semester = at(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
+
+        internal fun at(date: LocalDate): Semester {
+            val year = date.year
             return when {
-                // 1.1 - 1.20
-                now < LocalDateTime(year, 1, 20, 0, 0) -> Semester(
-                    year - 1,
-                    Term.First,
-                )
-                // 1.20 - 7.20
-                now < LocalDateTime(year, 7, 20, 0, 0) -> Semester(
-                    year - 1,
-                    Term.Second,
-                )
-                // 7.20 - 12.31
-                else -> Semester(
-                    year,
-                    Term.First,
-                )
+                date < LocalDate(year, 1, 20) -> Semester(year - 1, Term.First)
+                date < LocalDate(year, 7, 20) -> Semester(year - 1, Term.Second)
+                else -> Semester(year, Term.First)
             }
         }
 

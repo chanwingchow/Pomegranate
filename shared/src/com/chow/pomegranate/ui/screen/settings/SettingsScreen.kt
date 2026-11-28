@@ -51,6 +51,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,10 +106,13 @@ import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.next_week
 import com.chow.pomegranate.previous_week
 import com.chow.pomegranate.ready_to_install
+import com.chow.pomegranate.repository.AcademicWeekSelection
+import com.chow.pomegranate.reset_to_automatic_week
 import com.chow.pomegranate.resume_download
 import com.chow.pomegranate.service.update.PROJECT_URL
 import com.chow.pomegranate.service.update.UpdateInstaller
 import com.chow.pomegranate.set_current_week
+import com.chow.pomegranate.save_failed
 import com.chow.pomegranate.settings
 import com.chow.pomegranate.theme_mode
 import com.chow.pomegranate.ui.component.BackIconButton
@@ -136,6 +140,7 @@ import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.painterResource
@@ -165,9 +170,9 @@ internal fun EntryProviderScope<NavKey>.settingsEntry(updateInstaller: UpdateIns
 data object SettingsRoute : NavKey
 
 @Serializable
-data class WeekSettingRoute(val week: Int) : NavKey
+data class WeekSettingRoute(val week: Int, val manual: Boolean = false, val date: LocalDate? = null) : NavKey
 
-private data class WeekSelection(val week: Int)
+private data class WeekSelection(val week: Int?, val date: LocalDate?)
 
 /**
  * 设置页。
@@ -221,7 +226,14 @@ private fun SettingsContent(
     onStartupPromptsChange: ((Boolean) -> Unit)? = null,
 ) {
     val backStack = LocalBackStack.current
-    if (viewModel != null) ResultEffect<WeekSelection> { viewModel.setWeek(it.week) }
+    if (viewModel != null) {
+        ResultEffect<WeekSelection> { viewModel.setWeek(it.week, it.date) }
+        val snackbar = LocalSnackbarHostState.current
+        val saveFailed = stringResource(Res.string.save_failed)
+        LaunchedEffect(viewModel, saveFailed) {
+            viewModel.weekSaveErrors.collect { snackbar.showSnackbar(saveFailed) }
+        }
+    }
     val today = rememberCurrentDate()
     LaunchedEffect(today) { viewModel?.updateDate(today) }
 
@@ -235,7 +247,8 @@ private fun SettingsContent(
     val themeMode = viewModel?.themeMode?.collectAsState()?.value ?: ThemeMode.Auto
 
     // 周次
-    val week = viewModel?.week?.collectAsState()?.value ?: 0
+    val week = viewModel?.week?.collectAsState()?.value ?: AcademicWeekSelection()
+    val weekSetting = WeekSettingRoute(week.week ?: 0, week.manual, today)
     val demoMode = viewModel?.demoMode?.collectAsState()?.value == true
     val demoModeLabel = stringResource(Res.string.demo_mode)
     val demoModeError = viewModel?.demoModeError?.collectAsState()?.value
@@ -286,8 +299,15 @@ private fun SettingsContent(
             item {
                 // 周次设置
                 PomSettingRow(stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
-                    trailing = { Text(stringResource(Res.string.week_number, week), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
-                    onClick = { backStack.add(WeekSettingRoute(week)) })
+                    trailing = {
+                        val label = stringResource(Res.string.week_number, weekSetting.week)
+                        Text(
+                            if (week.week != null && !week.manual) "${stringResource(Res.string.auto)} · $label" else label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    onClick = { backStack.add(weekSetting) })
             }
 
             item {
@@ -593,9 +613,17 @@ private fun WeekSettingSheet(route: WeekSettingRoute) {
         }
         Text(stringResource(Res.string.week_tooltip), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = {
-            results.sendResult(WeekSelection(draft))
-            backStack.removeLastOrNull()
-        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.apply)) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                results.sendResult(WeekSelection(draft, route.date))
+                backStack.removeLastOrNull()
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.apply)) }
+            if (route.manual) {
+                TextButton(onClick = {
+                    results.sendResult(WeekSelection(null, route.date))
+                    backStack.removeLastOrNull()
+                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.reset_to_automatic_week)) }
+            }
+        }
     }
 }

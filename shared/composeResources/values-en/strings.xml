@@ -98,7 +98,7 @@
     <string name="week">Week</string>
     <string name="week_of">Week %1$d</string>
     <string name="tips">Info</string>
-    <string name="week_tooltip">Set the current teaching week. The number advances every Monday. Week 0 is the week before classes start.</string>
+    <string name="week_tooltip">The week is based on the semester start date by default. A manual setting applies to this semester and advances every Monday.</string>
     <string name="logo">App icon</string>
     <string name="dev_by_chow">Developed by Chanwing Chow</string>
     <string name="login">Sign in</string>
@@ -298,4 +298,5 @@
     <string name="level_score_search_hint">Exam name, date, or result</string>
     <string name="clipboard_copy_failed">Couldn’t copy. Try again.</string>
     <string name="clipboard_read_failed">Couldn’t read the clipboard. Try again.</string>
+    <string name="reset_to_automatic_week">Restore automatic week</string>
 </resources>

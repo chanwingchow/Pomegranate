@@ -109,7 +109,7 @@
     <string name="week">周次</string>
     <string name="week_of">第 %1$d 周</string>
     <string name="tips">提示</string>
-    <string name="week_tooltip">设置本周周次，之后每周一自动递增。第 0 周表示开学前一周。</string>
+    <string name="week_tooltip">默认根据本学期开学日期计算。手动设置只在本学期生效，之后每周一自动递增。</string>
     <string name="logo">应用图标</string>
     <string name="dev_by_chow">由 Chanwing Chow 开发</string>
 
@@ -341,4 +341,5 @@
     <string name="level_score_search_hint">考试名称、日期或成绩</string>
     <string name="clipboard_copy_failed">复制失败，请重试。</string>
     <string name="clipboard_read_failed">无法读取剪贴板，请重试。</string>
+    <string name="reset_to_automatic_week">恢复自动计算</string>
 </resources>

@@ -6,9 +6,13 @@ import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.repository.AcademicWeekRepository
+import com.chow.pomegranate.repository.AcademicWeekSelection
 import com.chow.pomegranate.repository.currentLocalDate
 import com.chow.pomegranate.ui.theme.ThemeMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -47,7 +51,9 @@ class SettingsViewModel(
 
     /** 周次。 */
     private val date = MutableStateFlow(currentLocalDate())
-    val week: StateFlow<Int> = academicWeeks.observe(date).stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    internal val week = academicWeeks.observeSelection(date).stateIn(viewModelScope, SharingStarted.Eagerly, AcademicWeekSelection())
+    private val mutableWeekSaveErrors = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    internal val weekSaveErrors = mutableWeekSaveErrors.asSharedFlow()
 
     fun updateDate(value: LocalDate) { date.value = value }
 
@@ -67,9 +73,16 @@ class SettingsViewModel(
     }
 
     /** 保存周次。 */
-    fun setWeek(value: Int) {
+    fun setWeek(value: Int?, calibrationDate: LocalDate? = null) {
         viewModelScope.launch {
-            academicWeeks.set(value, date.value)
+            val targetDate = calibrationDate ?: date.value
+            try {
+                if (value == null) academicWeeks.reset(targetDate) else academicWeeks.set(value, targetDate)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableWeekSaveErrors.tryEmit(Unit)
+            }
         }
     }
 

@@ -60,7 +60,7 @@ import com.chow.pomegranate.repository.NationalHolidayYear
 import com.chow.pomegranate.repository.bundledNationalHoliday
 import com.chow.pomegranate.repository.currentLocalDate
 import com.chow.pomegranate.repository.holidayMarkers
-import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.repository.CampusCalendarRepository
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
@@ -109,7 +109,7 @@ internal fun CampusCalendarScreen() {
         return
     }
 
-    val academic = koinInject<AcademicAffairs>()
+    val calendars = koinInject<CampusCalendarRepository>()
     val demoMode = koinInject<DemoModeRepository>()
     val demoEnabled by demoMode.enabled.collectAsState()
     val userId by session.userId.collectAsState()
@@ -128,7 +128,7 @@ internal fun CampusCalendarScreen() {
             if (value?.isSuccess != true) value = null
             try {
                 val result = runSuspendCatching {
-                    academic.enrollment.getCampusCalendar(semester).duration.also { check(!it.isEmpty()) }
+                    calendars.get(semester, refresh = manual)
                 }
                 result.getOrNull()?.let { cachedCalendars[semester] = it }
                 if (result.isSuccess || value?.isSuccess != true) value = result

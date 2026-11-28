@@ -1,13 +1,24 @@
 package com.chow.pomegranate.repository
 
 import com.chow.pomegranate.data.local.PreferenceKeys
+import com.chow.pomegranate.service.foundation.Semester
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.*
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
@@ -16,40 +27,73 @@ import kotlin.time.Clock
 internal const val MAX_ACADEMIC_WEEK = 20
 internal fun currentLocalDate(): LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
+private fun LocalDate.monday(): LocalDate = minus(DatePeriod(days = dayOfWeek.ordinal))
+
 @Serializable
 internal data class AcademicWeekAnchor(val week: Int, val monday: LocalDate) {
-    fun weekOn(date: LocalDate): Int {
-        val currentMonday = date.minus(DatePeriod(days = date.dayOfWeek.ordinal))
-        return (week + monday.daysUntil(currentMonday) / 7).coerceIn(0, MAX_ACADEMIC_WEEK)
-    }
+    fun weekOn(date: LocalDate): Int =
+        (week + monday.daysUntil(date.monday()) / 7).coerceIn(0, MAX_ACADEMIC_WEEK)
 }
 
-/** 保存校准周次及所在周的周一；浏览其他周不改变这个基准。 */
+internal data class AcademicWeekSelection(val week: Int? = null, val manual: Boolean = false)
+
 @Single
-class AcademicWeekRepository(private val preferences: AppPreferenceRepository) {
+class AcademicWeekRepository(
+    private val preferences: AppPreferenceRepository,
+    private val calendars: CampusCalendarRepository? = null,
+) {
     private val mutex = Mutex()
+
     private fun decode(value: String?): AcademicWeekAnchor? = value?.let {
         runCatching { Json.decodeFromString<AcademicWeekAnchor>(it) }.getOrNull()
     }
-    private suspend fun load(date: LocalDate): AcademicWeekAnchor {
-        decode(preferences.get(PreferenceKeys.WEEK_ANCHOR))?.let { return it }
-        // 旧版本只有数字，首次升级以当周为基准，保留用户已有设置。
-        val legacy = preferences.get(PreferenceKeys.WEEK)?.toIntOrNull() ?: 0
-        return anchor(legacy, date).also { preferences.set(PreferenceKeys.WEEK_ANCHOR, Json.encodeToString(it)) }
-    }
-    private fun anchor(week: Int, date: LocalDate) = AcademicWeekAnchor(
-        week.coerceIn(0, MAX_ACADEMIC_WEEK), date.minus(DatePeriod(days = date.dayOfWeek.ordinal)),
-    )
 
-    suspend fun get(date: LocalDate = currentLocalDate()): Int = mutex.withLock { load(date).weekOn(date) }
+    private fun manualKey(semester: Semester): String = "${PreferenceKeys.WEEK_ANCHOR}:$semester"
 
-    suspend fun set(week: Int, date: LocalDate = currentLocalDate()) = mutex.withLock {
-        val value = anchor(week, date)
-        preferences.set(PreferenceKeys.WEEK, value.week.toString())
-        preferences.set(PreferenceKeys.WEEK_ANCHOR, Json.encodeToString(value))
+    private suspend fun migrateLegacy(date: LocalDate) = mutex.withLock {
+        // Older installations also wrote a default anchor. Only a saved numeric week
+        // proves that the user actually calibrated it.
+        val savedWeek = preferences.get(PreferenceKeys.WEEK)?.toIntOrNull() ?: return@withLock
+        val savedAnchor = decode(preferences.get(PreferenceKeys.WEEK_ANCHOR))
+        val anchor = savedAnchor ?: AcademicWeekAnchor(savedWeek.coerceIn(0, MAX_ACADEMIC_WEEK), date.monday())
+        val key = manualKey(Semester.at(savedAnchor?.monday ?: date))
+        if (preferences.get(key) == null) preferences.set(key, Json.encodeToString(anchor))
+        preferences.remove(PreferenceKeys.WEEK)
+        preferences.remove(PreferenceKeys.WEEK_ANCHOR)
     }
 
-    fun observe(dates: Flow<LocalDate>): Flow<Int> = combine(
-        preferences.observe(PreferenceKeys.WEEK_ANCHOR).onStart { get() }, dates,
-    ) { saved, date -> decode(saved)?.weekOn(date) ?: 0 }.distinctUntilChanged()
+    suspend fun get(date: LocalDate = currentLocalDate()): Int =
+        observeSelection(flowOf(date)).first().week ?: 0
+
+    suspend fun set(week: Int, date: LocalDate = currentLocalDate()) {
+        migrateLegacy(date)
+        val anchor = AcademicWeekAnchor(week.coerceIn(0, MAX_ACADEMIC_WEEK), date.monday())
+        preferences.set(manualKey(Semester.at(date)), Json.encodeToString(anchor))
+    }
+
+    suspend fun reset(date: LocalDate = currentLocalDate()) {
+        migrateLegacy(date)
+        preferences.remove(manualKey(Semester.at(date)))
+    }
+
+    fun observe(dates: Flow<LocalDate>): Flow<Int> =
+        observeSelection(dates).map { it.week ?: 0 }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun observeSelection(dates: Flow<LocalDate>): Flow<AcademicWeekSelection> = dates.flatMapLatest { date ->
+        val semester = Semester.at(date)
+        flow {
+            migrateLegacy(date)
+            emitAll(preferences.observe(manualKey(semester)).flatMapLatest { value ->
+                val manual = decode(value)
+                if (manual != null) flowOf(AcademicWeekSelection(manual.weekOn(date), manual = true))
+                else (calendars?.observe(semester) ?: flowOf(null)).map { calendar ->
+                    val week = calendar?.start?.let { start ->
+                        if (date < start) 0 else AcademicWeekAnchor(1, start.monday()).weekOn(date)
+                    }
+                    AcademicWeekSelection(week)
+                }
+            })
+        }
+    }.distinctUntilChanged()
 }
