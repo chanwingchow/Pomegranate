@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Pomegranate";
+"NSCameraUsageDescription" = "Scan a QR code to add an OTP account.";
+"NSPhotoLibraryUsageDescription" = "Choose a QR code image to add an OTP account.";

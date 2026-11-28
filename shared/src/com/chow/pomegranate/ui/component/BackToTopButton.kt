@@ -13,7 +13,10 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.*
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.back_to_top
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun BackToTopButton(state: LazyGridState) {
@@ -39,6 +42,6 @@ fun BackToTopButton(state: LazyStaggeredGridState) {
 @Composable
 fun BackToTopButton(visible: Boolean, onClick: () -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-        SmallFloatingActionButton(onClick = onClick) { Icon(Icons.Rounded.ArrowUpward, "回到顶部") }
+        SmallFloatingActionButton(onClick = onClick) { Icon(Icons.Rounded.ArrowUpward, stringResource(Res.string.back_to_top)) }
     }
 }

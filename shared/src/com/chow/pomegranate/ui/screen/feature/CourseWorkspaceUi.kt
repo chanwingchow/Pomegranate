@@ -13,13 +13,44 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.active_round_favorites
+import com.chow.pomegranate.basket_context_changed
+import com.chow.pomegranate.clear_basket
+import com.chow.pomegranate.clear_expired_count
+import com.chow.pomegranate.clear_expired_failed
+import com.chow.pomegranate.course_and_credits
+import com.chow.pomegranate.course_count
+import com.chow.pomegranate.course_count_and_credits
+import com.chow.pomegranate.course_preference_hint
+import com.chow.pomegranate.courses_to_drop
+import com.chow.pomegranate.different_registration_round
+import com.chow.pomegranate.drop_course
+import com.chow.pomegranate.drop_course_count
+import com.chow.pomegranate.expired
+import com.chow.pomegranate.expired_favorites_removed
+import com.chow.pomegranate.favorite_history_read_only
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.preference_rank
+import com.chow.pomegranate.read_only_course_summary
+import com.chow.pomegranate.register_course_count
+import com.chow.pomegranate.registration_round_ended
+import com.chow.pomegranate.remove_named_item
 import com.chow.pomegranate.repository.*
+import com.chow.pomegranate.select_course
+import com.chow.pomegranate.set_course_preferences
+import com.chow.pomegranate.set_preferences
+import com.chow.pomegranate.submit_preferences
+import com.chow.pomegranate.submitting_courses
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.unsuccessful
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Serializable data class CourseBasketRoute(val drop: Boolean, val ownerKey: String) : NavKey
@@ -80,7 +111,7 @@ internal fun StudyCourseActionButton(detail: StudyDetailRoute, modifier: Modifie
             colors = if (action.drop) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
                 else ButtonDefaults.buttonColors()) {
             if (work.running) { PomLoadingIndicator(size = InlineLoadingIndicatorSize); Spacer(Modifier.width(8.dp)) }
-            Text(if (action.drop) "退课" else if (work.preferenceMode) "提交志愿" else "选课")
+            Text(if (action.drop) stringResource(Res.string.drop_course) else if (work.preferenceMode) stringResource(Res.string.submit_preferences) else stringResource(Res.string.select_course))
         }
     }
 }
@@ -92,10 +123,10 @@ internal fun CoursePrioritySelector(workspace: CourseSelectionWorkspace, item: C
     val priority = workspace.suggestedPriority(item)
     Box {
         AssistChip(onClick = { expanded = true }, enabled = !work.running && !work.expired,
-            label = { Text(priority?.let { "第${"一二三"[it - 1]}志愿" } ?: "设置志愿") },
+            label = { Text(priority?.let { stringResource(Res.string.preference_rank, it) } ?: stringResource(Res.string.set_preferences)) },
             trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(16.dp)) })
         DropdownMenu(expanded, { expanded = false }) {
-            (1..3).forEach { p -> DropdownMenuItem(text = { Text("第${"一二三"[p - 1]}志愿") }, onClick = { workspace.setPriority(item.id, p); expanded = false }) }
+            (1..3).forEach { p -> DropdownMenuItem(text = { Text(stringResource(Res.string.preference_rank, p)) }, onClick = { workspace.setPriority(item.id, p); expanded = false }) }
         }
     }
 }
@@ -120,9 +151,9 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
     val items = if (route.drop) work.pendingDrop else work.pendingSelect
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .82f }
     Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (route.drop) "已选退课项目" else "设置选课志愿", style = MaterialTheme.typography.titleLarge)
-        if (route.ownerKey != work.key) { Text("账号或选课轮次已切换，请返回重新打开清单。"); return@Column }
-        Text(if (work.preferenceMode && !route.drop) "按课程设置教学班的志愿顺序；提交成功不代表最终中签。" else "${items.size} 门课程 · ${credit(items.sumOf { it.credits })} 学分",
+        Text(if (route.drop) stringResource(Res.string.courses_to_drop) else stringResource(Res.string.set_course_preferences), style = MaterialTheme.typography.titleLarge)
+        if (route.ownerKey != work.key) { Text(stringResource(Res.string.basket_context_changed)); return@Column }
+        Text(if (work.preferenceMode && !route.drop) stringResource(Res.string.course_preference_hint) else stringResource(Res.string.course_count_and_credits, items.size, credit(items.sumOf { it.credits })),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(items, key = { it.id }) { item ->
@@ -131,9 +162,9 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(courseNameText(item.name), style = MaterialTheme.typography.titleSmall)
-                                Text("${item.teacher} · ${credit(item.credits)} 学分", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(Res.string.course_and_credits, item.teacher, credit(item.credits)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { workspace.removePending(item.id, route.drop) }, enabled = !work.running) { Icon(Icons.Rounded.RemoveCircleOutline, "移出 ${item.name}") }
+                            IconButton(onClick = { workspace.removePending(item.id, route.drop) }, enabled = !work.running) { Icon(Icons.Rounded.RemoveCircleOutline, stringResource(Res.string.remove_named_item, item.name)) }
                         }
                         if (!route.drop && work.preferenceMode) CoursePrioritySelector(workspace, item)
                     }
@@ -142,21 +173,22 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
             work.report?.let { report ->
                 item { Text(report.message, style = MaterialTheme.typography.titleSmall) }
                 items(report.results) { result ->
-                    Text("${if (result.success) "✓" else "未成功"} ${result.item.name}：${result.message}", style = MaterialTheme.typography.bodyMedium,
+                    Text("${if (result.success) "✓" else stringResource(Res.string.unsuccessful)} ${result.item.name}：${result.message}", style = MaterialTheme.typography.bodyMedium,
                         color = if (result.success) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                 }
             }
         }
         work.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        if (work.running) { Text("正在提交 ${work.completed} / ${work.total}"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (work.running) { Text(stringResource(Res.string.submitting_courses, work.completed, work.total)); LinearProgressIndicator(Modifier.fillMaxWidth()) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { workspace.clearPending(route.drop) }, enabled = items.isNotEmpty() && !work.running) { Text("清空清单") }
+            TextButton(onClick = { workspace.clearPending(route.drop) }, enabled = items.isNotEmpty() && !work.running) { Text(stringResource(Res.string.clear_basket)) }
+            val countLabel = stringResource(Res.string.course_count, items.size)
             Button(onClick = {
-                if (route.drop) stack.add(CourseOperationRoute(CourseOperation.Drop, "batch", "${items.size} 门课程", items = items, ownerKey = work.key))
+                if (route.drop) stack.add(CourseOperationRoute(CourseOperation.Drop, "batch", countLabel, items = items, ownerKey = work.key))
                 else submitCourseBasket(workspace, items, scope, snackbar)
             }, enabled = items.isNotEmpty() && !work.running && !work.expired, modifier = Modifier.weight(1f),
                 colors = if (route.drop) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors()) {
-                Text(if (route.drop) "退课（${items.size}）" else if (work.preferenceMode) "提交志愿" else "选课（${items.size}）")
+                Text(if (route.drop) stringResource(Res.string.drop_course_count, items.size) else if (work.preferenceMode) stringResource(Res.string.submit_preferences) else stringResource(Res.string.register_course_count, items.size))
             }
         }
     }
@@ -165,18 +197,19 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
 
 @Composable
 internal fun FavoriteScopeHeader(workspace: CourseSelectionWorkspace) {
+    val language = LocalAppLanguage.current
     val work by workspace.state.collectAsState()
     val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
     val snackbar = LocalSnackbarHostState.current
     val expiredCount = (if (work.expired) work.favorites.size else 0) + work.archived.count { it.scope.isExpired() }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(work.scope?.let { "${it.semester} · ${if (work.expired) "本轮已结束" else "当前轮次收藏"}" }.orEmpty(), style = MaterialTheme.typography.bodyMedium,
+        Text(work.scope?.let { "${it.semester} · ${if (work.expired) stringResource(Res.string.registration_round_ended) else stringResource(Res.string.active_round_favorites)}" }.orEmpty(), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (expiredCount > 0) TextButton(enabled = !work.running, onClick = { scope.launch {
-            try { val count = workspace.clearExpiredFavorites(); snackbar.showSnackbar("已清理 $count 条过期收藏") }
+            try { val count = workspace.clearExpiredFavorites(); snackbar.showSnackbar(language.text(Res.string.expired_favorites_removed, count)) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { snackbar.showSnackbar(error.message ?: "清理失败，请重试。") }
-        } }) { Text("清理已过期（$expiredCount）", color = MaterialTheme.colorScheme.error) }
+            catch (error: Exception) { snackbar.showSnackbar(error.message ?: language.text(Res.string.clear_expired_failed)) }
+        } }) { Text(stringResource(Res.string.clear_expired_count, expiredCount), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -185,18 +218,20 @@ internal fun ArchivedFavoriteCard(archived: ArchivedCourseFavorite) {
     val stack = LocalBackStack.current
     val scope = archived.scope
     val course = archived.favorite.course
+    val summary = stringResource(Res.string.read_only_course_summary, scope.semester, scope.roundName)
+    val historyStatus = stringResource(Res.string.favorite_history_read_only)
     ExpressiveActionCard(onClick = {
         val detail = course.record(com.chow.pomegranate.service.academic.affairs.model.CourseSelectCategory.valueOf(archived.favorite.category)).detail
         stack.openAdaptiveStudyDetail(detail.copy(id = "history:${scope.key}:${course.id}",
-            summary = "${scope.semester} · ${scope.roundName} · 仅供查看", action = null,
+            summary = summary, action = null,
             sections = detail.sections.map { section -> section.copy(fields = section.fields.map {
-                if (it.label == "选课状态") it.copy(value = "历史记录，仅供参考") else it
+                if (it.label == "选课状态") it.copy(value = historyStatus) else it
             }) }))
     }) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(courseNameText(course.name), style = MaterialTheme.typography.titleMedium)
             Text("${course.teacher} · ${scope.semester}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${if (scope.isExpired()) "已过期" else "非当前轮次"} · ${scope.roundName}", style = MaterialTheme.typography.labelMedium,
+            Text("${if (scope.isExpired()) stringResource(Res.string.expired) else stringResource(Res.string.different_registration_round)} · ${scope.roundName}", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

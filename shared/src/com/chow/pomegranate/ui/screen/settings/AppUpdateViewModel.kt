@@ -3,6 +3,9 @@ package com.chow.pomegranate.ui.screen.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.BuildConfig
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.cannot_read_update_package
+import com.chow.pomegranate.check_updates_failed
 import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.service.update.AppRelease
@@ -11,9 +14,19 @@ import com.chow.pomegranate.service.update.AppUpdates
 import com.chow.pomegranate.service.update.PendingUpdateDownload
 import com.chow.pomegranate.service.update.UpdateDownloadProgress
 import com.chow.pomegranate.service.update.UpdateFailure
+import com.chow.pomegranate.service.update.UpdateFeedback
 import com.chow.pomegranate.service.update.UpdateInstaller
 import com.chow.pomegranate.service.update.UpdatePackage
 import com.chow.pomegranate.service.update.UpdateTarget
+import com.chow.pomegranate.system_installer_open_failed
+import com.chow.pomegranate.update_action_failed
+import com.chow.pomegranate.update_download_failed
+import com.chow.pomegranate.update_paused_can_resume
+import com.chow.pomegranate.update_prompt_setting_failed
+import com.chow.pomegranate.update_reminder_save_failed
+import com.chow.pomegranate.version_history_load_failed
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -26,12 +39,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
+import org.jetbrains.compose.resources.StringResource
 import org.koin.core.annotation.KoinViewModel
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 
 internal sealed interface AppUpdateState {
-    data class Available(val update: AppUpdate, val error: String? = null) : AppUpdateState
+    data class Available(val update: AppUpdate, val error: StringResource? = null) : AppUpdateState
     data class Downloading(
         val download: PendingUpdateDownload,
         val progress: UpdateDownloadProgress = UpdateDownloadProgress(),
@@ -40,22 +52,22 @@ internal sealed interface AppUpdateState {
     data class Paused(
         val download: PendingUpdateDownload,
         val received: Long,
-        val error: String? = null,
+        val error: StringResource? = null,
     ) : AppUpdateState
     data class Ready(
         val update: AppUpdate,
         val asset: UpdatePackage,
         val path: Path,
         val opening: Boolean = false,
-        val message: String? = null,
-        val error: String? = null,
+        val message: UpdateFeedback? = null,
+        val error: StringResource? = null,
     ) : AppUpdateState
 }
 
 internal sealed interface ReleaseHistoryState {
     data object Loading : ReleaseHistoryState
     data class Loaded(val releases: List<AppRelease>) : ReleaseHistoryState
-    data class Failed(val message: String) : ReleaseHistoryState
+    data class Failed(val message: StringResource) : ReleaseHistoryState
 }
 
 internal val AppUpdateState.release: AppRelease
@@ -75,7 +87,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
     val latest = mutableLatest.asStateFlow()
     private val mutableLatestResolved = MutableStateFlow(false)
     val latestResolved = mutableLatestResolved.asStateFlow()
-    private val mutableCheckError = MutableStateFlow<String?>(null)
+    private val mutableCheckError = MutableStateFlow<StringResource?>(null)
     val checkError = mutableCheckError.asStateFlow()
     private val mutableStartupPromptPending = MutableStateFlow(false)
     val startupPromptPending = mutableStartupPromptPending.asStateFlow()
@@ -84,7 +96,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
     val startupPromptsEnabled = preferences.observe(PreferenceKeys.STARTUP_UPDATE_PROMPTS)
         .map { it != "false" }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-    private val mutableStartupPromptsError = MutableStateFlow<String?>(null)
+    private val mutableStartupPromptsError = MutableStateFlow<StringResource?>(null)
     val startupPromptsError = mutableStartupPromptsError.asStateFlow()
     private val mutableHistory = MutableStateFlow<ReleaseHistoryState>(ReleaseHistoryState.Loading)
     val history = mutableHistory.asStateFlow()
@@ -122,7 +134,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                mutableCheckError.value = error.updateMessage("无法检查更新，请检查网络后重试。")
+                mutableCheckError.value = error.updateMessage(Res.string.check_updates_failed)
             } finally {
                 mutableLatestResolved.value = true
             }
@@ -167,7 +179,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                mutableStartupPromptsError.value = "无法保存更新提示设置，请重试。"
+                mutableStartupPromptsError.value = Res.string.update_prompt_setting_failed
             }
         }
     }
@@ -193,7 +205,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                mutableState.value = available.copy(error = "无法保存更新提醒选项，请重试。")
+                mutableState.value = available.copy(error = Res.string.update_reminder_save_failed)
             }
         }
     }
@@ -207,7 +219,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                ReleaseHistoryState.Failed(error.updateMessage("版本列表加载失败，请检查网络后重试。"))
+                ReleaseHistoryState.Failed(error.updateMessage(Res.string.version_history_load_failed))
             }
         }
     }
@@ -241,10 +253,10 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 AppUpdateState.Ready(download.update, download.asset, path)
             } catch (cancelled: CancellationException) {
                 ensureActive()
-                paused(download, installer, "下载已暂停，可以继续。")
+                paused(download, installer, Res.string.update_paused_can_resume)
             } catch (error: Exception) {
                 ensureActive()
-                paused(download, installer, error.updateMessage("下载未完成，请检查网络和剩余空间后重试。"))
+                paused(download, installer, error.updateMessage(Res.string.update_download_failed))
             }
             if (mutableState.value is AppUpdateState.Ready) mutableInstallPromptPending.value = true
         }
@@ -284,12 +296,12 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                mutableState.value = paused(download, installer, "无法完成此操作，请重试。")
+                mutableState.value = paused(download, installer, Res.string.update_action_failed)
             }
         }
     }
 
-    private suspend fun paused(download: PendingUpdateDownload, installer: UpdateInstaller, error: String? = null): AppUpdateState.Paused {
+    private suspend fun paused(download: PendingUpdateDownload, installer: UpdateInstaller, error: StringResource? = null): AppUpdateState.Paused {
         val received = try {
             updates.savedProgress(installer.directory, download.asset)
         } catch (cancelled: CancellationException) {
@@ -311,7 +323,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 throw cancelled
             } catch (error: Exception) {
                 mutableState.value = AppUpdateState.Available(
-                    current.update, error.updateMessage("无法读取安装包，请重新下载。"),
+                    current.update, error.updateMessage(Res.string.cannot_read_update_package),
                 )
                 return@launch
             }
@@ -320,7 +332,7 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                current.copy(message = null, error = error.updateMessage("无法打开系统安装程序，请前往发布页。"))
+                current.copy(message = null, error = error.updateMessage(Res.string.system_installer_open_failed))
             }
         }
     }
@@ -329,8 +341,8 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
         updates.close()
     }
 
-    private fun Exception.updateMessage(fallback: String): String =
-        (this as? UpdateFailure)?.message ?: fallback
+    private fun Exception.updateMessage(fallback: StringResource): StringResource =
+        (this as? UpdateFailure)?.reason ?: fallback
 }
 
 internal fun shouldShowStartupUpdate(

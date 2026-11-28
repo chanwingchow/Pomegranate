@@ -2,11 +2,11 @@ package com.chow.pomegranate.ui.screen.main.timetable
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,12 +17,47 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.class_group
+import com.chow.pomegranate.classroom
+import com.chow.pomegranate.classroom_example
+import com.chow.pomegranate.collapse_course_details
+import com.chow.pomegranate.course_details
+import com.chow.pomegranate.course_edits_local
+import com.chow.pomegranate.course_info_saved
+import com.chow.pomegranate.course_name
+import com.chow.pomegranate.course_name_hint
+import com.chow.pomegranate.course_name_required
+import com.chow.pomegranate.course_notes
+import com.chow.pomegranate.course_notes_hint
+import com.chow.pomegranate.course_outside_selected_week
+import com.chow.pomegranate.course_short_name_hint
+import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.displayed_as
+import com.chow.pomegranate.edit_course_information
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.instructor
+import com.chow.pomegranate.no_notes
+import com.chow.pomegranate.not_set
+import com.chow.pomegranate.original_name
+import com.chow.pomegranate.overlapping_courses
+import com.chow.pomegranate.please_retry
 import com.chow.pomegranate.repository.*
+import com.chow.pomegranate.restore_academic_data
+import com.chow.pomegranate.save
+import com.chow.pomegranate.save_failed_reason
+import com.chow.pomegranate.time
+import com.chow.pomegranate.timetable_notes
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.week
+import com.chow.pomegranate.weekday_and_period
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
@@ -43,8 +78,8 @@ internal fun timetableCourseRoute(timetable: com.chow.pomegranate.service.academ
 internal fun TimetableNotesSheet(route: TimetableNotesRoute) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("课表备注", style = MaterialTheme.typography.titleLarge)
-        SelectionContainer { Text(route.note.ifBlank { "暂无备注" }, style = MaterialTheme.typography.bodyLarge) }
+        Text(stringResource(Res.string.timetable_notes), style = MaterialTheme.typography.titleLarge)
+        SelectionContainer { Text(route.note.ifBlank { stringResource(Res.string.no_notes) }, style = MaterialTheme.typography.bodyLarge) }
     }
 }
 
@@ -62,17 +97,21 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
     val customizations by remember(owner) { owner?.let(customizationRepository::observe) ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }
         .collectAsState(initial = emptyMap())
     val pane = LocalTimetableDetailPane.current
+    val weekdays = stringArrayResource(Res.array.days_of_week)
     Column(Modifier.fillMaxSizeIf(pane).verticalScroll(rememberScrollState())
         .then(if (pane) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)) else Modifier)
         .padding(horizontal = 24.dp).padding(top = if (pane) 16.dp else 0.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (pane) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("课程详情", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.course_details), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             IconButton(onClick = { backStack.removeLastOrNull() }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.Close, "收起课程详情", Modifier.size(20.dp))
+                Icon(Icons.Outlined.Close, stringResource(Res.string.collapse_course_details), Modifier.size(20.dp))
             }
         }
-        if (route.lessons.size != 1) Text(route.detail.title, style = MaterialTheme.typography.titleLarge)
+        if (route.lessons.size != 1) {
+            val title = if (route.lessons.isEmpty()) route.detail.title else stringResource(Res.string.overlapping_courses, route.lessons.size)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+        }
         if (route.lessons.isEmpty()) {
             route.detail.sections.forEach { StudySectionContent(it) }
         }
@@ -82,32 +121,32 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
             val customization = customizations[lesson.key]
             val original = com.chow.pomegranate.service.academic.affairs.model.TimetableCourse(lesson.name, lesson.teacher,
                 lesson.weeks, lesson.classroom, kotlinx.datetime.DayOfWeek.entries[lesson.day], lesson.sections.toSet(), lesson.clazz)
-            if (!original.isInWeek(route.week)) Text("非本周课程", style = MaterialTheme.typography.labelLarge,
+            if (!original.isInWeek(route.week)) Text(stringResource(Res.string.course_outside_selected_week), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(courseNameText(lesson.name, customization?.name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = { backStack.add(TimetableEditRoute(lesson, customization)) }) { Icon(Icons.Outlined.Edit, "修改课程信息") }
+                IconButton(onClick = { backStack.add(TimetableEditRoute(lesson, customization)) }) { Icon(Icons.Outlined.Edit, stringResource(Res.string.edit_course_information)) }
             }
-            if (courseNameText(lesson.name, customization?.name) != lesson.name) Text("原始名称：${lesson.name}", style = MaterialTheme.typography.bodyMedium,
+            if (courseNameText(lesson.name, customization?.name) != lesson.name) Text(stringResource(Res.string.original_name, lesson.name), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("星期${"一二三四五六日"[lesson.day]} · ${lesson.sections.joinToString("、")} 节",
+            Text(stringResource(Res.string.weekday_and_period, weekdays[lesson.day], lesson.sections.joinToString("、")),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val time = timetableTimeFor(lesson.sections, campus)
-                if (time != null) DetailRow(StudyField("时间", time), Icons.Outlined.Schedule)
-                DetailRow(StudyField("教室", (customization?.classroom ?: lesson.classroom.orEmpty()).ifBlank { "未设置" },
-                    originalValue = lesson.classroom.orEmpty().ifBlank { "未设置" }, applyReplacements = customization?.classroom == null), Icons.Outlined.LocationOn)
+                if (time != null) DetailRow(StudyField(stringResource(Res.string.time), time), Icons.Outlined.Schedule)
+                DetailRow(StudyField(stringResource(Res.string.classroom), (customization?.classroom ?: lesson.classroom.orEmpty()).ifBlank { stringResource(Res.string.not_set) },
+                    originalValue = lesson.classroom.orEmpty().ifBlank { stringResource(Res.string.not_set) }, applyReplacements = customization?.classroom == null), Icons.Outlined.LocationOn)
                 lesson.teacher?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(StudyField("教师", it, teacherQuery = it), Icons.Outlined.PersonOutline)
+                    DetailRow(StudyField(stringResource(Res.string.instructor), it, teacherQuery = it), Icons.Outlined.PersonOutline)
                 }
-                DetailRow(StudyField("周次", lesson.weeks), Icons.Outlined.DateRange)
-                lesson.clazz?.takeIf { it.isNotBlank() }?.let { DetailRow(StudyField("班级", it), Icons.Outlined.Groups) }
+                DetailRow(StudyField(stringResource(Res.string.week), lesson.weeks), Icons.Outlined.DateRange)
+                lesson.clazz?.takeIf { it.isNotBlank() }?.let { DetailRow(StudyField(stringResource(Res.string.class_group), it), Icons.Outlined.Groups) }
             }
             customization?.note?.takeIf { it.isNotBlank() }?.let { note ->
                 Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.AutoMirrored.Outlined.Notes, null, Modifier.size(20.dp)); Text("课程备注", style = MaterialTheme.typography.titleSmall)
+                            Icon(Icons.AutoMirrored.Outlined.Notes, null, Modifier.size(20.dp)); Text(stringResource(Res.string.course_notes), style = MaterialTheme.typography.titleSmall)
                         }
                         SelectionContainer { Text(note, style = MaterialTheme.typography.bodyLarge) }
                     }
@@ -150,6 +189,7 @@ class TimetableEditViewModel(private val repository: TimetableCustomizationRepos
 
 @Composable
 internal fun TimetableEditSheet(route: TimetableEditRoute, viewModel: TimetableEditViewModel = koinViewModel()) {
+    val language = LocalAppLanguage.current
     val backStack = LocalBackStack.current
     val snackbar = LocalSnackbarHostState.current
     val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
@@ -160,18 +200,18 @@ internal fun TimetableEditSheet(route: TimetableEditRoute, viewModel: TimetableE
     Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("修改课程信息", style = MaterialTheme.typography.titleLarge)
-            PomTextField(name, { name = it }, Modifier.fillMaxWidth(), label = "课程名称", placeholder = "输入课程名称或常用简称",
+            Text(stringResource(Res.string.edit_course_information), style = MaterialTheme.typography.titleLarge)
+            PomTextField(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.course_name), placeholder = stringResource(Res.string.course_name_hint),
                 singleLine = false, enabled = !saving, isError = name.isBlank(),
-                supportingText = if (name.isBlank()) "课程名称不能为空" else "可填写常用简称")
+                supportingText = if (name.isBlank()) stringResource(Res.string.course_name_required) else stringResource(Res.string.course_short_name_hint))
             val editedRoom = classroom.trim().takeUnless { it == route.lesson.classroom.orEmpty().trim() }
             val displayRoom = classroomText(classroom, editedRoom)
-            PomTextField(classroom, { classroom = it }, Modifier.fillMaxWidth(), label = "教室", placeholder = "例如：实验楼 A301", enabled = !saving,
-                supportingText = if (displayRoom != classroom) "显示为：$displayRoom" else null)
-            PomTextField(note, { note = it }, Modifier.fillMaxWidth(), label = "课程备注", placeholder = "添加需要记住的事项", singleLine = false, enabled = !saving)
-            Text("仅保存到本机，刷新课表后仍保留。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PomTextField(classroom, { classroom = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.classroom), placeholder = stringResource(Res.string.classroom_example), enabled = !saving,
+                supportingText = if (displayRoom != classroom) stringResource(Res.string.displayed_as, displayRoom) else null)
+            PomTextField(note, { note = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.course_notes), placeholder = stringResource(Res.string.course_notes_hint), singleLine = false, enabled = !saving)
+            Text(stringResource(Res.string.course_edits_local), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (route.customization != null) TextButton(onClick = { name = route.lesson.name; classroom = route.lesson.classroom.orEmpty(); note = "" }, enabled = !saving) {
-                Text("恢复教务信息")
+                Text(stringResource(Res.string.restore_academic_data))
             }
         }
         Button(onClick = {
@@ -179,10 +219,10 @@ internal fun TimetableEditSheet(route: TimetableEditRoute, viewModel: TimetableE
             viewModel.save(route.lesson, name, classroom, note) { failure ->
                 saving = false
                 if (failure == null) backStack.removeLastOrNull()
-                scope.launch { snackbar.showSnackbar(if (failure == null) "课程信息已保存。" else "保存失败：${failure.message ?: "请重试。"}") }
+                scope.launch { snackbar.showSnackbar(if (failure == null) language.text(Res.string.course_info_saved) else language.text(Res.string.save_failed_reason, failure.message ?: language.text(Res.string.please_retry))) }
             }
         }, enabled = !saving && name.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-            if (saving) PomLoadingIndicator(size = InlineLoadingIndicatorSize) else Text("保存")
+            if (saving) PomLoadingIndicator(size = InlineLoadingIndicatorSize) else Text(stringResource(Res.string.save))
         }
     }
 }

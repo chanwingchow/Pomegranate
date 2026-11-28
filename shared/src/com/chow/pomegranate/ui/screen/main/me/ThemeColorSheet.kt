@@ -27,9 +27,26 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.brighter
+import com.chow.pomegranate.color_preview
+import com.chow.pomegranate.color_tone
+import com.chow.pomegranate.color_value
+import com.chow.pomegranate.darker
+import com.chow.pomegranate.favorite_color
+import com.chow.pomegranate.hex_color_format
+import com.chow.pomegranate.hex_color_length_hint
+import com.chow.pomegranate.hue
+import com.chow.pomegranate.more_vivid
+import com.chow.pomegranate.restore_default
+import com.chow.pomegranate.saturation_and_brightness
+import com.chow.pomegranate.save
+import com.chow.pomegranate.saving
+import com.chow.pomegranate.softer
 import com.chow.pomegranate.ui.component.PomTextField
 import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 private val hueColors = (0..6).map { Color.hsv(it * 60f, 1f, 1f) }
 
@@ -47,6 +64,8 @@ internal fun ThemeColorSheet(
     var alpha by rememberSaveable { mutableFloatStateOf(selected?.alpha ?: 1f) }
     var input by rememberSaveable { mutableStateOf((selected ?: DEFAULT_PRIMARY_COLOR).pickerCode()) }
     val color = Color.hsv(hue, saturation, brightness, alpha)
+    val colorPreview = stringResource(Res.string.color_preview)
+    val hueLabel = stringResource(Res.string.hue)
     val valid = input.length in setOf(6, 8) && input.toColor() != null
     fun pick(picked: Color, updateInput: Boolean = true) {
         val hsv = picked.pickerHsv()
@@ -62,23 +81,23 @@ internal fun ThemeColorSheet(
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("喜欢的颜色", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Surface(Modifier.size(44.dp).semantics { contentDescription = "当前颜色预览" }, shape = MaterialTheme.shapes.medium, color = color,
+            Text(stringResource(Res.string.favorite_color), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Surface(Modifier.size(44.dp).semantics { contentDescription = colorPreview }, shape = MaterialTheme.shapes.medium, color = color,
                 border = BorderStroke(.5.dp, MaterialTheme.colorScheme.outlineVariant)) {}
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SaturationBrightnessPicker(hue, saturation, brightness, enabled = !saving,
                 onChange = { s, v -> pickHsv(hue, s, v) })
             Slider(value = hue, onValueChange = { pickHsv(it, saturation, brightness) }, valueRange = 0f..360f,
-                enabled = !saving, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "色相" },
+                enabled = !saving, modifier = Modifier.fillMaxWidth().semantics { contentDescription = hueLabel },
                 track = {
                     Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Brush.horizontalGradient(hueColors)))
                 })
             PomTextField(input, { value ->
                 input = value.removePrefix("#").filter { it.isDigit() || it.uppercaseChar() in 'A'..'F' }.take(8).uppercase()
                 if (input.length in setOf(6, 8)) input.toColor()?.let { pick(it, updateInput = false) }
-            }, label = "颜色值", placeholder = "RRGGBB 或 AARRGGBB", enabled = !saving,
-                isError = !valid, supportingText = if (valid) null else "请输入 6 位或 8 位十六进制颜色值",
+            }, label = stringResource(Res.string.color_value), placeholder = stringResource(Res.string.hex_color_format), enabled = !saving,
+                isError = !valid, supportingText = if (valid) null else stringResource(Res.string.hex_color_length_hint),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done))
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,9 +105,9 @@ internal fun ThemeColorSheet(
                 val hsv = DEFAULT_PRIMARY_COLOR.pickerHsv()
                 hue = hsv.hue; saturation = hsv.saturation; brightness = hsv.brightness; alpha = 1f
                 input = DEFAULT_PRIMARY_COLOR.pickerCode(); onReset()
-            }, enabled = !saving) { Text("恢复默认") }
+            }, enabled = !saving) { Text(stringResource(Res.string.restore_default)) }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onSave, enabled = !saving && valid) { Text(if (saving) "保存中" else "保存") }
+            Button(onClick = onSave, enabled = !saving && valid) { Text(if (saving) stringResource(Res.string.saving) else stringResource(Res.string.save)) }
         }
     }
 }
@@ -99,15 +118,21 @@ private fun Color.pickerCode(): String = toHexString().uppercase().let { if (alp
 private fun SaturationBrightnessPicker(hue: Float, saturation: Float, brightness: Float, enabled: Boolean, onChange: (Float, Float) -> Unit) {
     val currentOnChange by rememberUpdatedState(onChange)
     val hueColor = Color.hsv(hue, 1f, 1f)
+    val colorTone = stringResource(Res.string.color_tone)
+    val description = stringResource(Res.string.saturation_and_brightness, (saturation * 100).roundToInt(), (brightness * 100).roundToInt())
+    val vivid = stringResource(Res.string.more_vivid)
+    val softer = stringResource(Res.string.softer)
+    val brighter = stringResource(Res.string.brighter)
+    val darker = stringResource(Res.string.darker)
     Canvas(Modifier.fillMaxWidth().height(168.dp).clip(MaterialTheme.shapes.medium)
         .semantics {
-            contentDescription = "颜色深浅"
-            stateDescription = "鲜艳程度 ${(saturation * 100).roundToInt()}%，明亮程度 ${(brightness * 100).roundToInt()}%"
+            contentDescription = colorTone
+            stateDescription = description
             if (enabled) customActions = listOf(
-                CustomAccessibilityAction("更鲜艳") { onChange((saturation + .05f).coerceAtMost(1f), brightness); true },
-                CustomAccessibilityAction("更柔和") { onChange((saturation - .05f).coerceAtLeast(0f), brightness); true },
-                CustomAccessibilityAction("更明亮") { onChange(saturation, (brightness + .05f).coerceAtMost(1f)); true },
-                CustomAccessibilityAction("更深暗") { onChange(saturation, (brightness - .05f).coerceAtLeast(0f)); true },
+                CustomAccessibilityAction(vivid) { onChange((saturation + .05f).coerceAtMost(1f), brightness); true },
+                CustomAccessibilityAction(softer) { onChange((saturation - .05f).coerceAtLeast(0f), brightness); true },
+                CustomAccessibilityAction(brighter) { onChange(saturation, (brightness + .05f).coerceAtMost(1f)); true },
+                CustomAccessibilityAction(darker) { onChange(saturation, (brightness - .05f).coerceAtLeast(0f)); true },
             )
         }
         .onKeyEvent { event ->

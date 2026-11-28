@@ -2,18 +2,18 @@ package com.chow.pomegranate.ui.screen.login
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -21,28 +21,54 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.Role
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.*
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_affairs_password
+import com.chow.pomegranate.captcha
+import com.chow.pomegranate.captcha_autofill_hint
+import com.chow.pomegranate.captcha_display_failed
+import com.chow.pomegranate.captcha_load_failed
+import com.chow.pomegranate.captcha_refresh_hint
+import com.chow.pomegranate.choose_saved_account
+import com.chow.pomegranate.enter_academic_affairs_password
+import com.chow.pomegranate.enter_student_id
+import com.chow.pomegranate.extracurricular_password
+import com.chow.pomegranate.forget_password
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.logging_in
+import com.chow.pomegranate.login
+import com.chow.pomegranate.optional_student_id_password
+import com.chow.pomegranate.password_reset_open_failed
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.save_account
 import com.chow.pomegranate.session.LoginTarget
+import com.chow.pomegranate.set_second_classroom_password
+import com.chow.pomegranate.sign_in_all_services
+import com.chow.pomegranate.sign_in_and_save
+import com.chow.pomegranate.sign_in_second_classroom_only
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
-import kotlinx.coroutines.launch
+import com.chow.pomegranate.use_saved_password
+import com.chow.pomegranate.username
+import com.chow.pomegranate.view_details
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.getString
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable data object LoginRoute : NavKey
@@ -64,6 +90,7 @@ fun EntryProviderScope<NavKey>.loginEntry() {
 
 @Composable
 private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarget: LoginTarget = LoginTarget.Both) {
+    val language = LocalAppLanguage.current
     val backStack = LocalBackStack.current
     val uriHandler = LocalUriHandler.current
     val snackbar = LocalSnackbarHostState.current
@@ -96,12 +123,12 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
     val connection = org.koin.compose.koinInject<com.chow.pomegranate.network.WebVpnSession>()
     val connectionState by connection.state.collectAsState()
     LaunchedEffect(target, connectionState.policy, connectionState.stage == com.chow.pomegranate.network.WebVpnStage.Connected) { viewModel.connectionChanged(target) }
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, language) {
         viewModel.errors.collectLatest { error ->
-            val message = if (error.message == Res.string.captcha) "验证码加载失败" else getString(error.message)
+            val message = if (error.message == Res.string.captcha) language.text(Res.string.captcha_load_failed) else language.text(error.message)
             val detail = error.detail?.takeIf { it.isNotBlank() }
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(message, actionLabel = if (detail != null) "查看详情" else null,
+            val result = snackbar.showSnackbar(message, actionLabel = if (detail != null) language.text(Res.string.view_details) else null,
                 withDismissAction = true, duration = if (detail != null) SnackbarDuration.Long else SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed && detail != null) backStack.add(LoginErrorRoute(message, detail))
         }
@@ -119,14 +146,14 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
                 actions = {
                     if (target.academic) TextButton(onClick = {
                         runCatching { uriHandler.openUri("https://imy.gdufe.edu.cn") }
-                            .onFailure { scope.launch { snackbar.showSnackbar("无法打开密码重置页面，请稍后重试。") } }
+                            .onFailure { scope.launch { snackbar.showSnackbar(language.text(Res.string.password_reset_open_failed)) } }
                     }) { Text(stringResource(Res.string.forget_password), style = MaterialTheme.typography.labelLarge) }
                 })
             LazyRow(state = targetListState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(2) { index ->
                     val option = if (index == 0) LoginTarget.Both else LoginTarget.SecondClassroom
                     FilterChip(target == option, onClick = { if (!loggingIn) targetIndex = option.ordinal }, enabled = !loggingIn,
-                        label = { Text(if (index == 0) "全部登录" else "仅第二课堂") },
+                        label = { Text(if (index == 0) stringResource(Res.string.sign_in_all_services) else stringResource(Res.string.sign_in_second_classroom_only)) },
                         leadingIcon = { if (target == option) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) })
                 }
             }
@@ -143,12 +170,12 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
                 item { ConnectionModeCard() }
                 item {
                     Box {
-                        PomStateTextField(username, fieldModifier(0), label = stringResource(Res.string.username), placeholder = "输入学号",
+                        PomStateTextField(username, fieldModifier(0), label = stringResource(Res.string.username), placeholder = stringResource(Res.string.enter_student_id),
                             inputTransformation = InputTransformation.maxLength(11).byValue { _, proposed -> proposed.filter(Char::isDigit) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), enabled = !loggingIn,
                             leadingIcon = { Icon(Icons.Rounded.PersonOutline, null) }, trailingIcon = {
                                 if (accounts.isNotEmpty()) IconButton(onClick = { accountMenu = true }, enabled = !loggingIn) {
-                                    Icon(Icons.Rounded.ExpandMore, "选择已保存账号")
+                                    Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.choose_saved_account))
                                 }
                             })
                         DropdownMenu(accountMenu, onDismissRequest = { accountMenu = false }) {
@@ -163,15 +190,15 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
                 }
                 if (target.academic) {
                     item {
-                        PomStateTextField(password, fieldModifier(1), label = "教务系统密码",
-                            placeholder = if (hasSavedAccount) "留空使用已保存的密码" else "输入教务系统密码",
+                        PomStateTextField(password, fieldModifier(1), label = stringResource(Res.string.academic_affairs_password),
+                            placeholder = if (hasSavedAccount) stringResource(Res.string.use_saved_password) else stringResource(Res.string.enter_academic_affairs_password),
                             secure = true, visible = passwordVisible, enabled = !loggingIn,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                             leadingIcon = { Icon(Icons.Rounded.LockOpen, null) },
                             trailingIcon = { VisibilityIconButton(passwordVisible, { passwordVisible = it }) })
                     }
                     item {
-                        PomStateTextField(captcha, fieldModifier(2), label = "验证码", placeholder = "自动识别，可手动填写", enabled = !loggingIn,
+                        PomStateTextField(captcha, fieldModifier(2), label = stringResource(Res.string.captcha), placeholder = stringResource(Res.string.captcha_autofill_hint), enabled = !loggingIn,
                             inputTransformation = InputTransformation.maxLength(4),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii,
                                 imeAction = if (target == LoginTarget.Both && expanded) ImeAction.Next else ImeAction.Done),
@@ -183,24 +210,24 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
                                     Box(contentAlignment = Alignment.Center) {
                                         when {
                                             loadingCaptcha -> PomLoadingIndicator(size = InlineLoadingIndicatorSize)
-                                            bitmap != null -> Image(bitmap, "验证码图片，点击刷新", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                            else -> Text("重试", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                                            bitmap != null -> Image(bitmap, stringResource(Res.string.captcha_refresh_hint), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                            else -> Text(stringResource(Res.string.retry), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
                             })
-                        if (!loadingCaptcha && bytes != null && bitmap == null) Text("验证码无法显示，点击图片重试。",
+                        if (!loadingCaptcha && bytes != null && bitmap == null) Text(stringResource(Res.string.captcha_display_failed),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 if (target.secondClassroom) item {
                     if (target == LoginTarget.Both) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                        Text("设置第二课堂密码"); Spacer(Modifier.width(8.dp))
+                        Text(stringResource(Res.string.set_second_classroom_password)); Spacer(Modifier.width(8.dp))
                         Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
                     }
                     AnimatedVisibility(target == LoginTarget.SecondClassroom || expanded) {
-                        PomStateTextField(secondPassword, fieldModifier(3), label = "第二课堂密码",
-                            placeholder = if (hasSavedAccount) "留空使用已保存的密码" else "默认学号，可留空",
+                        PomStateTextField(secondPassword, fieldModifier(3), label = stringResource(Res.string.extracurricular_password),
+                            placeholder = if (hasSavedAccount) stringResource(Res.string.use_saved_password) else stringResource(Res.string.optional_student_id_password),
                             secure = true, visible = secondVisible, enabled = !loggingIn,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                             onKeyboardAction = KeyboardActionHandler { submit() }, leadingIcon = { Icon(Icons.Rounded.LockOpen, null) },
@@ -212,14 +239,14 @@ private fun LoginScreen(viewModel: LoginViewModel = koinViewModel(), initialTarg
                         Row(Modifier.toggleable(saveAccount, enabled = !loggingIn, role = Role.Checkbox, onValueChange = { saveAccount = it }),
                             verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(saveAccount, onCheckedChange = null, enabled = !loggingIn)
-                            Text("保存账号", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.save_account), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
                 item {
                     Button(onClick = submit, enabled = !loggingIn && (!target.academic || !loadingCaptcha), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         if (loggingIn) { PomLoadingIndicator(size = InlineLoadingIndicatorSize); Spacer(Modifier.width(8.dp)) }
-                        Text(if (loggingIn) stringResource(Res.string.logging_in) else if (saveAccount) "登录并保存账号" else stringResource(Res.string.login))
+                        Text(if (loggingIn) stringResource(Res.string.logging_in) else if (saveAccount) stringResource(Res.string.sign_in_and_save) else stringResource(Res.string.login))
                     }
                 }
             }

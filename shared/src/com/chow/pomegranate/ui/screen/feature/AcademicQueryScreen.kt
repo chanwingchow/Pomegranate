@@ -35,12 +35,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.result.ResultEffect
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.refresh_failed
 import com.chow.pomegranate.repository.DemoModeRepository
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.isLoggedInWithWait
 import com.chow.pomegranate.session.isSecondClassroomLoggedInWithWait
+import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
@@ -53,6 +60,7 @@ import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import com.chow.pomegranate.utils.runSuspendCatching
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -97,6 +105,7 @@ internal fun <T : Any> AcademicQueryContent(
     load: suspend () -> T,
     content: @Composable (T) -> Unit,
 ) {
+    val language = LocalAppLanguage.current
     val session = koinInject<SessionManager>()
     val userId by session.userId.collectAsState()
     val sessionState by (if (secondClassroom) session.secondClassroomState else session.state).collectAsState()
@@ -146,7 +155,7 @@ internal fun <T : Any> AcademicQueryContent(
                 }
             }
             LaunchedEffect(refreshFailure) {
-                refreshFailure?.let { snackbar.showSnackbar(it.message ?: "刷新失败，请重试。") }
+                refreshFailure?.let { snackbar.showSnackbar(it.message ?: language.text(Res.string.refresh_failed)) }
             }
             when (val current = result) {
                 QueryResult.Loading -> LoadingContent()
@@ -155,7 +164,7 @@ internal fun <T : Any> AcademicQueryContent(
                 )
                 is QueryResult.Failure -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     ErrorContent(current.error, Modifier.weight(1f))
-                    TextButton(onClick = { retry++ }) { Text("重试") }
+                    TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.retry)) }
                 }
                 is QueryResult.Success -> if (onRefresh == null) content(current.data) else {
                     PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
@@ -169,7 +178,7 @@ internal fun <T : Any> AcademicQueryContent(
 
 @Composable
 internal fun AcademicRefreshAction(onRefresh: () -> Unit) {
-    IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "刷新") }
+    IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) }
 }
 
 @Composable
@@ -179,7 +188,7 @@ internal fun AcademicSemesterChip(semester: Semester, onSelect: (Semester) -> Un
     AssistChip(
         onClick = { backStack.add(SchoolSemesterRoute(semester.toString())) },
         label = { Text(semester.toString()) },
-        trailingIcon = { Icon(Icons.Rounded.ExpandMore, "切换学期") },
+        trailingIcon = { Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.switch_semester)) },
     )
 }
 

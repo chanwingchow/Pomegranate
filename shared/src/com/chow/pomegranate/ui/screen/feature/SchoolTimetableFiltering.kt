@@ -1,5 +1,11 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import androidx.compose.runtime.Composable
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.class_period
+import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.timetable_filter_fields
+import com.chow.pomegranate.week_number
 import com.chow.pomegranate.service.academic.affairs.model.Section
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.repository.ClassroomReplacements
@@ -7,6 +13,8 @@ import com.chow.pomegranate.repository.NameReplacementTarget
 import com.chow.pomegranate.ui.screen.main.timetable.isInWeek
 import com.chow.pomegranate.ui.screen.main.timetable.parseWeeks
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 data class SchoolTimetableFilters(
@@ -17,15 +25,20 @@ data class SchoolTimetableFilters(
         weekday = weekday?.takeIf { it in 1..7 }, week = week?.takeIf { it in 1..30 })
 
     val isActive: Boolean get() = normalized() != SchoolTimetableFilters()
+}
 
-    val summary: String get() = buildList {
+@Composable
+internal fun SchoolTimetableFilters.summary(): String {
+    val weekdays = stringArrayResource(Res.array.days_of_week)
+    val default = stringResource(Res.string.timetable_filter_fields)
+    return buildList {
         teacher.trim().takeIf(String::isNotEmpty)?.let(::add)
         classroom.trim().takeIf(String::isNotEmpty)?.let(::add)
         clazz.trim().takeIf(String::isNotEmpty)?.let(::add)
-        weekday?.takeIf { it in 1..7 }?.let { add("星期${"一二三四五六日"[it - 1]}") }
-        section?.let { add("$it 节") }
-        week?.let { add("第 $it 周") }
-    }.joinToString(" · ").ifBlank { "星期、节次、周次、教师、教室、班级" }
+        weekday?.let { weekdays.getOrNull(it - 1) }?.let(::add)
+        section?.let { add(stringResource(Res.string.class_period, it)) }
+        week?.let { add(stringResource(Res.string.week_number, it)) }
+    }.joinToString(" · ").ifBlank { default }
 }
 
 @Serializable

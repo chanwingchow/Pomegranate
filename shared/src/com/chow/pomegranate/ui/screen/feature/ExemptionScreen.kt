@@ -18,14 +18,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.application_date_value
+import com.chow.pomegranate.application_reason_value
+import com.chow.pomegranate.audit_status_value
+import com.chow.pomegranate.credit_hours_summary
+import com.chow.pomegranate.exemption
+import com.chow.pomegranate.no_exemptions_this_semester
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.EmptyContent
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Serializable
@@ -37,7 +45,7 @@ internal fun ExemptionScreen() {
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
-    AcademicQueryScaffold(title = "免听申请", actions = { AcademicRefreshAction { refresh++ } }) {
+    AcademicQueryScaffold(title = stringResource(Res.string.exemption), actions = { AcademicRefreshAction { refresh++ } }) {
         Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
                 AcademicSemesterChip(semester) { selectedSemester = it.toString() }
@@ -46,7 +54,7 @@ internal fun ExemptionScreen() {
                 semester, refreshToken = refresh, onRefresh = { refresh++ }, load = { academic.enrollment.getExemption(semester) },
             ) { exemption ->
                 if (exemption.items.isEmpty()) {
-                    EmptyContent(message = "本学期暂无免听申请记录")
+                    EmptyContent(message = stringResource(Res.string.no_exemptions_this_semester))
                 } else {
                     LazyColumn(
                         Modifier.widthIn(max = 760.dp).fillMaxSize(),
@@ -56,10 +64,10 @@ internal fun ExemptionScreen() {
                         items(exemption.items) { item ->
                             AcademicQueryCard(item.courseName) {
                                 Text(listOf(item.courseId, item.teacher, item.department).filter(String::isNotBlank).joinToString(" · "))
-                                Text("${item.credits} 学分 · ${item.hours} 学时 · ${item.assessment}", style = MaterialTheme.typography.bodyMedium)
-                                item.status?.let { Text("审核状态：$it", color = MaterialTheme.colorScheme.primary) }
-                                item.reason?.let { Text("申请原因：$it") }
-                                item.appliedDate?.let { Text("申请日期：$it") }
+                                Text(stringResource(Res.string.credit_hours_summary, item.credits, item.hours, item.assessment), style = MaterialTheme.typography.bodyMedium)
+                                item.status?.let { Text(stringResource(Res.string.audit_status_value, it), color = MaterialTheme.colorScheme.primary) }
+                                item.reason?.let { Text(stringResource(Res.string.application_reason_value, it)) }
+                                item.appliedDate?.let { Text(stringResource(Res.string.application_date_value, it)) }
                             }
                         }
                     }

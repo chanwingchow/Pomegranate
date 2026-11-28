@@ -18,17 +18,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.chow.pomegranate.ui.navigation.LocalBackStack
-import kotlinx.serialization.Serializable
 import coil3.compose.AsyncImage
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.clear_search
+import com.chow.pomegranate.select_item_for_details
+import com.chow.pomegranate.study_schedule_label
+import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.feature.TeacherSearchRoute
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 data class StudyField(val label: String, val value: String, val teacherQuery: String? = null, val originalValue: String? = null,
@@ -119,7 +125,7 @@ fun StudyDetailPlaceholder() {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.TouchApp, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("选择一项查看详情", style = MaterialTheme.typography.titleMedium,
+            Text(stringResource(Res.string.select_item_for_details), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -182,7 +188,7 @@ fun StudyProgress(value: Float) {
 fun StudySearch(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     PomTextField(value, onValueChange, modifier.fillMaxWidth(), placeholder = placeholder,
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) { Icon(Icons.Rounded.Close, "清除搜索") } })
+        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) { Icon(Icons.Rounded.Close, stringResource(Res.string.clear_search)) } })
 }
 
 @Composable
@@ -200,11 +206,19 @@ fun StudyTabs(labels: List<String>, selected: Int, scrollable: Boolean = false, 
             Tab(selected == index, onClick = { onSelect(index) },
                 selectedContentColor = MaterialTheme.colorScheme.primary,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text(label, maxLines = 1) })
+                text = { Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1) })
         }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (scrollable || LocalDensity.current.fontScale > 1.3f) PrimaryScrollableTabRow(selectedTabIndex = selected,
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val textMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val style = MaterialTheme.typography.titleSmall
+        val tabWidth = minOf(maxWidth, 560.dp) / labels.size.coerceAtLeast(1)
+        val shouldScroll = scrollable || labels.any { label ->
+            val labelWidth = textMeasurer.measure(label, style = style, maxLines = 1).size.width
+            with(density) { labelWidth.toDp() + 32.dp > tabWidth }
+        }
+        if (shouldScroll) PrimaryScrollableTabRow(selectedTabIndex = selected,
             modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface,
             edgePadding = 16.dp, divider = {}, tabs = tabs)
         else PrimaryTabRow(selectedTabIndex = selected, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
@@ -215,7 +229,7 @@ fun StudyTabs(labels: List<String>, selected: Int, scrollable: Boolean = false, 
 @Composable
 fun StudySectionContent(section: StudySection) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (section.title.isNotBlank()) Text(section.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        if (section.title.isNotBlank()) Text(studyLabel(section.title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BoxWithConstraints {
@@ -224,13 +238,13 @@ fun StudySectionContent(section: StudySection) {
                         section.fields.filter { it.value.isNotBlank() }.forEach { field ->
                             if (stackLabels || field.label.isBlank() || field.value.length > 70) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (field.label.isNotBlank()) Text(if (field.courseLabel) courseNameText(field.label) else field.label, style = MaterialTheme.typography.labelLarge,
+                                    if (field.label.isNotBlank()) Text(if (field.courseLabel) courseNameText(field.label) else studyLabel(field.label), style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     StudyFieldValue(field)
                                 }
                             } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = if (field.label in classroomFieldLabels || field.classroomSchedule) Alignment.Top else Alignment.CenterVertically) {
-                                Text(if (field.courseLabel) courseNameText(field.label) else field.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                                Text(if (field.courseLabel) courseNameText(field.label) else studyLabel(field.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 StudyFieldValue(field, Modifier.weight(2f))
                             }
@@ -247,11 +261,15 @@ fun StudySectionContent(section: StudySection) {
 @Composable
 internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
     val backStack = LocalBackStack.current
-    if (field.classroomSchedule) ClassroomDetailValue(field.value, modifier, field.originalValue ?: field.value, "安排", schedule = true)
-    else if (field.label in classroomFieldLabels) ClassroomDetailValue(field.value, modifier, field.originalValue ?: field.value, field.label,
+    if (field.classroomSchedule) ClassroomDetailValue(field.value, modifier, field.originalValue ?: field.value, stringResource(Res.string.study_schedule_label), schedule = true)
+    else if (field.label in classroomFieldLabels) ClassroomDetailValue(field.value, modifier, field.originalValue ?: field.value, studyLabel(field.label),
         applyReplacements = field.applyReplacements)
     else if (field.teacherQuery == null) SelectionContainer(modifier) {
-        Text(if (field.label == "课程名称") courseNameText(field.value) else field.value, style = MaterialTheme.typography.bodyLarge)
+        Text(when (field.label) {
+            "课程名称" -> courseNameText(field.value)
+            "需要提交作业", "选课状态", "课程分类" -> studyLabel(field.value)
+            else -> field.value
+        }, style = MaterialTheme.typography.bodyLarge)
     }
     else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         field.teacherQuery.split(Regex("[、,，;；/\\n]+" )).map { it.trim() }.filter { it.isNotEmpty() }.distinct().forEach { name ->
@@ -269,18 +287,18 @@ internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
 @Composable
 internal fun CompactStudySectionContent(section: StudySection) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(section.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(studyLabel(section.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 section.fields.forEach { field ->
                     if (field.value.length > 45 || LocalDensity.current.fontScale > 1.3f ||
                         (field.label.length > 4 && LocalDensity.current.fontScale > 1.2f)) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (field.courseLabel) courseNameText(field.label) else field.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (field.courseLabel) courseNameText(field.label) else studyLabel(field.label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StudyFieldValue(field)
                         }
                     } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(if (field.courseLabel) courseNameText(field.label) else field.label, Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(if (field.courseLabel) courseNameText(field.label) else studyLabel(field.label), Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         StudyFieldValue(field, Modifier.weight(1.6f))
                     }

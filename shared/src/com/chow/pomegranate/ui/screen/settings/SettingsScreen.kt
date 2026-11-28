@@ -2,7 +2,10 @@ package com.chow.pomegranate.ui.screen.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Domain
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Remove
@@ -29,10 +34,13 @@ import androidx.compose.material.icons.twotone.DarkMode
 import androidx.compose.material.icons.twotone.LightMode
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -43,15 +51,21 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +73,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -68,20 +83,36 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.BuildConfig
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.app_language
 import com.chow.pomegranate.app_name
+import com.chow.pomegranate.apply
 import com.chow.pomegranate.auto
+import com.chow.pomegranate.check_for_updates
+import com.chow.pomegranate.connection_method
 import com.chow.pomegranate.dark
 import com.chow.pomegranate.demo_mode
 import com.chow.pomegranate.dev_by_chow
+import com.chow.pomegranate.downloading
+import com.chow.pomegranate.i18n.AppLanguage
+import com.chow.pomegranate.i18n.AppLanguageSettings
+import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.ic_logo
+import com.chow.pomegranate.language_save_failed
 import com.chow.pomegranate.light
 import com.chow.pomegranate.logo
+import com.chow.pomegranate.name_replacements
 import com.chow.pomegranate.network.WebVpnSession
+import com.chow.pomegranate.next_week
+import com.chow.pomegranate.previous_week
+import com.chow.pomegranate.ready_to_install
+import com.chow.pomegranate.resume_download
 import com.chow.pomegranate.service.update.PROJECT_URL
 import com.chow.pomegranate.service.update.UpdateInstaller
+import com.chow.pomegranate.set_current_week
 import com.chow.pomegranate.settings
 import com.chow.pomegranate.theme_mode
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomSettingRow
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.component.rememberCurrentDate
@@ -89,19 +120,28 @@ import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
+import com.chow.pomegranate.ui.screen.login.connectionPolicyLabel
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
 import com.chow.pomegranate.ui.theme.ThemeMode
+import com.chow.pomegranate.update_available
+import com.chow.pomegranate.update_startup_prompt
+import com.chow.pomegranate.version_history
 import com.chow.pomegranate.week
+import com.chow.pomegranate.week_number
 import com.chow.pomegranate.week_tooltip
+import com.chow.pomegranate.week_twenty
+import com.chow.pomegranate.week_zero
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.roundToInt
 
 /**
  * 设置页导航入口。
@@ -146,14 +186,14 @@ private fun SettingsScreen(
             { if (backStack.lastOrNull() !is AppUpdateRoute) backStack.add(AppUpdateRoute()) }
         } else null,
         updateLabel = when (updateState) {
-            is AppUpdateState.Downloading -> "下载中"
-            is AppUpdateState.Paused -> "继续下载"
-            is AppUpdateState.Ready -> "待安装"
-            is AppUpdateState.Available -> "有新版本"
-            null -> if (latest != null) "有新版本" else "检查更新"
+            is AppUpdateState.Downloading -> stringResource(Res.string.downloading)
+            is AppUpdateState.Paused -> stringResource(Res.string.resume_download)
+            is AppUpdateState.Ready -> stringResource(Res.string.ready_to_install)
+            is AppUpdateState.Available -> stringResource(Res.string.update_available)
+            null -> if (latest != null) stringResource(Res.string.update_available) else stringResource(Res.string.check_for_updates)
         },
         startupPromptsEnabled = updates?.startupPromptsEnabled?.collectAsState()?.value ?: true,
-        startupPromptsError = updates?.startupPromptsError?.collectAsState()?.value,
+        startupPromptsError = updates?.startupPromptsError?.collectAsState()?.value?.let { stringResource(it) },
         onStartupPromptsChange = updates?.let { it::setStartupPromptsEnabled },
     )
 }
@@ -175,7 +215,7 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel? = null,
     onUpdate: (() -> Unit)? = null,
-    updateLabel: String = "检查更新",
+    updateLabel: String = stringResource(Res.string.check_for_updates),
     startupPromptsEnabled: Boolean = true,
     startupPromptsError: String? = null,
     onStartupPromptsChange: ((Boolean) -> Unit)? = null,
@@ -237,31 +277,33 @@ private fun SettingsContent(
                 }
             }
 
+            item { LanguageSetting(viewModel != null) }
+
             item {
-                PomSettingRow("版本列表", Icons.Outlined.History, 0, onClick = { backStack.add(VersionHistoryRoute) })
+                PomSettingRow(stringResource(Res.string.version_history), Icons.Outlined.History, 0, onClick = { backStack.add(VersionHistoryRoute) })
             }
 
             item {
                 // 周次设置
                 PomSettingRow(stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
-                    trailing = { Text("第 $week 周", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+                    trailing = { Text(stringResource(Res.string.week_number, week), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
                     onClick = { backStack.add(WeekSettingRoute(week)) })
             }
 
             item {
-                PomSettingRow("连接方式", Icons.Rounded.Language, 3,
-                    trailing = { Text(connectionState?.policy?.label ?: "自动", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+                PomSettingRow(stringResource(Res.string.connection_method), Icons.Rounded.Language, 3,
+                    trailing = { Text(connectionState?.policy?.let { connectionPolicyLabel(it) } ?: stringResource(Res.string.auto), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
                     onClick = { backStack.add(ConnectionSettingsRoute) })
             }
 
             item {
-                PomSettingRow("名称替换", Icons.Rounded.Domain, 4,
+                PomSettingRow(stringResource(Res.string.name_replacements), Icons.Rounded.Domain, 4,
                     onClick = { backStack.add(ClassroomRulesRoute) })
             }
 
             if (onStartupPromptsChange != null) item {
                 PomSettingRow(
-                    "启动时提示更新",
+                    stringResource(Res.string.update_startup_prompt),
                     Icons.Outlined.Notifications,
                     0,
                     modifier = Modifier.semantics {
@@ -287,6 +329,56 @@ private fun SettingsContent(
 
         }
     }
+}
+
+@Composable
+private fun LanguageSetting(enabled: Boolean) {
+    val preferences = if (enabled) koinInject<AppLanguageSettings>() else null
+    val language = LocalAppLanguage.current
+    val saveError = stringResource(Res.string.language_save_failed)
+    val snackbar = if (enabled) LocalSnackbarHostState.current else null
+    val scope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+
+    val selectLanguage: (AppLanguage) -> Unit = { choice ->
+        expanded = false
+        if (preferences != null && choice != language) scope.launch {
+            try {
+                preferences.set(choice)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                snackbar?.showSnackbar(saveError)
+            }
+        }
+    }
+
+    PomSettingRow(
+        title = stringResource(Res.string.app_language),
+        icon = Icons.Rounded.Language,
+        variant = 0,
+        trailing = {
+            Box {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(stringResource(language.title), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    AppLanguage.entries.forEach { choice ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(choice.title)) },
+                            trailingIcon = if (choice == language) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
+                            onClick = { selectLanguage(choice) },
+                        )
+                    }
+                }
+            }
+        },
+        onClick = { expanded = true },
+    )
 }
 
 /**
@@ -330,50 +422,50 @@ private fun AppCard(
         Column(
             modifier = Modifier.padding(16.dp),
         ) {
-            Row {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Logo
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        // Logo（Image 不做主题染色，保留 logo 的渐变）
+            val appName = stringResource(Res.string.app_name)
+            val nameStyle = MaterialTheme.typography.titleMedium
+            val labelStyle = MaterialTheme.typography.labelSmall
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val name: @Composable (Modifier) -> Unit = { nameModifier ->
+                Row(nameModifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = MaterialTheme.shapes.small) {
                         Image(
                             painter = painterResource(Res.drawable.ic_logo),
                             contentDescription = stringResource(Res.string.logo),
                             modifier = Modifier.size(28.dp),
                         )
                     }
-
-                    // 名称
-                    Text(
-                        stringResource(Res.string.app_name),
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    Text(appName, color = MaterialTheme.colorScheme.primary, style = nameStyle)
                 }
-
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (onUpdate != null) {
-                        Badge(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ) {
-                            Text(updateLabel, modifier = Modifier.padding(horizontal = 4.dp))
+            }
+            val updateBadge: @Composable () -> Unit = {
+                Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                    Text(updateLabel, Modifier.padding(horizontal = 4.dp), style = labelStyle)
+                }
+            }
+            val version: @Composable () -> Unit = {
+                Text(BuildConfig.versionName, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val nameWidth = with(density) { textMeasurer.measure(appName, style = nameStyle).size.width.toDp() } + 32.dp
+                val badgeWidth = with(density) { textMeasurer.measure(updateLabel, style = labelStyle).size.width.toDp() } + 16.dp
+                if (onUpdate != null && nameWidth + badgeWidth > maxWidth) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            name(Modifier.weight(1f))
+                            version()
+                        }
+                        updateBadge()
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        name(Modifier.weight(1f))
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (onUpdate != null) updateBadge()
+                            version()
                         }
                     }
-                    Text(
-                        BuildConfig.versionName,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
                 }
             }
 
@@ -407,53 +499,69 @@ private fun ThemeModeSetting(
     onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 标签
-    val labels = ThemeMode.entries.associate {
-        when (it) {
-            ThemeMode.Auto -> it to Res.string.auto
-            ThemeMode.Light -> it to Res.string.light
-            ThemeMode.Dark -> it to Res.string.dark
+    val options = ThemeMode.entries.map { mode ->
+        val (label, icon) = when (mode) {
+            ThemeMode.Auto -> Res.string.auto to Icons.TwoTone.AutoMode
+            ThemeMode.Light -> Res.string.light to Icons.TwoTone.LightMode
+            ThemeMode.Dark -> Res.string.dark to Icons.TwoTone.DarkMode
         }
-    }.mapValues { stringResource(it.value) }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // 标题
+        Triple(mode, stringResource(label), icon)
+    }
+    val style = MaterialTheme.typography.labelLarge
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(Res.string.theme_mode),
             modifier = Modifier.padding(horizontal = 4.dp),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
         )
-
-        // 主题模式选项组
-        ButtonGroup(
-            overflowIndicator = { menuState ->
-                ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
-            },
-        ) {
-            ThemeMode.entries.forEach { mode ->
-                val label = labels[mode]!!
-
-                // 主题模式选项
-                toggleableItem(
-                    checked = mode == themeMode,
-                    label = label,
-                    onCheckedChange = { onThemeModeChange(mode) },
-                    icon = {
-                        Icon(
-                            when (mode) {
-                                ThemeMode.Auto -> Icons.TwoTone.AutoMode
-                                ThemeMode.Light -> Icons.TwoTone.LightMode
-                                ThemeMode.Dark -> Icons.TwoTone.DarkMode
+        BoxWithConstraints {
+            val arrangement = ButtonGroupDefaults.HorizontalArrangement
+            val buttonWidth = (maxWidth - arrangement.spacing * (options.size - 1)) / options.size
+            val labelWidth = with(density) {
+                options.maxOf { (_, label) -> textMeasurer.measure(label, style = style, maxLines = 1).size.width }.toDp()
+            }
+            val standardPadding = ButtonDefaults.ButtonWithIconContentPadding
+            val standardWidth = labelWidth + ButtonDefaults.IconSize + ButtonDefaults.IconSpacing +
+                standardPadding.calculateLeftPadding(layoutDirection) + standardPadding.calculateRightPadding(layoutDirection)
+            val compact = standardWidth > buttonWidth
+            val showIcon = !compact || labelWidth + 28.dp <= buttonWidth
+            ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(menuState = it) }) {
+                options.forEach { (mode, label, icon) ->
+                    if (!compact) {
+                        toggleableItem(themeMode == mode, label, { onThemeModeChange(mode) },
+                            icon = { Icon(icon, null) }, weight = 1f)
+                    } else {
+                        customItem(
+                            buttonGroupContent = {
+                                val interaction = remember { MutableInteractionSource() }
+                                val padding = PaddingValues(horizontal = 4.dp, vertical = standardPadding.calculateTopPadding())
+                                ToggleButton(
+                                    checked = themeMode == mode,
+                                    onCheckedChange = { onThemeModeChange(mode) },
+                                    modifier = Modifier.weight(1f).animateWidth(interaction, compressionLimit = padding),
+                                    interactionSource = interaction,
+                                    contentPadding = padding,
+                                ) {
+                                    if (showIcon) {
+                                        Icon(icon, null, Modifier.size(16.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                    }
+                                    Text(label, style = style, maxLines = 1, softWrap = false)
+                                }
                             },
-                            contentDescription = label,
+                            menuContent = { menu ->
+                                DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(icon, null) }, onClick = {
+                                    onThemeModeChange(mode)
+                                    menu.dismiss()
+                                })
+                            },
                         )
-                    },
-                    weight = 1f,
-                )
+                    }
+                }
             }
         }
     }
@@ -467,19 +575,20 @@ private fun WeekSettingSheet(route: WeekSettingRoute) {
     val results = LocalResultEventBus.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("设置当前周次", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.set_current_week), style = MaterialTheme.typography.titleLarge)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { draft-- }, enabled = draft > 0) { Icon(Icons.Rounded.Remove, "上一周") }
-            Text("第 $draft 周", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
+            FilledTonalIconButton(onClick = { draft-- }, enabled = draft > 0) { Icon(Icons.Rounded.Remove, stringResource(Res.string.previous_week)) }
+            Text(stringResource(Res.string.week_number, draft), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-            FilledTonalIconButton(onClick = { draft++ }, enabled = draft < 20) { Icon(Icons.Rounded.Add, "下一周") }
+            FilledTonalIconButton(onClick = { draft++ }, enabled = draft < 20) { Icon(Icons.Rounded.Add, stringResource(Res.string.next_week)) }
         }
+        val weekLabel = stringResource(Res.string.week)
         Column {
             Slider(value = draft.toFloat(), onValueChange = { draft = it.roundToInt() }, valueRange = 0f..20f, steps = 19,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "周次" })
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = weekLabel })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("0 周", style = MaterialTheme.typography.labelMedium)
-                Text("20 周", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.week_zero), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.week_twenty), style = MaterialTheme.typography.labelMedium)
             }
         }
         Text(stringResource(Res.string.week_tooltip), style = MaterialTheme.typography.bodyMedium,
@@ -487,6 +596,6 @@ private fun WeekSettingSheet(route: WeekSettingRoute) {
         Button(onClick = {
             results.sendResult(WeekSelection(draft))
             backStack.removeLastOrNull()
-        }, modifier = Modifier.fillMaxWidth()) { Text("应用") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.apply)) }
     }
 }

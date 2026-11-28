@@ -2,6 +2,10 @@ package com.chow.pomegranate.service.update
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.installer_opened
+import com.chow.pomegranate.installer_saved_to
+import com.chow.pomegranate.open_installer_file
 import java.awt.Desktop
 import java.io.File
 import java.io.IOException
@@ -25,17 +29,17 @@ internal actual fun rememberUpdateInstaller(): UpdateInstaller? = remember {
 
 private class DesktopUpdateInstaller(override val target: UpdateTarget) : UpdateInstaller {
     override val directory = Path(System.getProperty("user.home"), ".pomegranate", "updates")
-    override val openLabel = "打开安装包"
+    override val openLabel = Res.string.open_installer_file
 
-    override suspend fun open(path: Path): String = withContext(Dispatchers.IO) {
+    override suspend fun open(path: Path): UpdateFeedback = withContext(Dispatchers.IO) {
         val file = File(path.toString())
-        val message = "安装包已下载至\n$path"
+        val message = UpdateFeedback(Res.string.installer_saved_to, path.toString())
         if (!Desktop.isDesktopSupported()) return@withContext message
         val desktop = Desktop.getDesktop()
         if (!desktop.isSupported(Desktop.Action.OPEN)) return@withContext message
         try {
             desktop.open(file)
-            "已交给系统打开安装包。"
+            UpdateFeedback(Res.string.installer_opened)
         } catch (_: IOException) {
             runCatching { desktop.open(file.parentFile) }
             message

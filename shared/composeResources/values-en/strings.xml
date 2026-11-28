@@ -1,0 +1,301 @@
+<resources>
+    <string name="demo_mode">Demo mode</string>
+    <string name="demo_badge">Demo</string>
+    <string name="exit_demo">Exit demo</string>
+    <string name="app_name">Pomegranate</string>
+    <string name="app_poem">If only life were like our first meeting, why would the autumn wind leave a painted fan forgotten?</string>
+    <string name="error">Error</string>
+    <string name="refresh">Refresh</string>
+    <string name="load_failed">Couldn’t load. Try again later.</string>
+    <string name="timetable">Timetable</string>
+    <string name="modules">Explore</string>
+    <string name="me">Me</string>
+    <string-array name="days_of_week_abbr">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string-array name="months_abbr">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+    <string name="otp">OTP</string>
+    <string name="emergency_contact">Emergency contacts</string>
+    <string name="academic_notice">Academic notices</string>
+    <string name="notice_search">Search notices</string>
+    <string name="notice_filter_all">All</string>
+    <string name="notice_filter_today">Today</string>
+    <string name="notice_filter_yesterday">Yesterday</string>
+    <string name="notice_filter_this_week">This week</string>
+    <string name="notice_filter_this_month">This month</string>
+    <string name="loading_more">Loading more…</string>
+    <string name="no_more_notices">No more notices</string>
+    <string name="retry">Retry</string>
+    <string name="search_clear">Clear search</string>
+    <string name="searching_notices">Searching… Loaded page %1$d</string>
+    <string name="search_more">Keep searching</string>
+    <string name="load_more_results">Load more results</string>
+    <string name="pull_up_to_load_more">Scroll for more</string>
+    <string name="notice_not_found">No notices match “%1$s”</string>
+    <string name="notice_not_found_in_range">No notices in this date range</string>
+    <string name="useful_websites">Useful websites</string>
+    <string name="link_copied">Link copied.</string>
+    <string name="exam_schedule">Exam schedule</string>
+    <string name="cet">CET</string>
+    <string name="transcript">Grades</string>
+    <string name="account_operation_failed">Couldn’t update the account. Try again later.</string>
+    <string name="avatar">Profile picture</string>
+    <string name="change_avatar">Change profile picture</string>
+    <string name="restore_default_avatar">Restore default profile picture</string>
+    <string name="avatar_updated">Profile picture updated on this device.</string>
+    <string name="avatar_restored">Default profile picture restored.</string>
+    <string name="avatar_local_only">Your profile picture stays on this device and does not sync to your university account.</string>
+    <string name="background">Background</string>
+    <string name="wallpaper">Wallpaper</string>
+    <string name="campus">Campus</string>
+    <string name="campus_canton">Guangzhou campus</string>
+    <string name="campus_canton_short">Guangzhou</string>
+    <string name="campus_foshan">Foshan campus</string>
+    <string name="campus_foshan_short">Foshan</string>
+    <string name="gender">Gender</string>
+    <string name="boy">Male</string>
+    <string name="girl">Female</string>
+    <string name="favorite_color">Favorite color</string>
+    <string name="color_hex">Hex color</string>
+    <string name="reset">Reset</string>
+    <string name="color_hex_invalid">Enter a 6- or 8-digit hex color</string>
+    <string name="blue">Blue</string>
+    <string name="teal">Teal</string>
+    <string name="green">Green</string>
+    <string name="orange">Orange</string>
+    <string name="pink">Pink</string>
+    <string name="purple">Purple</string>
+    <string name="settings">Settings</string>
+    <string name="app_language">Language</string>
+    <string name="language_simplified_chinese">简体中文</string>
+    <string name="language_traditional_chinese">繁體中文</string>
+    <string name="language_english">English</string>
+    <string name="language_save_failed">Couldn’t save the language setting. Try again.</string>
+    <string name="nav_before">Back</string>
+    <string name="theme_mode">Appearance</string>
+    <string name="auto">Auto</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="week">Week</string>
+    <string name="week_of">Week %1$d</string>
+    <string name="tips">Info</string>
+    <string name="week_tooltip">Set the current teaching week. The number advances every Monday. Week 0 is the week before classes start.</string>
+    <string name="logo">App icon</string>
+    <string name="dev_by_chow">Developed by Chanwing Chow</string>
+    <string name="login">Sign in</string>
+    <string name="login_required">Sign in to view this page</string>
+    <string name="logging_in">Signing in</string>
+    <string name="username">Student ID</string>
+    <string name="password">Password</string>
+    <string name="extracurricular_password">Second Classroom password</string>
+    <string name="default_extracurricular_password">Defaults to your student ID</string>
+    <string name="forget_password">Forgot password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
+    <string name="captcha">Verification code</string>
+    <string name="refresh_captcha">Refresh verification code</string>
+    <string name="login_failed">Sign-in failed</string>
+    <string name="username_required">Enter your student ID</string>
+    <string name="password_required">Enter your password</string>
+    <string name="account_management">Manage accounts</string>
+    <string name="add_account">Add account</string>
+    <string name="current_account">Current account</string>
+    <string name="no_accounts">No saved accounts</string>
+    <string name="session_expired">Your session expired. Sign in again.</string>
+    <string name="confirm_delete_account">Delete the account “%1$s”?</string>
+    <string name="logout">Sign out</string>
+    <string name="confirm_logout">Sign out of this account?</string>
+    <string name="logging_out">Signing out</string>
+    <string name="add">Add</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_otp_accounts">No OTP accounts yet. Tap Add to get started.</string>
+    <string name="otp_issuer">Service name</string>
+    <string name="otp_account">Account name</string>
+    <string name="otp_code">One-time code</string>
+    <string name="otp_copy_code">Tap to copy code</string>
+    <string name="otp_code_copied">Code copied</string>
+    <string name="otp_remaining_seconds">Code refreshes in %1$d seconds</string>
+    <string name="otp_secret">Base32 secret</string>
+    <string name="otp_import">Import from clipboard</string>
+    <string name="qr_scan">Add by scanning</string>
+    <string name="qr_need_camera">Allow camera access to scan a QR code</string>
+    <string name="qr_pick_image">Choose image</string>
+    <string name="qr_paste_image">Paste image</string>
+    <string name="qr_no_code_found">No QR code found. Try a clearer image.</string>
+    <string name="qr_image_read_failed">Couldn’t read this image. Try another one.</string>
+    <string name="qr_clipboard_no_image">No image on the clipboard</string>
+    <string name="otp_advanced">Advanced options</string>
+    <string name="otp_import_empty">No valid otpauth:// link on the clipboard</string>
+    <string name="otp_import_invalid_qr">This QR code cannot add an OTP account.</string>
+    <string name="otp_import_algorithm">This hashing algorithm is unsupported. Use SHA-1.</string>
+    <string name="otp_secret_invalid">Enter a valid Base32 secret</string>
+    <string name="otp_digits">Digits</string>
+    <string name="otp_period">Period (seconds)</string>
+    <string name="confirm_delete_otp">Delete “%1$s”?</string>
+    <string name="otp_selected_count">%1$d selected</string>
+    <string name="otp_select_all">Select all</string>
+    <string name="otp_deselect_all">Deselect all</string>
+    <string name="otp_select_accounts">Select accounts</string>
+    <string name="otp_more_actions">More options</string>
+    <string name="otp_account_actions">Options for %1$s</string>
+    <string name="otp_delete_selected">Delete selected</string>
+    <string name="otp_delete_all">Delete all</string>
+    <string name="otp_delete_title">Delete account?</string>
+    <string name="otp_delete_selected_title">Delete selected accounts?</string>
+    <string name="otp_delete_all_title">Delete all accounts?</string>
+    <string name="otp_confirm_delete_selected">The following %1$d OTP accounts will be deleted:</string>
+    <string name="otp_confirm_delete_all">All %1$d OTP accounts will be deleted:</string>
+    <string name="otp_more_accounts">%1$d more</string>
+    <string name="otp_delete_irreversible">Deleted accounts cannot be recovered. Make sure you have backed up their secrets.</string>
+    <string name="otp_deleted_count">Deleted %1$d accounts.</string>
+    <string name="otp_delete_failed">Couldn’t delete. Try again.</string>
+    <string name="otp_deleting">Deleting…</string>
+    <string name="otp_add_account">Add OTP account</string>
+    <string name="otp_edit_account">Edit OTP account</string>
+    <string name="otp_editor_hint">Scan a QR code, import a link, or enter the details manually.</string>
+    <string name="otp_manual_entry">Account details</string>
+    <string name="otp_scan">Scan</string>
+    <string name="otp_paste">Paste link</string>
+    <string name="otp_required">This field is required</string>
+    <string name="otp_digits_invalid">Use 6 to 8 digits</string>
+    <string name="otp_period_invalid">The period must be a positive integer</string>
+    <string name="otp_saving">Saving…</string>
+    <string name="otp_save_failed">Couldn’t save. Try again.</string>
+    <string name="otp_loading">Loading…</string>
+    <string name="otp_account_missing">OTP account not found.</string>
+    <string name="otp_secret_hint">Enter the Base32 secret from the service</string>
+    <string name="otp_defaults">%1$s digits · %2$s seconds</string>
+    <string name="modules_tools">Campus tools</string>
+    <string name="modules_academic">Academic services</string>
+    <string name="contact_dial">Dial %1$s</string>
+    <string name="contact_dial_failed">Couldn’t open the dialer.</string>
+    <string name="contact_hours">Office hours: %1$s</string>
+    <string name="website_copy">Copy link for %1$s</string>
+    <string name="website_open">Open %1$s in browser</string>
+    <string name="websites_campus_services">Campus services</string>
+    <string name="websites_learning">Learning and academics</string>
+    <string name="outpatient_department">Outpatient clinic emergency line</string>
+    <string name="campus_alarm">Campus emergency line</string>
+    <string name="campus_police_station">Campus police office</string>
+    <string name="guanzhou_police_station">Guangzhou Police Station</string>
+    <string name="campus_network">Campus network</string>
+    <string name="library">Library</string>
+    <string name="convergence_portal">University portal</string>
+    <string name="integrated_platform">Integrated services</string>
+    <string name="academic_affairs_system">Academic Affairs portal</string>
+    <string name="extracurricular_activities">Second Classroom</string>
+    <string name="financial_system">Finance portal</string>
+    <string name="gdufe_mooc">GDUFE MOOCs</string>
+    <string name="gdufe_blackboard">Blackboard</string>
+    <string name="gdufe_name">GDUFE Connect</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="open_link_failed">Couldn’t open the link. Check that a browser or compatible app is installed.</string>
+    <string-array name="days_of_week">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string name="exam_time">Exam time</string>
+    <string name="exam_classroom">Exam room</string>
+    <string name="course_id">Course code</string>
+    <string name="overview">Overview</string>
+    <string name="details">Details</string>
+    <string name="morning">Morning</string>
+    <string name="afternoon">Afternoon</string>
+    <string name="course_transcript">Course grades</string>
+    <string name="level_transcript">Proficiency exam results</string>
+    <string name="no_course_transcript">No course grades yet</string>
+    <string name="no_level_transcript">No proficiency exam results yet</string>
+    <string name="score">Grade</string>
+    <string name="semester">Semester</string>
+    <string name="credits">Credits</string>
+    <string name="hours">Class hours</string>
+    <string name="regular_score">Coursework grade</string>
+    <string name="lab_score">Lab grade</string>
+    <string name="final_score">Final exam grade</string>
+    <string name="assessment">Assessment method</string>
+    <string name="course_attribute">Course attribute</string>
+    <string name="course_category">Course type</string>
+    <string name="elective_category">General education category</string>
+    <string name="exam_category">Exam type</string>
+    <string name="score_mark">Grade flag</string>
+    <string name="note">Notes</string>
+    <string name="exam_date">Exam date</string>
+    <string name="close">Close</string>
+    <string name="course_selection">Course registration</string>
+    <string name="extracurricular">Second Classroom</string>
+    <string name="teachers">Faculty directory</string>
+    <string name="course_timetable">University timetable</string>
+    <string name="campus_calendar">Academic calendar</string>
+    <string name="graduation_audit">Graduation audit</string>
+    <string name="academic_alert">Academic alerts</string>
+    <string name="exemption">Attendance exemption</string>
+    <string name="academic_plan">Teaching plan</string>
+    <string name="academic_progress">Academic progress</string>
+    <string name="academic_program">Degree plan</string>
+    <string name="academic_data">Academic data</string>
+    <string name="academic_record_count">%1$d records. Tap a card for details.</string>
+    <string name="no_academic_data">No data to display</string>
+    <string name="view_details">View details</string>
+    <string name="search">Search</string>
+    <string name="confirm">Confirm</string>
+    <string name="processing">Processing</string>
+    <string name="save_failed">Couldn’t save. Try again later.</string>
+    <string name="keyword">Keyword</string>
+    <string name="course_selection_load_failed">Couldn’t load course registration data.</string>
+    <string name="credit_progress">%1$s: %2$s / %3$s credits</string>
+    <string name="selected_courses">Registered courses</string>
+    <string name="no_selected_courses">No registered courses</string>
+    <string name="course_summary">%1$s · %2$s credits · %3$s</string>
+    <string name="drop_course">Drop course</string>
+    <string name="course_search_label">Course or instructor name</string>
+    <string name="selectable_general_courses">Available general education courses</string>
+    <string name="course_search_hint">Enter a keyword to find courses</string>
+    <string name="selectable_course_summary">%1$s · %2$d/%3$d seats available · %4$s</string>
+    <string name="course_selected">Registered</string>
+    <string name="select_course">Register</string>
+    <string name="confirm_select_course">Confirm registration</string>
+    <string name="confirm_drop_course">Confirm course drop</string>
+    <string name="confirm_select_course_message">Register for “%1$s”?</string>
+    <string name="confirm_drop_course_message">You might not be able to register for “%1$s” again after dropping it. Continue?</string>
+    <string name="course_select_succeeded">Registered successfully.</string>
+    <string name="course_drop_succeeded">Course dropped.</string>
+    <string name="course_operation_failed">The action failed.</string>
+    <string name="course_search_failed">Search failed.</string>
+    <string name="teacher_search_hint">Search by instructor name</string>
+    <string name="academic_search_hint">Search by name, instructor, department, or course code</string>
+    <string name="course_score_search">Search grades</string>
+    <string name="course_score_search_hint">Course, course code, semester, or grade</string>
+    <string name="level_score_search">Search proficiency exams</string>
+    <string name="level_score_search_hint">Exam name, date, or result</string>
+    <string name="clipboard_copy_failed">Couldn’t copy. Try again.</string>
+    <string name="clipboard_read_failed">Couldn’t read the clipboard. Try again.</string>
+</resources>

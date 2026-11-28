@@ -26,19 +26,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.completion_credit_ratio
+import com.chow.pomegranate.degree_gpa
+import com.chow.pomegranate.graduation_audit
+import com.chow.pomegranate.graduation_audit_report
+import com.chow.pomegranate.major
+import com.chow.pomegranate.minor
+import com.chow.pomegranate.no_major_graduation_audits
+import com.chow.pomegranate.no_minor_graduation_audits
+import com.chow.pomegranate.open_report_from_account
+import com.chow.pomegranate.registration_credit_ratio
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.GraduationAuditItem
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.view_audit_report
 import com.conamobile.pdfkmp.viewer.PdfSource
 import com.conamobile.pdfkmp.viewer.PdfViewer
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Serializable
@@ -54,14 +67,14 @@ internal fun GraduationAuditScreen() {
     val owner by koinInject<SessionManager>().userId.collectAsState()
     var primary by rememberSaveable { mutableStateOf(true) }
     var refresh by remember { mutableIntStateOf(0) }
-    AcademicQueryScaffold(title = "毕业审核", actions = { AcademicRefreshAction { refresh++ } }, filters = {
-        StudyTabs(listOf("主修", "辅修"), selected = if (primary) 0 else 1) { primary = it == 0 }
+    AcademicQueryScaffold(title = stringResource(Res.string.graduation_audit), actions = { AcademicRefreshAction { refresh++ } }, filters = {
+        StudyTabs(listOf(stringResource(Res.string.major), stringResource(Res.string.minor)), selected = if (primary) 0 else 1) { primary = it == 0 }
     }) {
         AcademicQueryContent(
             primary, refreshToken = refresh, onRefresh = { refresh++ }, load = { academic.academic.getGraduationAudit(primary) },
         ) { audit ->
             if (audit.items.isEmpty()) {
-                EmptyContent(message = if (primary) "暂无主修毕业审核记录" else "暂无辅修毕业审核记录")
+                EmptyContent(message = if (primary) stringResource(Res.string.no_major_graduation_audits) else stringResource(Res.string.no_minor_graduation_audits))
             } else {
                 LazyColumn(
                     Modifier.widthIn(max = 760.dp).fillMaxSize(),
@@ -82,11 +95,11 @@ internal fun GraduationAuditScreen() {
 @Composable
 private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Unit)?) {
     val metrics = buildList {
-        item.degreeGpa?.let { add("学位成绩绩点" to it.toString()) }
-        if (item.completionRate.isNotBlank()) add("结业学分比率" to item.completionRate)
-        if (item.enrollmentRate.isNotBlank()) add("报名学分比率" to item.enrollmentRate)
+        item.degreeGpa?.let { add(stringResource(Res.string.degree_gpa) to it.toString()) }
+        if (item.completionRate.isNotBlank()) add(stringResource(Res.string.completion_credit_ratio) to item.completionRate)
+        if (item.enrollmentRate.isNotBlank()) add(stringResource(Res.string.registration_credit_ratio) to item.enrollmentRate)
     }
-    AcademicQueryCard(item.batchName.ifBlank { "毕业审核" }) {
+    AcademicQueryCard(item.batchName.ifBlank { stringResource(Res.string.graduation_audit) }) {
         val subtitle = listOf(item.year, item.category, item.enrollmentMethod).filter(String::isNotBlank).joinToString(" · ")
         if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (metrics.isNotEmpty()) {
@@ -111,7 +124,7 @@ private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Un
         if (openReport != null) {
             FilledTonalButton(onClick = openReport, modifier = Modifier.align(Alignment.End)) {
                 Icon(Icons.Rounded.Description, null, Modifier.size(18.dp))
-                Text("查看审核报告", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                Text(stringResource(Res.string.view_audit_report), Modifier.padding(start = ButtonDefaults.IconSpacing))
             }
         }
     }
@@ -120,14 +133,15 @@ private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Un
 @Composable
 internal fun GraduationReportScreen(route: GraduationReportRoute) {
     val academic = koinInject<AcademicAffairs>()
+    val wrongAccountMessage = stringResource(Res.string.open_report_from_account)
     val session = koinInject<SessionManager>()
     val owner by session.userId.collectAsState()
-    AcademicQueryScaffold(title = "毕业审核报告") {
+    AcademicQueryScaffold(title = stringResource(Res.string.graduation_audit_report)) {
         if (owner != null && owner != route.owner) {
-            EmptyContent(message = "请从当前账号的毕业审核记录打开报告")
+            EmptyContent(message = stringResource(Res.string.open_report_from_account))
         } else {
             AcademicQueryContent(route, load = {
-                check(session.userId.value == route.owner) { "请从当前账号的毕业审核记录打开报告" }
+                check(session.userId.value == route.owner) { wrongAccountMessage }
                 academic.academic.getGraduationAuditReport(route.url)
             }) { bytes ->
                 val source = remember(bytes) { PdfSource.of(bytes) }

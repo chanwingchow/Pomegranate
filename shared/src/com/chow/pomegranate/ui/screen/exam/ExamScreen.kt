@@ -1,8 +1,8 @@
 package com.chow.pomegranate.ui.screen.exam
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -15,17 +15,34 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.campus_canton
+import com.chow.pomegranate.campus_foshan
+import com.chow.pomegranate.course_code_value
+import com.chow.pomegranate.dated_exam_count
+import com.chow.pomegranate.ended
+import com.chow.pomegranate.exam_count
+import com.chow.pomegranate.exam_schedule
+import com.chow.pomegranate.exam_upcoming
+import com.chow.pomegranate.no_ended_exams
+import com.chow.pomegranate.no_exam_schedule
+import com.chow.pomegranate.no_upcoming_exams
+import com.chow.pomegranate.notice_filter_all
+import com.chow.pomegranate.original_classroom
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.timeFormat
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Clock
 
 @Serializable data object ExamRoute : NavKey
 fun EntryProviderScope<NavKey>.examEntry() { entry<ExamRoute> { ExamScreen() } }
@@ -39,14 +56,14 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
     val gridState = rememberLazyGridState()
     val layoutDirection = LocalLayoutDirection.current
     Scaffold(topBar = { StudyTopBar {
-        PomTopAppBar(title = { Text("考试安排") }, shadowElevation = 0.dp, navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-            actions = { IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, "刷新") } })
+        PomTopAppBar(title = { Text(stringResource(Res.string.exam_schedule)) }, shadowElevation = 0.dp, navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+            actions = { IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) } })
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(3) { index ->
                 FilterChip(
                     selected = filter == index,
                     onClick = { filter = index },
-                    label = { Text(listOf("全部", "待考", "已结束")[index]) },
+                    label = { Text(listOf(stringResource(Res.string.notice_filter_all), stringResource(Res.string.exam_upcoming), stringResource(Res.string.ended))[index]) },
                     leadingIcon = if (filter == index) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
                 )
             }
@@ -59,7 +76,7 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                 ExamUiState.Loading -> LoadingContent(contentPadding = padding)
                 ExamUiState.NotLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) }, contentPadding = padding)
                 is ExamUiState.Error -> Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ErrorContent(current.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text("重试") }
+                    ErrorContent(current.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
                 }
                 is ExamUiState.Success -> {
                     val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -71,7 +88,7 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                         end = padding.calculateEndPadding(layoutDirection),
                     ).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
                         if (exams.isEmpty()) EmptyContent(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
-                            message = when (filter) { 1 -> "暂无待考考试"; 2 -> "暂无已结束的考试"; else -> "暂无考试安排" })
+                            message = when (filter) { 1 -> stringResource(Res.string.no_upcoming_exams); 2 -> stringResource(Res.string.no_ended_exams); else -> stringResource(Res.string.no_exam_schedule) })
                         else LazyVerticalGrid(GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                             Modifier.widthIn(max = 1100.dp).fillMaxSize(), state = gridState,
                             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
@@ -79,8 +96,8 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(current.examSchedule.semester.toString(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${exams.size} 场考试", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else Text("${current.examSchedule.semester} · ${exams.size} 场考试", style = MaterialTheme.typography.bodyLarge,
+                                    Text(stringResource(Res.string.exam_count, exams.size), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else Text(stringResource(Res.string.dated_exam_count, current.examSchedule.semester, exams.size), style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             itemsIndexed(exams) { index, exam -> ExamCard(exam, index) }
@@ -97,16 +114,16 @@ private fun ExamCard(exam: CourseExam, index: Int) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     val time = "${timeFormat.format(exam.startTime.time)}–${timeFormat.format(exam.endTime.time)}"
     val room = classroomText(exam.classroom)
-    val location = "${if (exam.campus == Campus.Canton) "广州校区" else "佛山校区"} · $room"
+    val location = "${if (exam.campus == Campus.Canton) stringResource(Res.string.campus_canton) else stringResource(Res.string.campus_foshan)} · $room"
     val information: @Composable () -> Unit = {
         if (largeText) {
             Text(exam.startTime.date.toString(), style = MaterialTheme.typography.bodyLarge)
             Text(time, style = MaterialTheme.typography.bodyLarge)
         } else Text("${exam.startTime.date} · $time", style = MaterialTheme.typography.bodyLarge)
         Text(location, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (room != exam.classroom) Text("原始教室：${exam.classroom}", style = MaterialTheme.typography.bodySmall,
+        if (room != exam.classroom) Text(stringResource(Res.string.original_classroom, exam.classroom), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("课程编号 ${exam.courseId}", style = MaterialTheme.typography.labelSmall,
+        Text(stringResource(Res.string.course_code_value, exam.courseId), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

@@ -9,10 +9,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_schedule
+import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.days_of_week_abbr
+import com.chow.pomegranate.no_registered_course_schedule
+import com.chow.pomegranate.periods
 import com.chow.pomegranate.repository.CourseWorkspaceState
 import com.chow.pomegranate.repository.fields
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.weekday_and_period
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 /** 本轮全部已选课程固定展示在一张周表中，不滚动、不按周过滤。 */
 @Composable
@@ -23,9 +33,9 @@ internal fun CourseSelectionTimetableContent(value: CourseSelectionUiState.Succe
         value.loadingTimetable || timetable == null && value.timetableError == null -> LoadingContent()
         value.timetableError != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             ErrorContent(value.timetableError, Modifier.weight(1f))
-            TextButton(onClick = onRetry) { Text("重试") }
+            TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
         }
-        timetable == null || timetable.rows.all { row -> row.days.all(String::isBlank) } -> EmptyContent(message = "暂无已选课程安排")
+        timetable == null || timetable.rows.all { row -> row.days.all(String::isBlank) } -> EmptyContent(message = stringResource(Res.string.no_registered_course_schedule))
         else -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 700.dp
             val cells = remember(timetable, value.overview.selectedCourses) {
@@ -37,10 +47,10 @@ internal fun CourseSelectionTimetableContent(value: CourseSelectionUiState.Succe
                 .padding(top = 12.dp, bottom = 12.dp + bottomPadding)) {
                 Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("节次", Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    "一二三四五六日".forEach { day ->
+                    Text(stringResource(Res.string.periods), Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    stringArrayResource(Res.array.days_of_week_abbr).forEach { day ->
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Text(day.toString(), style = MaterialTheme.typography.labelLarge)
+                            Text(day, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -60,8 +70,8 @@ internal fun CourseSelectionTimetableContent(value: CourseSelectionUiState.Succe
                                     val detail = entry.course?.record()?.detail?.let { detail ->
                                         detail.copy(action = if (work.expired) null else detail.action?.copy(ownerKey = work.key))
                                     } ?: StudyDetailRoute("selected-table:$rowIndex:$day:$entryIndex", entry.title,
-                                        "星期${"一二三四五六日"[day]} · ${row.sections} 节", sections = listOf(StudySection("",
-                                            listOf(StudyField("课程安排", entry.text, classroomSchedule = true)))))
+                                        stringResource(Res.string.weekday_and_period, stringArrayResource(Res.array.days_of_week)[day], row.sections), sections = listOf(StudySection("",
+                                            listOf(StudyField(stringResource(Res.string.course_schedule), entry.text, classroomSchedule = true)))))
                                     TimetableCourseCard(entry.title, entry.supporting, Modifier.fillMaxWidth().weight(1f),
                                         teacher = entry.course?.teacher, wide = wide, selected = selected == detail.id,
                                         compactMetadata = !wide,

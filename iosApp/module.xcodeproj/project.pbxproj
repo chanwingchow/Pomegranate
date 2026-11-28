@@ -30,7 +30,7 @@
 			path = Configuration;
 			sourceTree = "<group>";
 		};
-		C27F113D821E71C1C5E8E715 /* iosApp */ = {
+		C27F113D821E71C1C5E8E715 /* src */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				A02032C1F6ACD2F28F65717E /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
@@ -59,7 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				89FCE6ECA7592A37E69700C8 /* Configuration */,
-				C27F113D821E71C1C5E8E715 /* iosApp */,
+				C27F113D821E71C1C5E8E715 /* src */,
 				D65BDE488B37C79163CE7267 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -79,7 +79,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C805EFE6A060ADB23ACA80EC /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
-				A8DA2591CCC30CAB3A938546 /* Compile Kotlin Framework */,
+				A8DA2591CCC30CAB3A938546 /* Build Kotlin */,
 				30E39F570E7FFC8CC82FA813 /* Sources */,
 				229309877AC365602519C903 /* Frameworks */,
 				A8BBAD92E9ABA975C6AF869B /* Resources */,
@@ -89,7 +89,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				C27F113D821E71C1C5E8E715 /* iosApp */,
+				C27F113D821E71C1C5E8E715 /* src */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -113,7 +113,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 0A2916723E5CFF36E27328A6 /* Build configuration list for PBXProject "iosApp" */;
+			buildConfigurationList = 0A2916723E5CFF36E27328A6 /* Build configuration list for PBXProject "module" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -143,7 +143,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A8DA2591CCC30CAB3A938546 /* Compile Kotlin Framework */ = {
+		A8DA2591CCC30CAB3A938546 /* Build Kotlin */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -309,7 +309,6 @@
 				DEVELOPMENT_ASSET_PATHS = "\"src/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
-				KOTLIN_CLI_WRAPPER_PATH = ../kotlin;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = src/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -317,6 +316,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				KOTLIN_CLI_WRAPPER_PATH = ../kotlin;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -339,7 +339,6 @@
 				DEVELOPMENT_ASSET_PATHS = "\"src/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
-				KOTLIN_CLI_WRAPPER_PATH = ../kotlin;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = src/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -347,6 +346,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				KOTLIN_CLI_WRAPPER_PATH = ../kotlin;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -361,7 +361,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0A2916723E5CFF36E27328A6 /* Build configuration list for PBXProject "iosApp" */ = {
+		0A2916723E5CFF36E27328A6 /* Build configuration list for PBXProject "module" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				87A6D94D803CEB8430627FBA /* Debug */,

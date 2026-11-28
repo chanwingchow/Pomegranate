@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.notice
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +16,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,37 +27,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_notice
 import com.chow.pomegranate.open_in_browser
 import com.chow.pomegranate.open_link_failed
+import com.chow.pomegranate.open_notice_pdf
 import com.chow.pomegranate.repository.NoticeDetail
 import com.chow.pomegranate.repository.NoticeRepository
 import com.chow.pomegranate.service.academic.notice.model.BasicNotice
-import com.chow.pomegranate.ui.component.BackToTopButton
-import com.chow.pomegranate.ui.component.isStudyTwoPane
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
+import com.chow.pomegranate.ui.component.isStudyTwoPane
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
 import de.charlex.compose.htmltext.material3.HtmlText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 
 /**
  * 通知详情页路由。
@@ -252,7 +253,7 @@ private fun NoticeDetailContent(
         detail.pdfUrlString?.let { pdfUrl ->
             item {
                 Text(
-                    text = "打开通知 PDF",
+                    text = stringResource(Res.string.open_notice_pdf),
                     // 打开 PDF 本身，而不是通知页——否则用户点进去还是同一个页面
                     modifier = Modifier.clickable { onOpenInBrowser(pdfUrl) },
                     color = MaterialTheme.colorScheme.primary,

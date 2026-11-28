@@ -1,8 +1,8 @@
 package com.chow.pomegranate.ui.screen.main.me
 
 import com.chow.pomegranate.Res
-import com.chow.pomegranate.campus_canton
-import com.chow.pomegranate.campus_foshan
+import com.chow.pomegranate.campus_canton_short
+import com.chow.pomegranate.campus_foshan_short
 import com.chow.pomegranate.service.foundation.Campus
 import org.jetbrains.compose.resources.StringResource
 
@@ -10,7 +10,7 @@ import org.jetbrains.compose.resources.StringResource
  * 校区展示信息。
  *
  * @property campus 校区
- * @property label 校区名称
+ * @property label 校区选项简称
  */
 enum class CampusOption(
     val campus: Campus,
@@ -19,13 +19,13 @@ enum class CampusOption(
     /** 广州校区 */
     Canton(
         campus = Campus.Canton,
-        label = Res.string.campus_canton,
+        label = Res.string.campus_canton_short,
     ),
 
     /** 佛山校区 */
     Foshan(
         campus = Campus.Foshan,
-        label = Res.string.campus_foshan,
+        label = Res.string.campus_foshan_short,
     ),
     ;
 

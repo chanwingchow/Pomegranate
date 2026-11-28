@@ -26,6 +26,20 @@
     </string-array>
 
     <!-- 模块页 -->
+    <string-array name="months_abbr">
+        <item>1月</item>
+        <item>2月</item>
+        <item>3月</item>
+        <item>4月</item>
+        <item>5月</item>
+        <item>6月</item>
+        <item>7月</item>
+        <item>8月</item>
+        <item>9月</item>
+        <item>10月</item>
+        <item>11月</item>
+        <item>12月</item>
+    </string-array>
     <string name="otp">OTP</string>
     <string name="emergency_contact">紧急电话</string>
     <string name="academic_notice">教学通知</string>
@@ -63,7 +77,9 @@
     <string name="wallpaper">壁纸</string>
     <string name="campus">校区</string>
     <string name="campus_canton">广州校区</string>
+    <string name="campus_canton_short">广州校区</string>
     <string name="campus_foshan">佛山校区</string>
+    <string name="campus_foshan_short">佛山校区</string>
     <string name="gender">性别</string>
     <string name="boy">男生</string>
     <string name="girl">女生</string>
@@ -78,6 +94,11 @@
     <string name="pink">粉色</string>
     <string name="purple">紫色</string>
     <string name="settings">设置</string>
+    <string name="app_language">语言</string>
+    <string name="language_simplified_chinese">简体中文</string>
+    <string name="language_traditional_chinese">繁體中文</string>
+    <string name="language_english">English</string>
+    <string name="language_save_failed">无法保存语言设置，请重试。</string>
 
     <!-- 设置页 -->
     <string name="nav_before">返回</string>

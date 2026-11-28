@@ -1,8 +1,5 @@
 package com.chow.pomegranate.ui.screen.settings
 
-import com.chow.pomegranate.ui.component.LocalSnackbarHostState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +37,36 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.BuildConfig
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.browser_open_failed
+import com.chow.pomegranate.can_update
+import com.chow.pomegranate.currently_installed
+import com.chow.pomegranate.download_installer_in_browser
+import com.chow.pomegranate.download_update
+import com.chow.pomegranate.install_update
+import com.chow.pomegranate.installed_version_value
+import com.chow.pomegranate.no_public_releases
+import com.chow.pomegranate.prerelease
+import com.chow.pomegranate.published_date
+import com.chow.pomegranate.release_notes_unavailable
+import com.chow.pomegranate.resume_download
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.update.AppRelease
 import com.chow.pomegranate.service.update.RELEASES_URL
 import com.chow.pomegranate.service.update.UpdateTarget
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.version_details
+import com.chow.pomegranate.version_history
+import com.chow.pomegranate.view_download
+import com.chow.pomegranate.view_github_releases
+import com.chow.pomegranate.view_release_page
+import com.chow.pomegranate.view_update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 
 internal val LocalAppUpdateViewModel = staticCompositionLocalOf<AppUpdateViewModel?> { null }
 
@@ -63,10 +84,10 @@ internal fun VersionHistoryScreen(target: UpdateTarget?) {
     val backStack = LocalBackStack.current
     LaunchedEffect(viewModel, target) { viewModel.loadHistory(target) }
 
-    VersionPage("版本列表") {
+    VersionPage(stringResource(Res.string.version_history)) {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(history.message) { viewModel.loadHistory(target) }
+            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) { viewModel.loadHistory(target) }
             is ReleaseHistoryState.Loaded -> LazyColumn(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
@@ -74,14 +95,14 @@ internal fun VersionHistoryScreen(target: UpdateTarget?) {
             ) {
                 item {
                     Text(
-                        "当前安装版本 ${BuildConfig.versionName}",
+                        stringResource(Res.string.installed_version_value, BuildConfig.versionName),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                     )
                 }
                 if (history.releases.isEmpty()) {
-                    item { Text("暂无公开发布的版本。") }
+                    item { Text(stringResource(Res.string.no_public_releases)) }
                 }
                 items(history.releases, key = AppRelease::tag) { release ->
                     VersionRow(release, canUpdate = updateAction?.tag == release.tag) {
@@ -114,9 +135,9 @@ private fun VersionRow(release: AppRelease, canUpdate: Boolean, onClick: () -> U
                 ) {
                     Text(release.tag, style = MaterialTheme.typography.titleMedium)
                     val label = when {
-                        release.version == BuildConfig.versionName.removePrefix("v") -> "当前安装"
-                        canUpdate -> "可更新"
-                        release.prerelease -> "预发布"
+                        release.version == BuildConfig.versionName.removePrefix("v") -> stringResource(Res.string.currently_installed)
+                        canUpdate -> stringResource(Res.string.can_update)
+                        release.prerelease -> stringResource(Res.string.prerelease)
                         else -> null
                     }
                     label?.let {
@@ -143,16 +164,16 @@ internal fun VersionDetailsScreen(tag: String, target: UpdateTarget?) {
     val backStack = LocalBackStack.current
     LaunchedEffect(viewModel, target) { viewModel.loadHistory(target) }
 
-    VersionPage("版本详情") {
+    VersionPage(stringResource(Res.string.version_details)) {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(history.message) { viewModel.loadHistory(target) }
+            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) { viewModel.loadHistory(target) }
             is ReleaseHistoryState.Loaded -> {
                 val release = history.releases.firstOrNull { it.tag == tag }
                 if (release != null) VersionDetails(release, updateLabel) {
                     if (backStack.lastOrNull() !is AppUpdateRoute) backStack.add(AppUpdateRoute())
                 }
-                else Text("此版本的发布说明暂不可用。", Modifier.padding(16.dp))
+                else Text(stringResource(Res.string.release_notes_unavailable), Modifier.padding(16.dp))
             }
         }
     }
@@ -163,7 +184,7 @@ private fun VersionDetails(release: AppRelease, updateLabel: String?, onUpdate: 
     val uriHandler = LocalUriHandler.current
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
-    val browserError = "无法打开浏览器。"
+    val browserError = stringResource(Res.string.browser_open_failed)
     val openRelease: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure { scope.launch { snackbar.showSnackbar(browserError) } }
     }
@@ -174,12 +195,12 @@ private fun VersionDetails(release: AppRelease, updateLabel: String?, onUpdate: 
     ) {
         Text(release.tag, style = MaterialTheme.typography.headlineMedium)
         release.publishedDate()?.let { date ->
-            Text("发布于 $date", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.published_date, date), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (updateLabel != null) Button(onClick = onUpdate) { Text(updateLabel) }
-        else release.downloadUrl?.let { url -> Button(onClick = { openRelease(url) }) { Text("用浏览器下载安装包") } }
+        else release.downloadUrl?.let { url -> Button(onClick = { openRelease(url) }) { Text(stringResource(Res.string.download_installer_in_browser)) } }
         ReleaseNotes(release.notes, openRelease)
-        TextButton(onClick = { openRelease(release.page) }) { Text("查看发布页") }
+        TextButton(onClick = { openRelease(release.page) }) { Text(stringResource(Res.string.view_release_page)) }
     }
 }
 
@@ -192,11 +213,11 @@ private fun versionUpdateAction(viewModel: AppUpdateViewModel): VersionUpdateAct
     val current = state
     val tag = current?.release?.tag ?: latest?.release?.tag ?: return null
     val label = when (current) {
-        is AppUpdateState.Downloading -> "查看下载"
-        is AppUpdateState.Paused -> "继续下载"
-        is AppUpdateState.Ready -> "安装更新"
-        is AppUpdateState.Available -> if (current.update.packages.isEmpty()) "查看更新" else "下载更新"
-        null -> if (latest?.packages.orEmpty().isEmpty()) "查看更新" else "下载更新"
+        is AppUpdateState.Downloading -> stringResource(Res.string.view_download)
+        is AppUpdateState.Paused -> stringResource(Res.string.resume_download)
+        is AppUpdateState.Ready -> stringResource(Res.string.install_update)
+        is AppUpdateState.Available -> if (current.update.packages.isEmpty()) stringResource(Res.string.view_update) else stringResource(Res.string.download_update)
+        null -> if (latest?.packages.orEmpty().isEmpty()) stringResource(Res.string.view_update) else stringResource(Res.string.download_update)
     }
     return VersionUpdateAction(tag, label)
 }
@@ -230,8 +251,8 @@ private fun HistoryError(message: String, retry: () -> Unit) {
     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = retry) { Text("重试") }
-            TextButton(onClick = { runCatching { uriHandler.openUri(RELEASES_URL) } }) { Text("查看 GitHub 发布页") }
+            TextButton(onClick = retry) { Text(stringResource(Res.string.retry)) }
+            TextButton(onClick = { runCatching { uriHandler.openUri(RELEASES_URL) } }) { Text(stringResource(Res.string.view_github_releases)) }
         }
     }
 }

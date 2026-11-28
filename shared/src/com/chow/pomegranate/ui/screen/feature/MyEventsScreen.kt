@@ -31,6 +31,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.ended
+import com.chow.pomegranate.event_not_started
+import com.chow.pomegranate.event_registered
+import com.chow.pomegranate.in_progress
+import com.chow.pomegranate.no_events_with_status
 import com.chow.pomegranate.repository.StudyCatalogRepository
 import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.ui.component.EmptyContent
@@ -39,6 +45,7 @@ import com.chow.pomegranate.ui.component.openAdaptiveStudyDetail
 import com.chow.pomegranate.ui.component.studyDetailRoute
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /** 旧版本从独立入口打开时，恢复到第二课堂的同一标签页。 */
@@ -46,10 +53,10 @@ import org.koin.compose.koinInject
 internal data object MyEventsRoute : NavKey
 
 private val eventFilters = listOf(
-    EventState.Enrolled to "已报名",
-    EventState.PendingStart to "待开始",
-    EventState.Ongoing to "进行中",
-    EventState.Finished to "已结束",
+    EventState.Enrolled to Res.string.event_registered,
+    EventState.PendingStart to Res.string.event_not_started,
+    EventState.Ongoing to Res.string.in_progress,
+    EventState.Finished to Res.string.ended,
 )
 
 @Composable
@@ -74,7 +81,7 @@ internal fun MyEventsContent(gridState: LazyGridState, refreshToken: Int, onRefr
                             if (backStack.lastOrNull().studyDetailRoute()?.eventId != null) backStack.removeLastOrNull()
                         }
                     },
-                    label = { Text(text) },
+                    label = { Text(stringResource(text)) },
                     leadingIcon = if (selected == index) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
                 )
             }
@@ -85,7 +92,7 @@ internal fun MyEventsContent(gridState: LazyGridState, refreshToken: Int, onRefr
                 load = { repository.myEvents(state) },
             ) { records ->
                 if (records.isEmpty()) {
-                    EmptyContent(message = "暂无${label}活动")
+                    EmptyContent(message = stringResource(Res.string.no_events_with_status, stringResource(label)))
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         LazyVerticalGrid(

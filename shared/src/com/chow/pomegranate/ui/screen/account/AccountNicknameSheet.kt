@@ -12,13 +12,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.edit_nickname
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.nickname
+import com.chow.pomegranate.nickname_default_hint
+import com.chow.pomegranate.nickname_hint
+import com.chow.pomegranate.nickname_save_failed
 import com.chow.pomegranate.repository.AccountNicknameRepository
+import com.chow.pomegranate.save
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
 
@@ -40,6 +50,7 @@ class AccountNicknameViewModel(private val repository: AccountNicknameRepository
 
 @Composable
 internal fun AccountNicknameSheet(route: AccountNicknameRoute, viewModel: AccountNicknameViewModel = koinViewModel()) {
+    val language = LocalAppLanguage.current
     val stack = LocalBackStack.current
     var name by rememberSaveable { mutableStateOf(route.nickname) }
     var saving by remember { mutableStateOf(false) }
@@ -48,18 +59,18 @@ internal fun AccountNicknameSheet(route: AccountNicknameRoute, viewModel: Accoun
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("修改昵称", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.edit_nickname), style = MaterialTheme.typography.titleLarge)
             Text(route.userId, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PomTextField(name, { if (it.length <= 24) name = it }, Modifier.fillMaxWidth(), label = "昵称",
-                placeholder = "填写昵称", supportingText = "留空恢复默认名称 · ${name.length}/24", enabled = !saving)
+            PomTextField(name, { if (it.length <= 24) name = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.nickname),
+                placeholder = stringResource(Res.string.nickname_hint), supportingText = stringResource(Res.string.nickname_default_hint, name.length), enabled = !saving)
             Button(onClick = {
                 saving = true
                 viewModel.save(route, name) { failure ->
                     saving = false
                     if (failure == null) stack.removeLastOrNull()
-                    else scope.launch { snackbar.showSnackbar(failure.message ?: "昵称保存失败，请重试。") }
+                    else scope.launch { snackbar.showSnackbar(failure.message ?: language.text(Res.string.nickname_save_failed)) }
                 }
-            }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("保存") }
+            }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.save)) }
         }
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

@@ -19,6 +19,7 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,7 +43,11 @@ import androidx.navigation3.runtime.result.rememberResultEventBusNavEntryDecorat
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.chow.pomegranate.app_name
 import com.chow.pomegranate.di.AppModule
+import com.chow.pomegranate.i18n.AppLanguage
+import com.chow.pomegranate.i18n.AppLanguageSettings
+import com.chow.pomegranate.i18n.ProvideAppLanguage
 import com.chow.pomegranate.repository.ClassroomReplacementRepository
 import com.chow.pomegranate.repository.ClassroomReplacements
 import com.chow.pomegranate.repository.DemoModeRepository
@@ -76,15 +81,10 @@ import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.contact.contactEntry
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
 import com.chow.pomegranate.ui.screen.exam.examEntry
+import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicPlanRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgramRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgressRoute
-import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
-import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
-import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
-import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
-import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
-import com.chow.pomegranate.ui.screen.feature.NationalHolidayDetailRoute
 import com.chow.pomegranate.ui.screen.feature.CampusCalendarRoute
 import com.chow.pomegranate.ui.screen.feature.CourseBasketRoute
 import com.chow.pomegranate.ui.screen.feature.CourseFiltersRoute
@@ -92,8 +92,13 @@ import com.chow.pomegranate.ui.screen.feature.CourseInstructionsRoute
 import com.chow.pomegranate.ui.screen.feature.CourseOperationRoute
 import com.chow.pomegranate.ui.screen.feature.CourseSelectionRoute
 import com.chow.pomegranate.ui.screen.feature.CourseTimetableRoute
+import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.ExtracurricularRoute
 import com.chow.pomegranate.ui.screen.feature.FeatureDetailRoute
+import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
+import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
+import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
+import com.chow.pomegranate.ui.screen.feature.NationalHolidayDetailRoute
 import com.chow.pomegranate.ui.screen.feature.SchoolSemesterRoute
 import com.chow.pomegranate.ui.screen.feature.SchoolTimetableDataRoute
 import com.chow.pomegranate.ui.screen.feature.SchoolTimetableDeleteRoute
@@ -129,13 +134,13 @@ import com.chow.pomegranate.ui.screen.otp.OtpScanRoute
 import com.chow.pomegranate.ui.screen.otp.otpEntry
 import com.chow.pomegranate.ui.screen.settings.AppUpdateRoute
 import com.chow.pomegranate.ui.screen.settings.AppUpdateViewModel
-import com.chow.pomegranate.ui.screen.settings.UpdateDownloadIndicator
 import com.chow.pomegranate.ui.screen.settings.ClassroomBuiltinRulesRoute
 import com.chow.pomegranate.ui.screen.settings.ClassroomRuleDeleteRoute
 import com.chow.pomegranate.ui.screen.settings.ClassroomRuleEditorRoute
 import com.chow.pomegranate.ui.screen.settings.ClassroomRulesRoute
 import com.chow.pomegranate.ui.screen.settings.LocalAppUpdateViewModel
 import com.chow.pomegranate.ui.screen.settings.SettingsRoute
+import com.chow.pomegranate.ui.screen.settings.UpdateDownloadIndicator
 import com.chow.pomegranate.ui.screen.settings.VersionDetailsRoute
 import com.chow.pomegranate.ui.screen.settings.VersionHistoryRoute
 import com.chow.pomegranate.ui.screen.settings.WeekSettingRoute
@@ -237,6 +242,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
 fun App(
     platformKoinConfiguration: KoinAppDeclaration? = null,
     onThemeResolved: ((background: Color, isDark: Boolean) -> Unit)? = null,
+    onTitleResolved: ((String) -> Unit)? = null,
 ) {
     KoinApplication(
         configuration = koinConfiguration {
@@ -244,7 +250,7 @@ fun App(
             modules(AppModule::class)
         },
     ) {
-        PomegranateExpressiveTheme(onThemeResolved = onThemeResolved) {
+        LocalizedAppTheme(onThemeResolved, onTitleResolved) {
             val demoModeRepository = koinInject<DemoModeRepository>()
             val classroomRepository = koinInject<ClassroomReplacementRepository>()
             val classroomRules by classroomRepository.rules.collectAsState(initial = emptyList())
@@ -264,7 +270,7 @@ fun App(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     PomLoadingIndicator()
                 }
-                return@PomegranateExpressiveTheme
+                return@LocalizedAppTheme
             }
 
             // 模式切换保留所在页面、滚动位置与主页选中项。
@@ -414,5 +420,21 @@ fun App(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LocalizedAppTheme(
+    onThemeResolved: ((Color, Boolean) -> Unit)?,
+    onTitleResolved: ((String) -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    val language by koinInject<AppLanguageSettings>().language.collectAsState(AppLanguage.SimplifiedChinese)
+    ProvideAppLanguage(language) {
+        if (onTitleResolved != null) {
+            val title = stringResource(Res.string.app_name)
+            SideEffect { onTitleResolved(title) }
+        }
+        PomegranateExpressiveTheme(onThemeResolved = onThemeResolved, content = content)
     }
 }

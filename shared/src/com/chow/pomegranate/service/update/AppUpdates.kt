@@ -1,5 +1,13 @@
 package com.chow.pomegranate.service.update
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.update_app_version_invalid
+import com.chow.pomegranate.update_history_unavailable
+import com.chow.pomegranate.update_package_download_failed
+import com.chow.pomegranate.update_package_interrupted
+import com.chow.pomegranate.update_package_invalid
+import com.chow.pomegranate.update_release_info_failed
+import com.chow.pomegranate.update_release_invalid
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
 import io.ktor.client.HttpClient
@@ -18,6 +26,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLPathPart
 import io.ktor.utils.io.readAvailable
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
@@ -35,8 +45,7 @@ import kotlinx.io.writeString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
+import org.jetbrains.compose.resources.StringResource
 
 internal const val PROJECT_URL = "https://github.com/chanwingchow/Pomegranate"
 internal const val RELEASES_URL = "$PROJECT_URL/releases"
@@ -82,7 +91,7 @@ internal data class AppRelease(
 @Serializable
 internal data class AppUpdate(val release: AppRelease, val packages: List<UpdatePackage>)
 
-internal class UpdateFailure(message: String) : Exception(message)
+internal class UpdateFailure(val reason: StringResource) : Exception(reason.key)
 
 internal fun HttpClientConfig<*>.configureAppUpdateTimeouts() {
     install(HttpTimeout) {
@@ -102,20 +111,20 @@ internal class AppUpdates(
 
     suspend fun latestUpdate(currentVersion: String, target: UpdateTarget?): AppUpdate? {
         val current = AppVersion.parse(currentVersion)
-            ?: throw UpdateFailure("无法识别当前应用版本。")
+            ?: throw UpdateFailure(Res.string.update_app_version_invalid)
         val response = client.get(UPDATE_API) {
             accept(ContentType.parse("application/vnd.github+json"))
             header(HttpHeaders.CacheControl, "no-cache")
         }
         if (response.status == HttpStatusCode.NotFound) return null
         if (response.status != HttpStatusCode.OK) {
-            throw UpdateFailure("暂时无法读取发布信息，请稍后重试。")
+            throw UpdateFailure(Res.string.update_release_info_failed)
         }
 
         val release = json.decodeFromString<GitHubRelease>(response.bodyAsText())
         val version = AppVersion.parse(release.tag)
         if (version == null || version.prerelease || release.prerelease || release.draft) {
-            throw UpdateFailure("暂时无法读取正式版信息。")
+            throw UpdateFailure(Res.string.update_release_invalid)
         }
         if (version <= current) return null
 
@@ -139,7 +148,7 @@ internal class AppUpdates(
                 parameter("page", page++)
             }
             if (response.status != HttpStatusCode.OK) {
-                throw UpdateFailure("暂时无法读取版本列表，请稍后重试。")
+                throw UpdateFailure(Res.string.update_history_unavailable)
             }
             json.decodeFromString<List<GitHubRelease>>(response.bodyAsText())
                 .filterNot { it.draft || it.tag.isBlank() }
@@ -205,7 +214,7 @@ internal class AppUpdates(
         val full = DownloadRange(partial, 0, asset.bytes)
         if (!fetch(client, asset, full, offset, DownloadProgress(offset, onProgress))) {
             if (!fetch(client, asset, full, 0, DownloadProgress(0, onProgress))) {
-                throw UpdateFailure("安装包下载失败，请稍后重试。")
+                throw UpdateFailure(Res.string.update_package_download_failed)
             }
         }
     }
@@ -274,7 +283,7 @@ internal class AppUpdates(
             if (!partialResponse && !fullResponse && wantsRange && response.status in RANGE_FALLBACK_STATUSES) {
                 return@execute false
             }
-            if (!partialResponse && !fullResponse) throw UpdateFailure("安装包下载失败，请稍后重试。")
+            if (!partialResponse && !fullResponse) throw UpdateFailure(Res.string.update_package_download_failed)
 
             val input = response.bodyAsChannel()
             val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
@@ -296,7 +305,7 @@ internal class AppUpdates(
             } finally {
                 if (received > part.length) files.delete(part.file, mustExist = false)
             }
-            if (received < part.length) throw UpdateFailure("下载已中断，已保留进度。")
+            if (received < part.length) throw UpdateFailure(Res.string.update_package_interrupted)
             true
         }
     }
@@ -370,7 +379,7 @@ internal class AppUpdates(
         }
     }
 
-    private fun invalidPackage() = UpdateFailure("安装包校验失败，请重新下载。")
+    private fun invalidPackage() = UpdateFailure(Res.string.update_package_invalid)
 
     fun close() {
         client.close()

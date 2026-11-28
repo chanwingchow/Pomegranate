@@ -1,17 +1,20 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -23,30 +26,59 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.result.ResultEffect
 import androidx.navigation3.runtime.NavKey
-import androidx.compose.foundation.clickable
-import kotlin.time.Clock
-import kotlin.math.roundToInt
+import androidx.navigation3.runtime.result.ResultEffect
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.back_to_current_week
+import com.chow.pomegranate.back_to_today
+import com.chow.pomegranate.courses_outside_week_hint
+import com.chow.pomegranate.next_day
+import com.chow.pomegranate.next_week
+import com.chow.pomegranate.no_courses_today
+import com.chow.pomegranate.notice_filter_this_week
+import com.chow.pomegranate.notice_filter_today
+import com.chow.pomegranate.days_of_week_abbr
+import com.chow.pomegranate.months_abbr
+import com.chow.pomegranate.outside_week
+import com.chow.pomegranate.period_unit
+import com.chow.pomegranate.previous_day
+import com.chow.pomegranate.previous_week
+import com.chow.pomegranate.refresh_timetable
 import com.chow.pomegranate.repository.*
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.select_date
+import com.chow.pomegranate.select_week
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.show_courses_outside_week
+import com.chow.pomegranate.timetable_day_view
+import com.chow.pomegranate.timetable_notes
+import com.chow.pomegranate.timetable_options
+import com.chow.pomegranate.timetable_week_view
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
-import kotlinx.coroutines.flow.drop
+import com.chow.pomegranate.week_number
+import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable data object TimetableRoute : NavKey
@@ -146,7 +178,7 @@ fun TimetableScreen(toolbarExpanded: Boolean, onToolbarExpandedChange: (Boolean)
             TimetableUiState.Loading -> LoadingContent(contentPadding = padding)
             TimetableUiState.NotLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) }, contentPadding = padding)
             is TimetableUiState.Error -> Column(contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                ErrorContent(value.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text("重试") }
+                ErrorContent(value.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
             }
             is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
                 val wide = maxWidth >= 700.dp
@@ -197,22 +229,23 @@ private fun TimetableHeader(week: Int, timetable: Timetable?, dayView: Boolean, 
     val window = LocalWindowInfo.current.containerSize
     val width = with(density) { window.width.toDp() }
     val height = with(density) { window.height.toDp() }
-    val compact = density.fontScale <= 1.3f || height < 480.dp
-    val compactActionSize = if (width < 340.dp) 32.dp else 36.dp
+    val compact = density.fontScale <= 1.3f || height < 480.dp && width >= 600.dp
+    val narrow = width < 360.dp
+    val compactActionSize = if (narrow) 32.dp else 36.dp
     val options: @Composable () -> Unit = {
         Box {
             IconButton(onClick = { menu = true }, modifier = if (compact) Modifier.size(compactActionSize) else Modifier) {
-                Icon(Icons.Rounded.MoreVert, "课表选项")
+                Icon(Icons.Rounded.MoreVert, stringResource(Res.string.timetable_options))
             }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                if (showReturn) DropdownMenuItem(text = { Text(if (dayView) "回到今天" else "回到本周") },
+                if (showReturn) DropdownMenuItem(text = { Text(if (dayView) stringResource(Res.string.back_to_today) else stringResource(Res.string.back_to_current_week)) },
                     leadingIcon = { Icon(Icons.Rounded.Today, null) }, onClick = { menu = false; onReturnToday() })
-                DropdownMenuItem(text = { Text("刷新课表") }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                DropdownMenuItem(text = { Text(stringResource(Res.string.refresh_timetable)) }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                     onClick = { menu = false; onRefresh() })
                 DropdownMenuItem(text = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("显示非本周课程")
-                        Text("淡色虚线为非本周，叠层可点开查看", style = MaterialTheme.typography.bodySmall,
+                        Text(stringResource(Res.string.show_courses_outside_week))
+                        Text(stringResource(Res.string.courses_outside_week_hint), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }, trailingIcon = { Switch(showOtherWeeks, onCheckedChange = null) },
@@ -222,76 +255,94 @@ private fun TimetableHeader(week: Int, timetable: Timetable?, dayView: Boolean, 
     }
     if (compact) {
         Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
-        Row(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets).height(if (height < 480.dp) 48.dp else 56.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            val arrowSize = if (width < 340.dp) 32.dp else 36.dp
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets).height(if (height < 480.dp) 48.dp else 56.dp).padding(horizontal = if (narrow) 2.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 2.dp)) {
+            val arrowSize = if (narrow) 32.dp else 36.dp
             IconButton(onClick = onPrevious, enabled = canGoPrevious, modifier = Modifier.size(arrowSize)) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, if (dayView) "上一天" else "上一周")
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week))
             }
-            Row(Modifier.width(if (width >= 600.dp) 84.dp * density.fontScale.coerceAtLeast(1f) else 84.dp).height(48.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onPickWeek),
+            Row(Modifier.height(48.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onPickWeek)
+                .padding(horizontal = if (narrow) 2.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text("第 $week 周", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Icon(Icons.Rounded.ExpandMore, "选择周次", Modifier.size(16.dp))
+                Text(stringResource(Res.string.week_number, week), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.select_week), Modifier.size(16.dp))
             }
             IconButton(onClick = onNext, enabled = canGoNext, modifier = Modifier.size(arrowSize)) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (dayView) "下一天" else "下一周")
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week))
             }
             Spacer(Modifier.weight(1f))
-            ViewModeToggle(dayView, onDayView, compact = true)
-            IconButton(onClick = onNotes, enabled = timetable != null, modifier = Modifier.size(compactActionSize)) { Icon(Icons.Outlined.Info, "课表备注") }
+            ViewModeToggle(dayView, onDayView, narrow, compact)
+            IconButton(onClick = onNotes, enabled = timetable != null, modifier = Modifier.size(compactActionSize)) { Icon(Icons.Outlined.Info, stringResource(Res.string.timetable_notes)) }
             options()
         }
         }
     } else Column {
         PomTopAppBar(title = {
             TextButton(onClick = onPickWeek, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Text("第 $week 周", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(stringResource(Res.string.week_number, week), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.ExpandMore, null)
             }
         }, actions = {
-            if (showReturn) TextButton(onClick = onReturnToday) { Text(if (dayView) "今天" else "本周") }
-            IconButton(onClick = onNotes, enabled = timetable != null) { Icon(Icons.Outlined.Info, "课表备注") }
+            if (showReturn) TextButton(onClick = onReturnToday) { Text(if (dayView) stringResource(Res.string.notice_filter_today) else stringResource(Res.string.notice_filter_this_week)) }
+            IconButton(onClick = onNotes, enabled = timetable != null) { Icon(Icons.Outlined.Info, stringResource(Res.string.timetable_notes)) }
             options()
         })
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = onPrevious, enabled = canGoPrevious) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, if (dayView) "上一天" else "上一周")
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week))
             }
             IconButton(onClick = onNext, enabled = canGoNext) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (dayView) "下一天" else "下一周")
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week))
             }
             Spacer(Modifier.weight(1f))
-            ViewModeToggle(dayView, onDayView)
+            ViewModeToggle(dayView, onDayView, narrow, compact)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ViewModeToggle(dayView: Boolean, onChange: (Boolean) -> Unit, compact: Boolean = false) {
+private fun ViewModeToggle(dayView: Boolean, onChange: (Boolean) -> Unit, narrow: Boolean, compact: Boolean) {
     val colors = MaterialTheme.colorScheme
     val shape = ButtonDefaults.shape
-    val textHeight = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
-    val height = (textHeight + 8.dp).coerceAtLeast(if (compact) 28.dp else 36.dp)
-    val width = if (compact) 40.dp else 52.dp
-    val offset by animateDpAsState(if (dayView) width else 0.dp,
-        MaterialTheme.motionScheme.fastSpatialSpec(), label = "Timetable mode indicator")
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val style = if (narrow) MaterialTheme.typography.labelMedium else labelStyle
+    val height = (with(density) { labelStyle.lineHeight.toDp() } + 8.dp).coerceAtLeast(if (compact) 28.dp else 36.dp)
+    val minWidth = if (compact) 40.dp else 52.dp
+    val contentPadding = PaddingValues(horizontal = if (narrow) 6.dp else 8.dp)
+    var weekWidth by remember { mutableIntStateOf(0) }
+    var dayWidth by remember { mutableIntStateOf(0) }
+    val indicatorWidth by animateIntAsState(
+        if (dayView) dayWidth else weekWidth, MaterialTheme.motionScheme.fastSpatialSpec(), label = "Timetable mode width",
+    )
+    val indicatorStart by animateIntAsState(
+        if (dayView) weekWidth else 0, MaterialTheme.motionScheme.fastSpatialSpec(), label = "Timetable mode offset",
+    )
+
     Surface(shape = shape, color = colors.surfaceContainerHigh) {
-        Box(Modifier.padding(2.dp)) {
-            Surface(Modifier.offset(x = offset).width(width).height(height), shape = shape,
-                color = colors.primary) {}
+        Box(Modifier.padding(horizontal = 2.dp)) {
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.offset { IntOffset(indicatorStart, 0) }
+                        .width(with(density) { indicatorWidth.toDp() })
+                        .fillMaxHeight().background(colors.primary, shape),
+                )
+            }
             Row(Modifier.selectableGroup()) {
-                listOf(false to "周", true to "日").forEach { (value, label) ->
+                listOf(false to stringResource(Res.string.timetable_week_view), true to stringResource(Res.string.timetable_day_view)).forEach { (value, label) ->
                     val selected = dayView == value
                     val contentColor by animateColorAsState(if (selected) colors.onPrimary else colors.onSurfaceVariant,
                         MaterialTheme.motionScheme.defaultEffectsSpec(), label = "Timetable mode label")
-                    Surface(selected = selected, onClick = { onChange(value) },
-                        modifier = Modifier.width(width).height(height), shape = shape,
-                        color = Color.Transparent, contentColor = contentColor) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(label, style = MaterialTheme.typography.labelLarge)
-                        }
+                    Box(
+                        Modifier.onSizeChanged { if (value) dayWidth = it.width else weekWidth = it.width }
+                            .sizeIn(minWidth = minWidth, minHeight = height).clip(shape)
+                            .selectable(selected, role = Role.RadioButton, onClick = { onChange(value) })
+                            .padding(contentPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = style, color = contentColor, maxLines = 1)
                     }
                 }
             }
@@ -333,7 +384,9 @@ private fun WeekdayHeader(week: Int, currentWeek: Int, today: LocalDate, onPickD
     val shortWindow = with(density) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp } && density.fontScale <= 1.3f
     Row(Modifier.fillMaxWidth().padding(vertical = if (shortWindow) 2.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MonthButton(dates.first().month.number, shortWindow, onPickDate)
+        Box(Modifier.width(TimetablePeriodGutter), contentAlignment = Alignment.Center) {
+            MonthButton(dates.first().month.number, shortWindow, onPickDate)
+        }
         dates.forEachIndexed { index, date ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 TimetableDateChip(date, date == today, today, shortWindow,
@@ -345,10 +398,11 @@ private fun WeekdayHeader(week: Int, currentWeek: Int, today: LocalDate, onPickD
 
 @Composable
 private fun MonthButton(month: Int, compact: Boolean, onClick: () -> Unit) {
-    Box(Modifier.width(44.dp).heightIn(min = if (compact) 36.dp else 44.dp).clip(MaterialTheme.shapes.small)
-        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "选择日期", onClick = onClick),
+    Box(Modifier.heightIn(min = if (compact) 36.dp else 44.dp).clip(MaterialTheme.shapes.small)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(Res.string.select_date), onClick = onClick)
+        .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center) {
-        Text("${month}月", style = MaterialTheme.typography.labelMedium,
+        Text(stringArrayResource(Res.array.months_abbr)[month - 1], style = MaterialTheme.typography.labelMedium, maxLines = 1,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
@@ -358,7 +412,7 @@ private fun TimetableDateChip(date: LocalDate, selected: Boolean, today: LocalDa
     modifier: Modifier = Modifier, showTodayWhenUnselected: Boolean = false, onClick: () -> Unit) {
     val isToday = date == today
     val colors = MaterialTheme.colorScheme
-    val labelStyle = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+    val labelStyle = MaterialTheme.typography.labelMedium
     val dateStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
     val height = with(LocalDensity.current) { labelStyle.lineHeight.toDp() + dateStyle.lineHeight.toDp() } + if (compact) 4.dp else 8.dp
     Surface(selected = selected, onClick = onClick, modifier = modifier.height(height), shape = MaterialTheme.shapes.medium,
@@ -366,18 +420,20 @@ private fun TimetableDateChip(date: LocalDate, selected: Boolean, today: LocalDa
         contentColor = when { selected && isToday -> colors.onPrimary; selected -> colors.onPrimaryContainer; else -> colors.onSurfaceVariant },
         border = if (isToday && !selected) BorderStroke(1.dp, colors.primary) else null) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            val label = if (showTodayWhenUnselected && isToday && !selected) "今天" else "一二三四五六日"[date.dayOfWeek.ordinal].toString()
+            val label = if (showTodayWhenUnselected && isToday && !selected) stringResource(Res.string.notice_filter_today) else stringArrayResource(Res.array.days_of_week_abbr)[date.dayOfWeek.ordinal]
             Text(label, style = labelStyle, maxLines = 1)
             Text(date.day.toString(), style = dateStyle, maxLines = 1)
         }
     }
 }
 
+private val TimetablePeriodGutter = 44.dp
+
 /** 节次栏保持可读宽度，其余空间由七天等分；不随屏幕变窄而裁掉 11–12。 */
 private val TimetableCells = object : GridCells {
     override fun androidx.compose.ui.unit.Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
         val usable = (availableSize - spacing * 7).coerceAtLeast(0)
-        val gutter = 44.dp.roundToPx().coerceAtMost(usable)
+        val gutter = TimetablePeriodGutter.roundToPx().coerceAtMost(usable)
         val remaining = usable - gutter
         return listOf(gutter) + List(7) { remaining / 7 + if (it < remaining % 7) 1 else 0 }
     }
@@ -436,7 +492,7 @@ private fun CourseCell(course: TimetableCourse, name: String, classroom: String?
 private fun TimetableDay(courses: List<TimetableCourse>, timetable: Timetable,
     customizations: Map<String, TimetableCourseCustomization>, week: Int, bottom: androidx.compose.ui.unit.Dp,
     toolbarExpanded: Boolean, onToolbarExpandedChange: (Boolean) -> Unit, onClick: (TimetableCourse) -> Unit) {
-    if (courses.isEmpty()) { EmptyContent(message = "这一天没有课程"); return }
+    if (courses.isEmpty()) { EmptyContent(message = stringResource(Res.string.no_courses_today)); return }
     LazyColumn(Modifier.fillMaxSize().floatingToolbarVerticalNestedScroll(toolbarExpanded,
         onExpand = { onToolbarExpandedChange(true) }, onCollapse = { onToolbarExpandedChange(false) }),
         contentPadding = PaddingValues(top = 16.dp, bottom = bottom + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -445,10 +501,10 @@ private fun TimetableDay(courses: List<TimetableCourse>, timetable: Timetable,
             val room = customization?.classroom ?: course.classroom
             ExpressiveActionCard(onClick = { onClick(course) }) { _ ->
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(course.sections.sorted().joinToString("、") + "节", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(course.sections.sorted().joinToString("、") + stringResource(Res.string.period_unit), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(courseNameText(course.name, customization?.name), style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (!course.isInWeek(week)) Text("非本周", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!course.isInWeek(week)) Text(stringResource(Res.string.outside_week), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         room?.takeIf { it.isNotBlank() }?.let { Text(classroomText(course.classroom.orEmpty(), customization?.classroom), style = MaterialTheme.typography.bodyLarge) }
                         course.teacher?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }

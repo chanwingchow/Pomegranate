@@ -1,0 +1,301 @@
+<resources>
+    <string name="demo_mode">演示模式</string>
+    <string name="demo_badge">演示</string>
+    <string name="exit_demo">退出演示</string>
+    <string name="app_name">小石榴</string>
+    <string name="app_poem">人生若只如初見，何事秋風悲畫扇。</string>
+    <string name="error">錯誤</string>
+    <string name="refresh">重新整理</string>
+    <string name="load_failed">載入失敗，請稍後重試。</string>
+    <string name="timetable">課表</string>
+    <string name="modules">模組</string>
+    <string name="me">我</string>
+    <string-array name="days_of_week_abbr">
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+        <item>日</item>
+    </string-array>
+    <string-array name="months_abbr">
+        <item>1月</item>
+        <item>2月</item>
+        <item>3月</item>
+        <item>4月</item>
+        <item>5月</item>
+        <item>6月</item>
+        <item>7月</item>
+        <item>8月</item>
+        <item>9月</item>
+        <item>10月</item>
+        <item>11月</item>
+        <item>12月</item>
+    </string-array>
+    <string name="otp">OTP</string>
+    <string name="emergency_contact">緊急電話</string>
+    <string name="academic_notice">教學通知</string>
+    <string name="notice_search">搜尋通知</string>
+    <string name="notice_filter_all">全部</string>
+    <string name="notice_filter_today">今天</string>
+    <string name="notice_filter_yesterday">昨天</string>
+    <string name="notice_filter_this_week">本週</string>
+    <string name="notice_filter_this_month">本月</string>
+    <string name="loading_more">正在載入更多…</string>
+    <string name="no_more_notices">沒有更多通知了</string>
+    <string name="retry">重試</string>
+    <string name="search_clear">清空搜尋</string>
+    <string name="searching_notices">正在搜尋，已載入第 %1$d 頁…</string>
+    <string name="search_more">繼續查詢更多匹配結果</string>
+    <string name="load_more_results">載入更多結果</string>
+    <string name="pull_up_to_load_more">繼續上拉載入更多</string>
+    <string name="notice_not_found">沒有匹配「%1$s」的通知</string>
+    <string name="notice_not_found_in_range">該時間範圍內沒有通知</string>
+    <string name="useful_websites">常用網站</string>
+    <string name="link_copied">連結已複製。</string>
+    <string name="exam_schedule">考試安排</string>
+    <string name="cet">四六級</string>
+    <string name="transcript">成績</string>
+    <string name="account_operation_failed">帳號操作失敗，請稍後重試。</string>
+    <string name="avatar">頭像</string>
+    <string name="change_avatar">更換頭像</string>
+    <string name="restore_default_avatar">恢復預設頭像</string>
+    <string name="avatar_updated">頭像已更新，僅儲存在本機。</string>
+    <string name="avatar_restored">已恢復預設頭像。</string>
+    <string name="avatar_local_only">頭像僅儲存在本機，不會上傳或同步到學校帳戶。</string>
+    <string name="background">背景</string>
+    <string name="wallpaper">桌布</string>
+    <string name="campus">校區</string>
+    <string name="campus_canton">廣州校區</string>
+    <string name="campus_canton_short">廣州校區</string>
+    <string name="campus_foshan">佛山校區</string>
+    <string name="campus_foshan_short">佛山校區</string>
+    <string name="gender">性別</string>
+    <string name="boy">男生</string>
+    <string name="girl">女生</string>
+    <string name="favorite_color">喜歡的顏色</string>
+    <string name="color_hex">十六進位制顏色</string>
+    <string name="reset">重置</string>
+    <string name="color_hex_invalid">請輸入 6 位或 8 位十六進位制顏色</string>
+    <string name="blue">藍色</string>
+    <string name="teal">青色</string>
+    <string name="green">綠色</string>
+    <string name="orange">橙色</string>
+    <string name="pink">粉色</string>
+    <string name="purple">紫色</string>
+    <string name="settings">設定</string>
+    <string name="app_language">語言</string>
+    <string name="language_simplified_chinese">简体中文</string>
+    <string name="language_traditional_chinese">繁體中文</string>
+    <string name="language_english">English</string>
+    <string name="language_save_failed">無法儲存語言設定，請重試。</string>
+    <string name="nav_before">返回</string>
+    <string name="theme_mode">主題模式</string>
+    <string name="auto">自動</string>
+    <string name="light">淺色</string>
+    <string name="dark">深色</string>
+    <string name="week">週次</string>
+    <string name="week_of">第 %1$d 周</string>
+    <string name="tips">提示</string>
+    <string name="week_tooltip">設定本週週次，之後每週一自動遞增。第 0 周表示開學前一週。</string>
+    <string name="logo">應用圖示</string>
+    <string name="dev_by_chow">由 Chanwing Chow 開發</string>
+    <string name="login">登入</string>
+    <string name="login_required">請先登入後再檢視</string>
+    <string name="logging_in">登入中</string>
+    <string name="username">學號</string>
+    <string name="password">密碼</string>
+    <string name="extracurricular_password">第二課堂密碼</string>
+    <string name="default_extracurricular_password">預設是學號</string>
+    <string name="forget_password">忘記密碼</string>
+    <string name="show_password">顯示密碼</string>
+    <string name="hide_password">隱藏密碼</string>
+    <string name="expand">展開</string>
+    <string name="collapse">收起</string>
+    <string name="captcha">驗證碼</string>
+    <string name="refresh_captcha">重新整理驗證碼</string>
+    <string name="login_failed">登入失敗</string>
+    <string name="username_required">請輸入學號</string>
+    <string name="password_required">請輸入密碼</string>
+    <string name="account_management">帳號管理</string>
+    <string name="add_account">新增帳號</string>
+    <string name="current_account">當前帳號</string>
+    <string name="no_accounts">暫無已儲存的帳號</string>
+    <string name="session_expired">登入狀態已過期，請重新登入</string>
+    <string name="confirm_delete_account">確定刪除帳號“%1$s”嗎？</string>
+    <string name="logout">登出</string>
+    <string name="confirm_logout">確定退出當前帳號嗎？</string>
+    <string name="logging_out">退出中</string>
+    <string name="add">新增</string>
+    <string name="edit">編輯</string>
+    <string name="delete">刪除</string>
+    <string name="save">儲存</string>
+    <string name="cancel">取消</string>
+    <string name="no_otp_accounts">暫無 OTP 帳戶，點選右下角按鈕新增</string>
+    <string name="otp_issuer">服務名稱</string>
+    <string name="otp_account">帳戶名稱</string>
+    <string name="otp_code">動態驗證碼</string>
+    <string name="otp_copy_code">點選複製驗證碼</string>
+    <string name="otp_code_copied">驗證碼已複製</string>
+    <string name="otp_remaining_seconds">驗證碼將在 %1$d 秒後重新整理</string>
+    <string name="otp_secret">Base32 金鑰</string>
+    <string name="otp_import">從剪貼簿匯入</string>
+    <string name="qr_scan">掃碼新增</string>
+    <string name="qr_need_camera">需要相機許可權才能掃碼</string>
+    <string name="qr_pick_image">選擇圖片</string>
+    <string name="qr_paste_image">貼上圖片</string>
+    <string name="qr_no_code_found">沒有識別到二維碼，請試試更清晰的圖片。</string>
+    <string name="qr_image_read_failed">無法讀取這張圖片，請換一張再試。</string>
+    <string name="qr_clipboard_no_image">剪貼簿裡沒有圖片</string>
+    <string name="otp_advanced">高階選項</string>
+    <string name="otp_import_empty">剪貼簿裡沒有可用的 otpauth:// 連結</string>
+    <string name="otp_import_invalid_qr">此二維碼無法用於新增 OTP 帳戶。</string>
+    <string name="otp_import_algorithm">該連結的雜湊演算法暫不支援（僅支援 SHA1）</string>
+    <string name="otp_secret_invalid">金鑰不是合法的 Base32</string>
+    <string name="otp_digits">位數</string>
+    <string name="otp_period">週期（秒）</string>
+    <string name="confirm_delete_otp">確定刪除“%1$s”嗎？</string>
+    <string name="otp_selected_count">已選 %1$d 項</string>
+    <string name="otp_select_all">全選</string>
+    <string name="otp_deselect_all">取消全選</string>
+    <string name="otp_select_accounts">選擇帳戶</string>
+    <string name="otp_more_actions">更多操作</string>
+    <string name="otp_account_actions">%1$s 的操作</string>
+    <string name="otp_delete_selected">刪除所選</string>
+    <string name="otp_delete_all">刪除全部</string>
+    <string name="otp_delete_title">刪除帳戶？</string>
+    <string name="otp_delete_selected_title">刪除所選帳戶？</string>
+    <string name="otp_delete_all_title">刪除全部帳戶？</string>
+    <string name="otp_confirm_delete_selected">將刪除以下 %1$d 個 OTP 帳戶：</string>
+    <string name="otp_confirm_delete_all">將刪除全部 %1$d 個 OTP 帳戶：</string>
+    <string name="otp_more_accounts">另 %1$d 個帳戶</string>
+    <string name="otp_delete_irreversible">刪除後無法恢復，請確保已備份金鑰。</string>
+    <string name="otp_deleted_count">已刪除 %1$d 個帳戶。</string>
+    <string name="otp_delete_failed">刪除失敗，請重試。</string>
+    <string name="otp_deleting">刪除中…</string>
+    <string name="otp_add_account">新增 OTP 帳戶</string>
+    <string name="otp_edit_account">編輯 OTP 帳戶</string>
+    <string name="otp_editor_hint">掃碼或匯入連結，也可以手動填寫。</string>
+    <string name="otp_manual_entry">帳戶資訊</string>
+    <string name="otp_scan">掃碼</string>
+    <string name="otp_paste">貼上連結</string>
+    <string name="otp_required">此項不能為空</string>
+    <string name="otp_digits_invalid">位數須為 6 至 8</string>
+    <string name="otp_period_invalid">週期須為正整數</string>
+    <string name="otp_saving">儲存中…</string>
+    <string name="otp_save_failed">儲存失敗，請重試。</string>
+    <string name="otp_loading">載入中…</string>
+    <string name="otp_account_missing">找不到該 OTP 帳戶。</string>
+    <string name="otp_secret_hint">填寫服務提供的 Base32 金鑰</string>
+    <string name="otp_defaults">%1$s 位 · %2$s 秒</string>
+    <string name="modules_tools">校園工具</string>
+    <string name="modules_academic">教務服務</string>
+    <string name="contact_dial">開啟%1$s的撥號介面</string>
+    <string name="contact_dial_failed">無法開啟撥號介面。</string>
+    <string name="contact_hours">工作時間 %1$s</string>
+    <string name="website_copy">複製%1$s的連結</string>
+    <string name="website_open">在瀏覽器開啟%1$s</string>
+    <string name="websites_campus_services">校園服務</string>
+    <string name="websites_learning">學習與教務</string>
+    <string name="outpatient_department">門診部急救</string>
+    <string name="campus_alarm">校園報警</string>
+    <string name="campus_police_station">校區警務室</string>
+    <string name="guanzhou_police_station">官洲派出所</string>
+    <string name="campus_network">校園網</string>
+    <string name="library">圖書館</string>
+    <string name="convergence_portal">融合門戶</string>
+    <string name="integrated_platform">一體化平臺</string>
+    <string name="academic_affairs_system">教務系統</string>
+    <string name="extracurricular_activities">第二課堂</string>
+    <string name="financial_system">財務系統</string>
+    <string name="gdufe_mooc">廣財慕課</string>
+    <string name="gdufe_blackboard">畢博平臺</string>
+    <string name="gdufe_name">廣財通</string>
+    <string name="open_in_browser">在瀏覽器開啟</string>
+    <string name="open_link_failed">無法開啟連結，請檢查是否已安裝瀏覽器或相關應用。</string>
+    <string-array name="days_of_week">
+        <item>星期一</item>
+        <item>星期二</item>
+        <item>星期三</item>
+        <item>星期四</item>
+        <item>星期五</item>
+        <item>星期六</item>
+        <item>星期日</item>
+    </string-array>
+    <string name="exam_time">考試時間</string>
+    <string name="exam_classroom">考場</string>
+    <string name="course_id">課程編號</string>
+    <string name="overview">概覽</string>
+    <string name="details">詳情</string>
+    <string name="morning">上午</string>
+    <string name="afternoon">下午</string>
+    <string name="course_transcript">課程成績</string>
+    <string name="level_transcript">等級成績</string>
+    <string name="no_course_transcript">暫無課程成績</string>
+    <string name="no_level_transcript">暫無等級成績</string>
+    <string name="score">成績</string>
+    <string name="semester">學期</string>
+    <string name="credits">學分</string>
+    <string name="hours">學時</string>
+    <string name="regular_score">平時成績</string>
+    <string name="lab_score">實驗成績</string>
+    <string name="final_score">期末成績</string>
+    <string name="assessment">考核方式</string>
+    <string name="course_attribute">課程屬性</string>
+    <string name="course_category">課程性質</string>
+    <string name="elective_category">通選課分類</string>
+    <string name="exam_category">考試性質</string>
+    <string name="score_mark">成績標識</string>
+    <string name="note">備註</string>
+    <string name="exam_date">考試日期</string>
+    <string name="close">關閉</string>
+    <string name="course_selection">選課系統</string>
+    <string name="extracurricular">第二課堂</string>
+    <string name="teachers">教師資訊</string>
+    <string name="course_timetable">全校課表</string>
+    <string name="campus_calendar">校歷</string>
+    <string name="graduation_audit">畢業稽核</string>
+    <string name="academic_alert">學業預警</string>
+    <string name="exemption">免聽申請</string>
+    <string name="academic_plan">執行計劃</string>
+    <string name="academic_progress">學業進度</string>
+    <string name="academic_program">培養方案</string>
+    <string name="academic_data">學業資料</string>
+    <string name="academic_record_count">共 %1$d 條記錄，點按卡片檢視完整資訊。</string>
+    <string name="no_academic_data">暫無可展示的資料</string>
+    <string name="view_details">檢視詳情</string>
+    <string name="search">搜尋</string>
+    <string name="confirm">確認</string>
+    <string name="processing">處理中</string>
+    <string name="save_failed">儲存失敗，請稍後重試。</string>
+    <string name="keyword">關鍵詞</string>
+    <string name="course_selection_load_failed">選課資料載入失敗。</string>
+    <string name="credit_progress">%1$s：%2$s / %3$s 學分</string>
+    <string name="selected_courses">已選課程</string>
+    <string name="no_selected_courses">暫無已選課程</string>
+    <string name="course_summary">%1$s · %2$s 學分 · %3$s</string>
+    <string name="drop_course">退課</string>
+    <string name="course_search_label">課程名稱或教師</string>
+    <string name="selectable_general_courses">可選通識課程</string>
+    <string name="course_search_hint">輸入關鍵詞搜尋課程</string>
+    <string name="selectable_course_summary">%1$s · %2$d/%3$d 個剩餘名額 · %4$s</string>
+    <string name="course_selected">已選</string>
+    <string name="select_course">選課</string>
+    <string name="confirm_select_course">確認選課</string>
+    <string name="confirm_drop_course">確認退課</string>
+    <string name="confirm_select_course_message">確定選擇“%1$s”嗎？</string>
+    <string name="confirm_drop_course_message">退課後可能無法重新選回“%1$s”，是否繼續？</string>
+    <string name="course_select_succeeded">選課成功。</string>
+    <string name="course_drop_succeeded">退課成功。</string>
+    <string name="course_operation_failed">操作失敗。</string>
+    <string name="course_search_failed">搜尋失敗。</string>
+    <string name="teacher_search_hint">按教師姓名查詢</string>
+    <string name="academic_search_hint">按名稱、教師、院系或課程編號搜尋</string>
+    <string name="course_score_search">搜尋成績</string>
+    <string name="course_score_search_hint">課程名、課程編號、學期或成績</string>
+    <string name="level_score_search">搜尋等級考試</string>
+    <string name="level_score_search_hint">考試名稱、日期或成績</string>
+    <string name="clipboard_copy_failed">複製失敗，請重試。</string>
+    <string name="clipboard_read_failed">無法讀取剪貼簿，請重試。</string>
+</resources>

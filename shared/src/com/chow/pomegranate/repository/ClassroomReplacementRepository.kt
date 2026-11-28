@@ -10,7 +10,7 @@ import org.koin.core.annotation.Single
 import kotlin.uuid.Uuid
 
 @Serializable
-enum class NameReplacementTarget(val label: String) { Classroom("教室"), Course("课程名称") }
+enum class NameReplacementTarget { Classroom, Course }
 
 @Serializable
 data class ClassroomReplacementRule(val id: String, val source: String, val replacement: String, val enabled: Boolean = true,

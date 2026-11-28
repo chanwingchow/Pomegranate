@@ -1,14 +1,14 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
@@ -17,24 +17,51 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
-import androidx.compose.ui.text.style.TextOverflow
-import com.chow.pomegranate.repository.toStudyCatalog
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_plan
+import com.chow.pomegranate.academic_progress
+import com.chow.pomegranate.all_instructors_shown
+import com.chow.pomegranate.all_timetable_sessions
+import com.chow.pomegranate.clear_timetable_filters
+import com.chow.pomegranate.course_timetable
+import com.chow.pomegranate.details
+import com.chow.pomegranate.events
+import com.chow.pomegranate.extracurricular
+import com.chow.pomegranate.filter_university_timetable
+import com.chow.pomegranate.filtered_timetable_sessions
+import com.chow.pomegranate.load_failed_retry
+import com.chow.pomegranate.manage_local_timetables
+import com.chow.pomegranate.my_events
+import com.chow.pomegranate.no_matching_records
+import com.chow.pomegranate.no_matching_sessions
+import com.chow.pomegranate.no_records
+import com.chow.pomegranate.records
 import com.chow.pomegranate.repository.AcademicFeature
+import com.chow.pomegranate.repository.toStudyCatalog
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.score
+import com.chow.pomegranate.search_instructor_name
+import com.chow.pomegranate.search_teaching_plan
+import com.chow.pomegranate.search_timetable
+import com.chow.pomegranate.switch_semester
+import com.chow.pomegranate.teachers
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
-import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.DialogListDetailSceneStrategy
 import com.chow.pomegranate.ui.navigation.FullWidthOverviewSceneStrategy
-import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
+import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable data object CourseSelectionRoute : NavKey
@@ -58,19 +85,19 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<CourseBasketRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { CourseBasketSheet(it) }
     entry<CourseFiltersRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { CourseFiltersSheet(it) }
     entry<CourseInstructionsRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { CourseInstructionsSheet(it) }
-    entry<ExtracurricularRoute>(metadata = listMetadata) { StudyCatalogScreen("第二课堂", AcademicFeature.Extracurricular) }
-    entry<MyEventsRoute>(metadata = listMetadata) { StudyCatalogScreen("第二课堂", AcademicFeature.Extracurricular, initialTab = MY_EVENTS_TAB) }
-    entry<TeacherSearchRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers, initialQuery = it.query) }
-    entry<TeachersRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers) }
-    entry<CourseTimetableRoute>(metadata = listMetadata) { StudyCatalogScreen("全校课表", AcademicFeature.CourseTimetable) }
-    entry<AcademicPlanRoute>(metadata = listMetadata) { StudyCatalogScreen("执行计划", AcademicFeature.AcademicPlan) }
+    entry<ExtracurricularRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.extracurricular), AcademicFeature.Extracurricular) }
+    entry<MyEventsRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.extracurricular), AcademicFeature.Extracurricular, initialTab = MY_EVENTS_TAB) }
+    entry<TeacherSearchRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.teachers), AcademicFeature.Teachers, initialQuery = it.query) }
+    entry<TeachersRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.teachers), AcademicFeature.Teachers) }
+    entry<CourseTimetableRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.course_timetable), AcademicFeature.CourseTimetable) }
+    entry<AcademicPlanRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.academic_plan), AcademicFeature.AcademicPlan) }
     entry<CampusCalendarRoute> { CampusCalendarScreen() }
     entry<NationalHolidayDetailRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { NationalHolidayDetailDialog(it) }
     entry<AcademicAlertRoute> { AcademicAlertScreen() }
     entry<GraduationAuditRoute> { GraduationAuditScreen() }
     entry<GraduationReportRoute> { GraduationReportScreen(it) }
     entry<ExemptionRoute> { ExemptionScreen() }
-    entry<AcademicProgressRoute>(metadata = listMetadata) { StudyCatalogScreen("学业进度", AcademicFeature.AcademicProgress) }
+    entry<AcademicProgressRoute>(metadata = listMetadata) { StudyCatalogScreen(stringResource(Res.string.academic_progress), AcademicFeature.AcademicProgress) }
     entry<AdaptiveStudyDetailRoute>(metadata = { route ->
         if (route.detail.eventId != null) BottomSheetSceneStrategy.bottomSheet()
         else ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()
@@ -78,7 +105,7 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<StudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) { StudyDetailScreen(it) }
     entry<FeatureDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         StudyDetailScreen(StudyDetailRoute("legacy:${it.title}", it.title,
-            sections = listOf(StudySection("详情", it.details.map { (label, value) -> StudyField(label, value) }))))
+            sections = listOf(StudySection(stringResource(Res.string.details), it.details.map { (label, value) -> StudyField(label, value) }))))
     }
 }
 
@@ -109,7 +136,7 @@ private fun StudyCatalogScreen(
         state.catalog?.schoolTimetable?.let { source -> source.toStudyCatalog(source.courses.filterSchoolTimetable(query, schoolFilters, classroomRules, courseNames)) }
     }
     val groups = (schoolCatalog ?: state.catalog)?.groups.orEmpty()
-    val labels = if (feature == AcademicFeature.Extracurricular) listOf("成绩", "活动", "记录", "我的活动") else groups.map { it.title }
+    val labels = if (feature == AcademicFeature.Extracurricular) listOf(stringResource(Res.string.score), stringResource(Res.string.events), stringResource(Res.string.records), stringResource(Res.string.my_events)) else groups.map { it.title }
     val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
     val isMyEventsPage = feature == AcademicFeature.Extracurricular && pager.currentPage == MY_EVENTS_TAB
     var myEventsRefresh by remember { mutableIntStateOf(0) }
@@ -165,8 +192,8 @@ private fun StudyCatalogScreen(
             PomTopAppBar(title = { Text(title) }, shadowElevation = 0.dp, navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
                 actions = {
                     if (feature == AcademicFeature.CourseTimetable) {
-                        IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) { Icon(Icons.Rounded.CalendarMonth, "切换学期") }
-                        IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) { Icon(Icons.Rounded.Storage, "管理本地课表") }
+                        IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) { Icon(Icons.Rounded.CalendarMonth, stringResource(Res.string.switch_semester)) }
+                        IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) { Icon(Icons.Rounded.Storage, stringResource(Res.string.manage_local_timetables)) }
                     }
                     AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
                 })
@@ -187,9 +214,9 @@ private fun StudyCatalogScreen(
                             gridStates[0]?.requestScrollToItem(0)
                         }
                     }, when (feature) {
-                        AcademicFeature.Teachers -> "搜索教师姓名"
-                        AcademicFeature.AcademicPlan -> "搜索课程、编号或开课单位"
-                        else -> "搜索课程、教师或教室"
+                        AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
+                        AcademicFeature.AcademicPlan -> stringResource(Res.string.search_teaching_plan)
+                        else -> stringResource(Res.string.search_timetable)
                     },
                         Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (feature == AcademicFeature.CourseTimetable) 8.dp else 16.dp))
                 }
@@ -199,17 +226,17 @@ private fun StudyCatalogScreen(
                         shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Row(Modifier.padding(start = 16.dp, end = if (schoolFilters.isActive) 4.dp else 16.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Rounded.Tune, "筛选全校课表")
+                            Icon(Icons.Rounded.Tune, stringResource(Res.string.filter_university_timetable))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(if (schoolFilters.isActive) "已筛选课次" else "全部课次", style = MaterialTheme.typography.labelLarge)
-                                Text(schoolFilters.copy(classroom = classroomRules.format(schoolFilters.classroom)).summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Text(if (schoolFilters.isActive) stringResource(Res.string.filtered_timetable_sessions) else stringResource(Res.string.all_timetable_sessions), style = MaterialTheme.typography.labelLarge)
+                                Text(schoolFilters.copy(classroom = classroomRules.format(schoolFilters.classroom)).summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             if (schoolFilters.isActive) IconButton(onClick = {
                                 viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
                                 gridStates[0]?.requestScrollToItem(0)
                                 if ((backStack.lastOrNull() as? StudyDetailRoute)?.id?.startsWith("timetable:") == true) backStack.removeLastOrNull()
-                            }) { Icon(Icons.Rounded.Close, "清除课表筛选") }
+                            }) { Icon(Icons.Rounded.Close, stringResource(Res.string.clear_timetable_filters)) }
                             else Icon(Icons.Rounded.ExpandMore, null)
                         }
                     }
@@ -231,7 +258,7 @@ private fun StudyCatalogScreen(
                         pageState.loading -> LoadingContent()
                         pageState.catalog == null && pageState.error != null -> Column(Modifier.fillMaxSize()) {
                             ErrorContent(pageState.error, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { viewModel.load(feature, tab = page) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("重试") }
+                            TextButton(onClick = { viewModel.load(feature, tab = page) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(Res.string.retry)) }
                         }
                         else -> {
                             val records = (if (feature == AcademicFeature.Extracurricular) pageGroups.firstOrNull() else pageGroups.getOrNull(page))?.records.orEmpty()
@@ -241,7 +268,7 @@ private fun StudyCatalogScreen(
                                     }).any { it.contains(query.trim(), true) } ||
                                     feature == AcademicFeature.AcademicPlan && courseNames.matches(record.title, query.trim()) }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                if (records.isEmpty() && pageState.error == null) EmptyContent(message = if (feature == AcademicFeature.CourseTimetable && (schoolFilters.isActive || query.isNotBlank())) "没有符合条件的课次" else if (query.isNotBlank()) "没有匹配的记录" else "暂无记录")
+                                if (records.isEmpty() && pageState.error == null) EmptyContent(message = if (feature == AcademicFeature.CourseTimetable && (schoolFilters.isActive || query.isNotBlank())) stringResource(Res.string.no_matching_sessions) else if (query.isNotBlank()) stringResource(Res.string.no_matching_records) else stringResource(Res.string.no_records))
                                 else LazyVerticalGrid(columns = GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                                     modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(), state = pageGridState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (feature in listOf(AcademicFeature.AcademicProgress, AcademicFeature.Extracurricular)) 16.dp else 0.dp, bottom = 16.dp + padding.calculateBottomPadding()),
                                     verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -264,12 +291,12 @@ private fun StudyCatalogScreen(
                                     }
                                     if (pageState.error != null) item(span = { GridItemSpan(maxLineSpan) }) {
                                         TextButton(onClick = { if (pageState.catalog?.hasMore == true) viewModel.loadMore() else viewModel.refresh() }, modifier = Modifier.fillMaxWidth()) {
-                                            Text("加载失败，点击重试")
+                                            Text(stringResource(Res.string.load_failed_retry))
                                         }
                                     } else if (remoteSearch) item(span = { GridItemSpan(maxLineSpan) }) {
                                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                             if (pageState.loadingMore) PomLoadingIndicator(size = InlineLoadingIndicatorSize)
-                                            else if (pageState.catalog?.hasMore == false && records.isNotEmpty()) Text("已显示全部 ${records.size} 位教师",
+                                            else if (pageState.catalog?.hasMore == false && records.isNotEmpty()) Text(stringResource(Res.string.all_instructors_shown, records.size),
                                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }

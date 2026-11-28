@@ -38,6 +38,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_calendar_unavailable
+import com.chow.pomegranate.campus_calendar
+import com.chow.pomegranate.close
+import com.chow.pomegranate.date_range
+import com.chow.pomegranate.days_of_week_abbr
+import com.chow.pomegranate.holiday_data_unavailable
+import com.chow.pomegranate.holiday_marker
+import com.chow.pomegranate.makeup_workday
+import com.chow.pomegranate.makeup_workday_legend
+import com.chow.pomegranate.makeup_workday_marker
+import com.chow.pomegranate.notice_filter_today
+import com.chow.pomegranate.months_abbr
+import com.chow.pomegranate.public_holiday
+import com.chow.pomegranate.public_holiday_legend
 import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.repository.NationalHoliday
 import com.chow.pomegranate.repository.NationalHolidayRepository
@@ -56,6 +71,8 @@ import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.runSuspendCatching
+import com.chow.pomegranate.view_date_schedule
+import com.chow.pomegranate.week
 import com.kizitonwose.calendar.compose.VerticalCalendar
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.daysOfWeek
@@ -70,6 +87,8 @@ import kotlinx.datetime.YearMonth
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Serializable
@@ -84,7 +103,7 @@ internal fun CampusCalendarScreen() {
     val backStack = LocalBackStack.current
     val sessionState by session.state.collectAsState()
     if (sessionState != SessionState.Active) {
-        AcademicQueryScaffold(title = "校历") {
+        AcademicQueryScaffold(title = stringResource(Res.string.campus_calendar)) {
             NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
         }
         return
@@ -120,11 +139,11 @@ internal fun CampusCalendarScreen() {
     }
     val dates = calendar?.getOrNull()
     var jumpToToday by remember { mutableStateOf(false) }
-    AcademicQueryScaffold(title = "校历", actions = {
+    AcademicQueryScaffold(title = stringResource(Res.string.campus_calendar), actions = {
         TextButton(onClick = {
             selectedSemester = Semester.now().toString()
             jumpToToday = true
-        }) { Text("今天") }
+        }) { Text(stringResource(Res.string.notice_filter_today)) }
         AcademicRefreshAction { refresh++ }
     }) {
         Column(Modifier.widthIn(max = 860.dp).fillMaxSize()) {
@@ -135,13 +154,13 @@ internal fun CampusCalendarScreen() {
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 AcademicSemesterChip(semester) { selectedSemester = it.toString() }
-                dates?.let { Text("${it.start} 至 ${it.endInclusive}", style = MaterialTheme.typography.labelMedium) }
+                dates?.let { Text(stringResource(Res.string.date_range, it.start, it.endInclusive), style = MaterialTheme.typography.labelMedium) }
             }
             when {
                 dates != null -> CampusCalendarGrid(dates, refresh, schoolRefreshing, jumpToToday,
                     onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
                 calendar == null -> LoadingContent()
-                else -> EmptyContent(message = "暂时无法读取教学周历，请刷新重试。")
+                else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))
             }
         }
     }
@@ -186,8 +205,8 @@ private fun CampusCalendarGrid(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("休 · 全国放假", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
-        Text("补 · 全国调休补班", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(Res.string.public_holiday_legend), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(Res.string.makeup_workday_legend), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
     CalendarWeekHeader()
     PomPullToRefreshBox(schoolRefreshing || holidays.refreshing, onRefresh) {
@@ -220,7 +239,7 @@ private fun CampusCalendarGrid(
             monthFooter = { month ->
                 if (month.yearMonth == endMonth && missingYears.isNotEmpty()) {
                     Text(
-                        "${missingYears.joinToString("、")} 年放假调休数据暂不可用",
+                        stringResource(Res.string.holiday_data_unavailable, missingYears.joinToString("、")),
                         Modifier.padding(top = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -237,8 +256,8 @@ internal fun NationalHolidayDetailDialog(route: NationalHolidayDetailRoute) {
     AlertDialog(
         onDismissRequest = close,
         title = { Text("${route.date}") },
-        text = { Text("${route.name} · ${if (route.isOffDay) "全国放假" else "全国调休补班"}") },
-        confirmButton = { TextButton(onClick = close) { Text("关闭") } },
+        text = { Text("${route.name} · ${if (route.isOffDay) stringResource(Res.string.public_holiday) else stringResource(Res.string.makeup_workday)}") },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(Res.string.close)) } },
     )
 }
 
@@ -274,13 +293,14 @@ private val CalendarWeekWidth = 32.dp
 
 @Composable
 private fun CalendarWeekHeader() {
+    val weekdays = stringArrayResource(Res.array.days_of_week_abbr)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Box(Modifier.width(CalendarWeekWidth), contentAlignment = Alignment.Center) {
-            Text("周次", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(Res.string.week), style = MaterialTheme.typography.labelSmall)
         }
         for (day in daysOfWeek(DayOfWeek.MONDAY)) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text("一二三四五六日"[day.ordinal].toString(), style = MaterialTheme.typography.labelMedium)
+                Text(weekdays[day.ordinal], style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -309,7 +329,7 @@ private fun CalendarDateCell(
         else -> colors.onSurface
     }
     val click = if (date != null && holiday != null) {
-        Modifier.clickable(role = Role.Button, onClickLabel = "查看${holiday.name}安排") { onHolidayClick(holiday) }
+        Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.view_date_schedule, holiday.name)) { onHolidayClick(holiday) }
     } else Modifier
     Box(
         Modifier.fillMaxWidth().height(rowHeight)
@@ -321,11 +341,11 @@ private fun CalendarDateCell(
         if (date != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (date.day == 1 || firstDate) {
-                    Text("${date.month.ordinal + 1}月", color = foreground, style = MaterialTheme.typography.labelSmall)
+                    Text(stringArrayResource(Res.array.months_abbr)[date.month.ordinal], color = foreground, style = MaterialTheme.typography.labelSmall)
                 }
                 Text("${date.day}", color = foreground, style = MaterialTheme.typography.bodyMedium)
                 if (holiday != null) {
-                    Text(if (holiday.isOffDay) "休" else "补", color = foreground, style = MaterialTheme.typography.labelSmall)
+                    Text(if (holiday.isOffDay) stringResource(Res.string.holiday_marker) else stringResource(Res.string.makeup_workday_marker), color = foreground, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

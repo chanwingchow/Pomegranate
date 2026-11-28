@@ -1,37 +1,57 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.apply
+import com.chow.pomegranate.cancel
+import com.chow.pomegranate.days_of_week_abbr
+import com.chow.pomegranate.display_week_hint
+import com.chow.pomegranate.next_month
+import com.chow.pomegranate.next_week
+import com.chow.pomegranate.numeric_full_date
+import com.chow.pomegranate.numeric_year_month
+import com.chow.pomegranate.previous_month
+import com.chow.pomegranate.previous_week
+import com.chow.pomegranate.select_date
+import com.chow.pomegranate.select_display_week
 import com.chow.pomegranate.ui.navigation.LocalBackStack
-import kotlinx.datetime.*
-import kotlinx.serialization.Serializable
+import com.chow.pomegranate.view
+import com.chow.pomegranate.week_label
+import com.chow.pomegranate.week_number
+import com.chow.pomegranate.week_to_view
+import com.chow.pomegranate.week_zero
 import kotlin.math.roundToInt
 import kotlin.time.Instant
+import kotlinx.datetime.*
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable data class TimetableWeekRoute(val week: Int) : NavKey
 internal data class TimetableWeekSelection(val week: Int)
@@ -45,24 +65,25 @@ internal fun TimetableWeekSheet(route: TimetableWeekRoute) {
     var draft by rememberSaveable { mutableIntStateOf(route.week.coerceIn(0, TIMETABLE_MAX_WEEK - 1)) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("选择查看的周次", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.select_display_week), style = MaterialTheme.typography.titleLarge)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { draft-- }, enabled = draft > 0) { Icon(Icons.Rounded.Remove, "上一周") }
-            Text("第 $draft 周", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
+            FilledTonalIconButton(onClick = { draft-- }, enabled = draft > 0) { Icon(Icons.Rounded.Remove, stringResource(Res.string.previous_week)) }
+            Text(stringResource(Res.string.week_number, draft), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            FilledTonalIconButton(onClick = { draft++ }, enabled = draft < TIMETABLE_MAX_WEEK - 1) { Icon(Icons.Rounded.Add, "下一周") }
+            FilledTonalIconButton(onClick = { draft++ }, enabled = draft < TIMETABLE_MAX_WEEK - 1) { Icon(Icons.Rounded.Add, stringResource(Res.string.next_week)) }
         }
+        val displayWeek = stringResource(Res.string.week_to_view)
         Column {
             Slider(draft.toFloat(), onValueChange = { draft = it.roundToInt() }, valueRange = 0f..(TIMETABLE_MAX_WEEK - 1).toFloat(),
-                steps = TIMETABLE_MAX_WEEK - 2, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "查看周次" })
+                steps = TIMETABLE_MAX_WEEK - 2, modifier = Modifier.fillMaxWidth().semantics { contentDescription = displayWeek })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("0 周", style = MaterialTheme.typography.labelMedium)
-                Text("${TIMETABLE_MAX_WEEK - 1} 周", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.week_zero), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.week_label, TIMETABLE_MAX_WEEK - 1), style = MaterialTheme.typography.labelMedium)
             }
         }
-        Text("只切换查看的周次，当前周次保持不变。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.display_week_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { results.sendResult(TimetableWeekSelection(draft)); backStack.removeLastOrNull() }, modifier = Modifier.fillMaxWidth()) {
-            Text("应用")
+            Text(stringResource(Res.string.apply))
         }
     }
 }
@@ -85,25 +106,25 @@ internal fun TimetableDateDialog(route: TimetableDateRoute) {
     Surface(Modifier.width(width), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh) {
         Column(Modifier.heightIn(max = maximumHeight).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("选择日期", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.select_date), style = MaterialTheme.typography.titleMedium)
             val chosen = utcDate(selectedMillis)
-            Text("${chosen.year}年${chosen.month.number}月${chosen.day}日", style = MaterialTheme.typography.bodyLarge,
+            Text(stringResource(Res.string.numeric_full_date, chosen.year, chosen.month.number, chosen.day), style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { monthMillis = month.minus(DatePeriod(months = 1)).utcMillis() },
                     enabled = month > LocalDate(first.year, first.month.number, 1), modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "上个月", Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(Res.string.previous_month), Modifier.size(22.dp))
                 }
-                Text("${month.year}年${month.month.number}月", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                Text(stringResource(Res.string.numeric_year_month, month.year, month.month.number), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center)
                 IconButton(onClick = { monthMillis = month.plus(DatePeriod(months = 1)).utcMillis() },
                     enabled = month < LocalDate(last.year, last.month.number, 1), modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "下个月", Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(Res.string.next_month), Modifier.size(22.dp))
                 }
             }
             Column {
                 Row(Modifier.fillMaxWidth()) {
-                    "一二三四五六日".forEach { label -> Text(label.toString(), Modifier.weight(1f).padding(bottom = 6.dp),
+                    stringArrayResource(Res.array.days_of_week_abbr).forEach { label -> Text(label, Modifier.weight(1f).padding(bottom = 6.dp),
                         style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = colors.onSurfaceVariant) }
                 }
                 val cells = remember(month) { calendarMonthCells(month) }
@@ -114,9 +135,10 @@ internal fun TimetableDateDialog(route: TimetableDateRoute) {
                             else {
                                 val allowed = date in first..last
                                 val chosenDay = date == chosen
+                                val fullDate = stringResource(Res.string.numeric_full_date, date.year, date.month.number, date.day)
                                 BoxWithConstraints(Modifier.weight(1f).height(40.dp).clip(CircleShape)
                                     .clickable(enabled = allowed, role = Role.Button) { selectedMillis = date.utcMillis() }
-                                    .semantics { contentDescription = "${date.year}年${date.month.number}月${date.day}日"; selected = chosenDay },
+                                    .semantics { contentDescription = fullDate; selected = chosenDay },
                                     contentAlignment = Alignment.Center) {
                                     val diameter = minOf(32.dp, maxWidth - 2.dp)
                                     if (chosenDay) Box(Modifier.size(diameter).background(colors.primary, CircleShape))
@@ -130,8 +152,8 @@ internal fun TimetableDateDialog(route: TimetableDateRoute) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = { backStack.removeLastOrNull() }) { Text("取消") }
-                Button(onClick = { results.sendResult(TimetableDateSelection(chosen)); backStack.removeLastOrNull() }) { Text("查看") }
+                TextButton(onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) }
+                Button(onClick = { results.sendResult(TimetableDateSelection(chosen)); backStack.removeLastOrNull() }) { Text(stringResource(Res.string.view)) }
             }
         }
     }

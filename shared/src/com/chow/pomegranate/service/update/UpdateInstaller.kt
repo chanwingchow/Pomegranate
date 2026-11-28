@@ -1,8 +1,10 @@
 package com.chow.pomegranate.service.update
 
 import androidx.compose.runtime.Composable
+import com.chow.pomegranate.Res
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 
 internal enum class UpdateDownloadPhase { Connecting, Transferring, Verifying }
 
@@ -15,10 +17,12 @@ internal data class UpdateDownloadProgress(
 @Serializable
 internal data class PendingUpdateDownload(val update: AppUpdate, val asset: UpdatePackage)
 
+internal data class UpdateFeedback(val resource: StringResource, val argument: String? = null)
+
 internal interface UpdateInstaller {
     val target: UpdateTarget
     val directory: Path
-    val openLabel: String
+    val openLabel: StringResource
 
     suspend fun download(
         updates: AppUpdates,
@@ -30,7 +34,7 @@ internal interface UpdateInstaller {
 
     suspend fun pauseDownload() {}
 
-    suspend fun open(path: Path): String
+    suspend fun open(path: Path): UpdateFeedback
 }
 
 @Composable

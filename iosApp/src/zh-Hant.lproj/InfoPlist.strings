@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "小石榴";
+"NSCameraUsageDescription" = "使用相機掃描 QR 碼，以新增 OTP 帳戶。";
+"NSPhotoLibraryUsageDescription" = "從相簿選取 QR 碼圖片，以新增 OTP 帳戶。";

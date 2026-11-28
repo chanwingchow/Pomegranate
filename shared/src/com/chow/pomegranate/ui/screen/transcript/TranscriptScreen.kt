@@ -3,9 +3,9 @@ package com.chow.pomegranate.ui.screen.transcript
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Info
@@ -22,13 +22,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.all_semesters
+import com.chow.pomegranate.course_overview
+import com.chow.pomegranate.course_transcript
+import com.chow.pomegranate.credit_count
+import com.chow.pomegranate.failed_courses
+import com.chow.pomegranate.level_transcript
+import com.chow.pomegranate.no_matching_course_grades
+import com.chow.pomegranate.no_matching_exam_results
+import com.chow.pomegranate.not_passed
+import com.chow.pomegranate.refresh
 import com.chow.pomegranate.repository.credit
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.score
+import com.chow.pomegranate.search_course_or_course_code
+import com.chow.pomegranate.search_exam_name
 import com.chow.pomegranate.service.academic.affairs.model.LevelGrade
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable data object TranscriptRoute : NavKey
@@ -58,14 +74,14 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
     }
     Scaffold(topBar = {
         StudyTopBar {
-            PomTopAppBar(title = { Text("成绩") }, shadowElevation = 0.dp,
+            PomTopAppBar(title = { Text(stringResource(Res.string.score)) }, shadowElevation = 0.dp,
                 navigationIcon = { BackIconButton(onClick = { dismissDetail(); backStack.removeLastOrNull() }) }, actions = {
                     if (pager.currentPage == 0 && state is TranscriptUiState.Success) IconButton(onClick = {
                         backStack.add(TranscriptOverviewRoute((state as TranscriptUiState.Success).transcripts.course.overview))
-                    }) { Icon(Icons.Outlined.Info, "课程概览") }
-                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, "刷新") }
+                    }) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
+                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) }
                 })
-            StudyTabs(listOf("课程成绩", "等级成绩"), pager.currentPage) { index ->
+            StudyTabs(listOf(stringResource(Res.string.course_transcript), stringResource(Res.string.level_transcript)), pager.currentPage) { index ->
                 dismissDetail()
                 scope.launch { pager.animateScrollToPage(index) }
             }
@@ -78,7 +94,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 TranscriptUiState.NotLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) }, contentPadding = padding)
                 is TranscriptUiState.Error -> Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
                     ErrorContent(current.throwable, Modifier.weight(1f))
-                    TextButton(onClick = viewModel::refresh) { Text("重试") }
+                    TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
                 }
                 is TranscriptUiState.Success -> {
                     val groups = remember(current.transcripts.course.items, filters.courseKeyword, filters.semester, filters.failedOnly) {
@@ -94,17 +110,17 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                 StudySearch(if (page == 0) filters.courseKeyword else filters.levelKeyword, {
                                     if (page == 0) { viewModel.submitCourseKeyword(it); courseGrid.requestScrollToItem(0); dismissDetail() }
                                     else { viewModel.submitLevelKeyword(it); levelGrid.requestScrollToItem(0); dismissDetail() }
-                                }, if (page == 0) "搜索课程或课程编号" else "搜索考试名称")
+                                }, if (page == 0) stringResource(Res.string.search_course_or_course_code) else stringResource(Res.string.search_exam_name))
                                 if (page == 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                                     itemVerticalAlignment = Alignment.CenterVertically) {
                                     Box {
-                                        AssistChip(onClick = { termMenu = true }, label = { Text(filters.semester ?: "全部学期") },
+                                        AssistChip(onClick = { termMenu = true }, label = { Text(filters.semester ?: stringResource(Res.string.all_semesters)) },
                                             trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
                                         DropdownMenu(termMenu, onDismissRequest = { termMenu = false }) {
                                             val select: (String?) -> Unit = { term ->
                                                 viewModel.selectSemester(term); termMenu = false; courseGrid.requestScrollToItem(0); dismissDetail()
                                             }
-                                            DropdownMenuItem(text = { Text("全部学期") }, onClick = { select(null) })
+                                            DropdownMenuItem(text = { Text(stringResource(Res.string.all_semesters)) }, onClick = { select(null) })
                                             current.transcripts.course.items.map { it.semester }.distinct().sortedDescending().forEach { term ->
                                                 DropdownMenuItem(text = { Text(term.toString()) }, onClick = { select(term.toString()) })
                                             }
@@ -112,14 +128,14 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                     }
                                     FilterChip(selected = filters.failedOnly, onClick = {
                                         viewModel.showFailedOnly(!filters.failedOnly); courseGrid.requestScrollToItem(0); dismissDetail()
-                                    }, label = { Text("挂科记录") }, leadingIcon = {
+                                    }, label = { Text(stringResource(Res.string.failed_courses)) }, leadingIcon = {
                                         Icon(if (filters.failedOnly) Icons.Rounded.Check else Icons.Rounded.FilterAlt, null, Modifier.size(18.dp))
                                     })
                                 }
                             }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (if (page == 0) groups.isEmpty() else levelGrades.isEmpty()) EmptyContent(
-                                    message = if (page == 0) "没有符合条件的课程成绩" else "没有匹配的等级成绩")
+                                    message = if (page == 0) stringResource(Res.string.no_matching_course_grades) else stringResource(Res.string.no_matching_exam_results))
                                 else LazyVerticalGrid(GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                                     Modifier.widthIn(max = 1100.dp).fillMaxSize(), state = if (page == 0) courseGrid else levelGrid,
                                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
@@ -149,7 +165,7 @@ private fun CourseGradesCard(group: CourseGradeGroup, onAttempt: (GradeAttempt) 
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(courseNameText(group.latest.name), style = MaterialTheme.typography.titleMedium)
-                    Text(listOf(group.latest.courseId, "${credit(group.latest.credits)} 学分", group.latest.attribute).filter { it.isNotBlank() }.joinToString(" · "),
+                    Text(listOf(group.latest.courseId, stringResource(Res.string.credit_count, credit(group.latest.credits)), group.latest.attribute).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 group.attempts.forEach { attempt ->
@@ -161,9 +177,9 @@ private fun CourseGradesCard(group: CourseGradeGroup, onAttempt: (GradeAttempt) 
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(grade.examCategory.ifBlank { "课程成绩" }, style = MaterialTheme.typography.labelLarge)
+                                Text(grade.examCategory.ifBlank { stringResource(Res.string.course_transcript) }, style = MaterialTheme.typography.labelLarge)
                                 Text(grade.semester.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (grade.isFailed) Text("未通过", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                                if (grade.isFailed) Text(stringResource(Res.string.not_passed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                             }
                             Text(grade.score, Modifier.widthIn(max = 100.dp), style = MaterialTheme.typography.titleLarge,
                                 color = if (grade.isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,

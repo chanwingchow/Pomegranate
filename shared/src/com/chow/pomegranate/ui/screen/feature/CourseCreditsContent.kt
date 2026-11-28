@@ -14,12 +14,28 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_drop_details
+import com.chow.pomegranate.course_drop_history
+import com.chow.pomegranate.course_drop_history_failed
+import com.chow.pomegranate.credit_count
+import com.chow.pomegranate.date_not_provided
+import com.chow.pomegranate.no_credit_quota
+import com.chow.pomegranate.no_dropped_courses
+import com.chow.pomegranate.quota_exceeded
+import com.chow.pomegranate.quota_limit
+import com.chow.pomegranate.quota_reached
+import com.chow.pomegranate.quota_remaining
+import com.chow.pomegranate.record_count
+import com.chow.pomegranate.registered_credits
 import com.chow.pomegranate.repository.credit
 import com.chow.pomegranate.repository.fields
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.academic.affairs.model.CourseDropLog
 import com.chow.pomegranate.service.academic.affairs.model.CreditSummary
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import org.jetbrains.compose.resources.stringResource
 
 /** 学分上限是选课配额，不是需要修满的毕业目标；不合计可能相互包含的分类。 */
 @Composable
@@ -34,7 +50,7 @@ internal fun CourseCreditsContent(
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (value.overview.credits.progress.isEmpty()) item(key = "no-credit", span = { GridItemSpan(maxLineSpan) }) {
-                Text("暂无学分配额信息", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.no_credit_quota), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             itemsIndexed(value.overview.credits.progress, key = { index, _ -> "credit:$index" }) { _, progress -> CreditQuotaCard(progress) }
         }
@@ -57,8 +73,8 @@ internal fun CourseDropLogsContent(
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.History, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("退课记录", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    value.logs?.let { Text("${it.size} 条", style = MaterialTheme.typography.labelMedium,
+                    Text(stringResource(Res.string.course_drop_history), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    value.logs?.let { Text(stringResource(Res.string.record_count, it.size), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -66,16 +82,16 @@ internal fun CourseDropLogsContent(
                 value.loadingLogs -> item(key = "loading-logs", span = { GridItemSpan(maxLineSpan) }) { LoadingContent(Modifier.height(96.dp)) }
                 value.logError != null -> item(key = "log-error", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("退课记录加载失败", style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = onRetry) { Text("重试") }
+                        Text(stringResource(Res.string.course_drop_history_failed), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
                     }
                 }
                 value.logs?.isEmpty() == true -> item(key = "empty-logs", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyContent(Modifier.height(160.dp), message = "暂无退课记录")
+                    EmptyContent(Modifier.height(160.dp), message = stringResource(Res.string.no_dropped_courses))
                 }
                 else -> value.logs.orEmpty().groupBy { it.dropTime.substringBefore('T').substringBefore(' ') }.forEach { (date, logs) ->
                     item(key = "date:$date", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(date.ifBlank { "未提供日期" }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium,
+                        Text(date.ifBlank { stringResource(Res.string.date_not_provided) }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     itemsIndexed(logs, key = { index, _ -> "log:$date:$index" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, log ->
@@ -101,18 +117,18 @@ private fun CreditQuotaCard(progress: CreditSummary.CreditProgress) {
             Text(progress.category, style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(selected?.let(::credit) ?: progress.selected, style = MaterialTheme.typography.headlineSmall, color = accent)
-                Text("已选学分", Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(Res.string.registered_credits), Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (selected != null && limit != null) {
                 StudyProgress((selected / limit).toFloat())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("上限 ${credit(limit)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(Res.string.quota_limit, credit(limit)), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(when { exceeded -> "超出 ${credit(selected - limit)}"; selected == limit -> "已达上限"; else -> "余 ${credit(limit - selected)}" },
+                    Text(when { exceeded -> stringResource(Res.string.quota_exceeded, credit(selected - limit)); selected == limit -> stringResource(Res.string.quota_reached); else -> stringResource(Res.string.quota_remaining, credit(limit - selected)) },
                         style = MaterialTheme.typography.labelMedium, color = accent)
                 }
-            } else Text("上限 ${progress.limit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(stringResource(Res.string.quota_limit, progress.limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -124,7 +140,7 @@ private fun CourseDropRow(log: CourseDropLog, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(log.courseName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOf(log.teacher, "${credit(log.credits)} 学分").filter { it.isNotBlank() }.joinToString(" · "),
+                Text(listOf(log.teacher, stringResource(Res.string.credit_count, credit(log.credits))).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (log.description.isNotBlank()) Text(log.description, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -133,7 +149,7 @@ private fun CourseDropRow(log: CourseDropLog, onClick: () -> Unit) {
                 log.dropTime.replace('T', ' ').substringAfter(' ', "").take(5).takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, "退课详情", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(Res.string.course_drop_details), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -13,8 +13,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.close_named_item
+import com.chow.pomegranate.course_details
+import com.chow.pomegranate.event_details
+import com.chow.pomegranate.grade_details
+import com.chow.pomegranate.no_details_available
+import com.chow.pomegranate.record_details
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** 与成绩详情保持一致的弹窗尺寸、字段密度和大屏阅读宽度。 */
@@ -29,10 +38,10 @@ internal fun AdaptiveStudyDetailScreen(route: AdaptiveStudyDetailRoute, viewMode
     LaunchedEffect(detail) { viewModel.load(detail) }
     val listState = rememberLazyListState()
     val detailLabel = if (detail.id.startsWith("extracurricular:")) when {
-        detail.eventId != null -> "活动详情"
-        detail.id.startsWith("extracurricular:log:") -> "记录详情"
-        else -> "成绩详情"
-    } else "课程详情"
+        detail.eventId != null -> stringResource(Res.string.event_details)
+        detail.id.startsWith("extracurricular:log:") -> stringResource(Res.string.record_details)
+        else -> stringResource(Res.string.grade_details)
+    } else stringResource(Res.string.course_details)
     val content: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->
         LazyColumn(modifier, state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item {
@@ -46,11 +55,11 @@ internal fun AdaptiveStudyDetailScreen(route: AdaptiveStudyDetailRoute, viewMode
                 error != null -> item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ErrorContent(error, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 240.dp))
-                        TextButton(onClick = { viewModel.load(detail, force = true) }) { Text("重试") }
+                        TextButton(onClick = { viewModel.load(detail, force = true) }) { Text(stringResource(Res.string.retry)) }
                     }
                 }
                 sections == null -> item { LoadingContent(Modifier.fillMaxWidth().height(160.dp)) }
-                sections.isEmpty() -> item { EmptyContent(Modifier.fillMaxWidth().height(160.dp), message = "暂无详细资料") }
+                sections.isEmpty() -> item { EmptyContent(Modifier.fillMaxWidth().height(160.dp), message = stringResource(Res.string.no_details_available)) }
                 else -> items(sections.filter { it.fields.isNotEmpty() }) { CompactStudySectionContent(it) }
             }
         }
@@ -67,7 +76,7 @@ internal fun AdaptiveStudyDetailScreen(route: AdaptiveStudyDetailRoute, viewMode
         }
     } else if (isStudyTwoPane()) Scaffold(topBar = {
         PomTopAppBar(title = { Text(detailLabel) }, actions = {
-            IconButton(onClick = { backStack.removeLastOrNull() }) { Icon(Icons.Rounded.Close, "关闭$detailLabel") }
+            IconButton(onClick = { backStack.removeLastOrNull() }) { Icon(Icons.Rounded.Close, stringResource(Res.string.close_named_item, detailLabel)) }
         })
     }, floatingActionButton = { BackToTopButton(listState) }, bottomBar = {
         if (detail.action != null) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {

@@ -27,8 +27,25 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.chow.pomegranate.Res
 import com.chow.pomegranate.*
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_notice
+import com.chow.pomegranate.load_failed
+import com.chow.pomegranate.no_more_notices
+import com.chow.pomegranate.notice_filter_all
+import com.chow.pomegranate.notice_filter_this_month
+import com.chow.pomegranate.notice_filter_this_week
+import com.chow.pomegranate.notice_filter_today
+import com.chow.pomegranate.notice_filter_yesterday
+import com.chow.pomegranate.notice_not_found
+import com.chow.pomegranate.notice_not_found_in_range
+import com.chow.pomegranate.notice_search
+import com.chow.pomegranate.open_in_browser
+import com.chow.pomegranate.pull_up_to_load_more
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.search_more
+import com.chow.pomegranate.searching_notices
 import com.chow.pomegranate.service.academic.notice.model.BasicNotice
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
@@ -228,7 +245,7 @@ private fun NoticeTopBar(
         title = { Text(stringResource(Res.string.academic_notice)) },
         modifier = modifier,
         navigationIcon = { BackIconButton(onClick = onBack) },
-        actions = { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "刷新") } },
+        actions = { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) } },
         searchBar = {
             PomSearchBar(
                 query = query,

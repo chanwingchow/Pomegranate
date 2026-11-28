@@ -19,6 +19,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_outside_selected_week
+import com.chow.pomegranate.overlapping_courses_hint
+import org.jetbrains.compose.resources.stringResource
 
 /** 首页和选课总表共用课程配色、圆角及名称/地点层级。 */
 @Composable
@@ -47,12 +51,11 @@ internal fun TimetableCourseCard(
     }
     val shape = MaterialTheme.shapes.medium
     val containerColor = if (otherWeek) colors.surfaceContainerLow else color
-    Box(modifier.semantics(mergeDescendants = true) {
-        stateDescription = listOfNotNull(
-            "非本周课程".takeIf { otherWeek },
-            "同一时段共 $count 门课程，点击查看全部".takeIf { count > 1 },
-        ).joinToString("，")
-    }) {
+    val description = listOfNotNull(
+            stringResource(Res.string.course_outside_selected_week).takeIf { otherWeek },
+            stringResource(Res.string.overlapping_courses_hint, count).takeIf { count > 1 },
+    ).joinToString(", ")
+    Box(modifier.semantics(mergeDescendants = true) { stateDescription = description }) {
         // 叠层只在卡片外缘画提示，不占名称或教室的布局空间。
         for (layer in minOf(count - 1, 2) downTo 1) {
             val shift = (layer + 1).dp

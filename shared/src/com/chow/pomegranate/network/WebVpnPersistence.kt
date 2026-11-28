@@ -3,7 +3,7 @@ package com.chow.pomegranate.network
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.session.SecureStore
 
-enum class ConnectionPolicy(val label: String) { Automatic("自动"), Direct("直连"), Proxy("代理") }
+enum class ConnectionPolicy { Automatic, Direct, Proxy }
 data class SavedWebVpnConnection(val policy: ConnectionPolicy, val account: String?, val cookies: String?)
 
 interface WebVpnPersistence {

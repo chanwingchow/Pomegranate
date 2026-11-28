@@ -3,47 +3,51 @@ package com.chow.pomegranate.ui.screen.main.me
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.twotone.Check
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ManageAccounts
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.twotone.Check
 import androidx.compose.material.icons.twotone.ColorLens
 import androidx.compose.material.icons.twotone.Face4
 import androidx.compose.material.icons.twotone.School
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -52,11 +56,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,69 +70,55 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.chow.pomegranate.ui.component.ExpressiveActionCard
-import com.chow.pomegranate.ui.component.ExpressiveIconBadge
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import coil3.compose.AsyncImage
 import com.chow.pomegranate.BuildConfig
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.account_management
 import com.chow.pomegranate.app_name
-import com.chow.pomegranate.cancel
 import com.chow.pomegranate.avatar
-import com.chow.pomegranate.avatar_updated
-import com.chow.pomegranate.avatar_restored
-import com.chow.pomegranate.avatar_local_only
-import com.chow.pomegranate.change_avatar
 import com.chow.pomegranate.campus
-import com.chow.pomegranate.campus_canton
+import com.chow.pomegranate.edit_nickname
 import com.chow.pomegranate.favorite_color
 import com.chow.pomegranate.gender
 import com.chow.pomegranate.ic_logo
 import com.chow.pomegranate.login
 import com.chow.pomegranate.settings
+import com.chow.pomegranate.ui.component.ExpressiveActionCard
+import com.chow.pomegranate.ui.component.ExpressiveIconBadge
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
+import com.chow.pomegranate.ui.component.PomTextField
 import com.chow.pomegranate.ui.navigation.LocalBackStack
-import com.chow.pomegranate.ui.screen.account.AccountRoute
 import com.chow.pomegranate.ui.screen.account.AccountNicknameRoute
-import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.ui.text.style.TextOverflow
+import com.chow.pomegranate.ui.screen.account.AccountRoute
+import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.settings.SettingsRoute
+import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
 import com.chow.pomegranate.wallpaper
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import com.chow.pomegranate.ui.screen.login.LoginRoute
-import com.chow.pomegranate.save
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.KeyboardOptions
-import com.chow.pomegranate.ui.component.PomTextField
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.runtime.LaunchedEffect
-import com.chow.pomegranate.color_hex
-import com.chow.pomegranate.color_hex_invalid
-import com.chow.pomegranate.reset
-import com.chow.pomegranate.restore_default_avatar
-import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
-import com.chow.pomegranate.ui.component.LocalSnackbarHostState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.input.ImeAction
-import kotlinx.coroutines.launch
 
 /**
  * 壁纸遮罩透明度。
@@ -236,9 +227,9 @@ private fun MeContent(
                     BoxWithConstraints(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)) {
                         val stacked = maxWidth < 320.dp || LocalDensity.current.fontScale > 1.3f
                         val tiles: @Composable (Modifier) -> Unit = { tileModifier ->
-                            MeToggleTile("校区", stringResource(campus.label), Icons.TwoTone.School, 0,
+                            MeToggleTile(stringResource(Res.string.campus), stringResource(campus.label), Icons.TwoTone.School, 0,
                                 { viewModel?.toggleCampus() }, tileModifier)
-                            MeToggleTile("性别", stringResource(gender.label), gender.icon, 1,
+                            MeToggleTile(stringResource(Res.string.gender), stringResource(gender.label), gender.icon, 1,
                                 { viewModel?.toggleGender() }, tileModifier)
                         }
                         if (stacked) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { tiles(Modifier.fillMaxWidth()) }
@@ -329,7 +320,7 @@ private fun UserCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // 昵称
-                    Row(modifier = if (onEditNickname != null) Modifier.clickable(onClick = onEditNickname, onClickLabel = "修改昵称") else Modifier,
+                    Row(modifier = if (onEditNickname != null) Modifier.clickable(onClick = onEditNickname, onClickLabel = stringResource(Res.string.edit_nickname)) else Modifier,
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         nickname ?: stringResource(Res.string.app_name),
@@ -337,13 +328,13 @@ private fun UserCard(
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    if (onEditNickname != null) Icon(Icons.Rounded.Edit, "修改昵称", Modifier.size(16.dp))
+                    if (onEditNickname != null) Icon(Icons.Rounded.Edit, stringResource(Res.string.edit_nickname), Modifier.size(16.dp))
                     }
 
                     // 学号
                     Text(
                         userId ?: stringResource(Res.string.login),
-                        modifier = Modifier.clickable(onClickLabel = if (userId == null) "登录" else "账号管理", onClick = onClick),
+                        modifier = Modifier.clickable(onClickLabel = if (userId == null) stringResource(Res.string.login) else stringResource(Res.string.account_management), onClick = onClick),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }

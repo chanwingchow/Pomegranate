@@ -1,9 +1,5 @@
 package com.chow.pomegranate.ui.screen.settings
 
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.runtime.rememberCoroutineScope
-import com.chow.pomegranate.ui.component.LocalSnackbarHostState
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,19 +38,56 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.BuildConfig
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.already_up_to_date
+import com.chow.pomegranate.background_download
+import com.chow.pomegranate.browser_download
+import com.chow.pomegranate.browser_open_failed
+import com.chow.pomegranate.cancel_download
+import com.chow.pomegranate.check_for_updates
+import com.chow.pomegranate.connecting_to_download
+import com.chow.pomegranate.current_version_short
+import com.chow.pomegranate.download_in_browser
+import com.chow.pomegranate.download_paused
+import com.chow.pomegranate.download_update
+import com.chow.pomegranate.download_windows_portable
+import com.chow.pomegranate.downloading_update
+import com.chow.pomegranate.later
+import com.chow.pomegranate.measuring_download_speed
+import com.chow.pomegranate.new_version_title
+import com.chow.pomegranate.no_release_notes
+import com.chow.pomegranate.open_paused_update
+import com.chow.pomegranate.open_portable_package
+import com.chow.pomegranate.open_update_progress
+import com.chow.pomegranate.pause_download
+import com.chow.pomegranate.resume_download
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.saving_download_progress
 import com.chow.pomegranate.service.update.AppRelease
 import com.chow.pomegranate.service.update.PROJECT_URL
 import com.chow.pomegranate.service.update.UpdateDownloadPhase
 import com.chow.pomegranate.service.update.UpdateInstaller
+import com.chow.pomegranate.skip_version
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.update_download_interrupted
+import com.chow.pomegranate.update_downloaded
+import com.chow.pomegranate.update_paused
+import com.chow.pomegranate.updating
+import com.chow.pomegranate.verifying_install_package
+import com.chow.pomegranate.version_and_size
+import com.chow.pomegranate.version_name
+import com.chow.pomegranate.view_release_page
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.markdownPadding
+import kotlin.math.roundToInt
+import kotlin.time.Instant
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
-import kotlin.math.roundToInt
-import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 internal data class AppUpdateRoute(val automatic: Boolean = false) : NavKey
@@ -67,7 +102,7 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
     val uriHandler = LocalUriHandler.current
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
-    val browserError = "无法打开浏览器。"
+    val browserError = stringResource(Res.string.browser_open_failed)
     val dismiss: () -> Unit = {
         if (backStack.lastOrNull() == route) backStack.removeLastOrNull()
     }
@@ -77,20 +112,21 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
     LaunchedEffect(viewModel, installer) { viewModel.openUpdate(installer) }
 
     val current = state
-    val errorMessage = when (current) {
+    val error = when (current) {
         null -> checkError
         is AppUpdateState.Available -> current.error
         is AppUpdateState.Downloading -> null
         is AppUpdateState.Paused -> current.error
         is AppUpdateState.Ready -> current.error
     }
+    val errorMessage = error?.let { stringResource(it) }
     LaunchedEffect(errorMessage) { errorMessage?.let { snackbar.showSnackbar(it, withDismissAction = true) } }
     val title = when (current) {
-        null -> "检查更新"
-        is AppUpdateState.Available -> "发现新版本"
-        is AppUpdateState.Downloading -> "正在下载更新"
-        is AppUpdateState.Paused -> if (current.error == null) "下载已暂停" else "更新下载中断"
-        is AppUpdateState.Ready -> "更新已下载"
+        null -> stringResource(Res.string.check_for_updates)
+        is AppUpdateState.Available -> stringResource(Res.string.new_version_title)
+        is AppUpdateState.Downloading -> stringResource(Res.string.downloading_update)
+        is AppUpdateState.Paused -> if (current.error == null) stringResource(Res.string.download_paused) else stringResource(Res.string.update_download_interrupted)
+        is AppUpdateState.Ready -> stringResource(Res.string.update_downloaded)
     }
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -108,17 +144,17 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
         ) {
             when (current) {
                 null -> {
-                    if (latestResolved) Text(checkError ?: "当前已是最新版本。")
-                    else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    if (!latestResolved) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    else if (checkError == null) Text(stringResource(Res.string.already_up_to_date))
                 }
                 is AppUpdateState.Available -> {
                     if (installer != null) current.update.packages.drop(1).firstOrNull { it.portable }?.let { portable ->
-                        TextButton(onClick = { viewModel.download(portable, installer) }) { Text("下载 Windows 免安装版") }
+                        TextButton(onClick = { viewModel.download(portable, installer) }) { Text(stringResource(Res.string.download_windows_portable)) }
                     }
                 }
                 is AppUpdateState.Downloading -> Unit
                 is AppUpdateState.Paused -> {
-                    TextButton(onClick = { openRelease(current.download.asset.url) }) { Text("用浏览器下载") }
+                    TextButton(onClick = { openRelease(current.download.asset.url) }) { Text(stringResource(Res.string.download_in_browser)) }
                 }
                 is AppUpdateState.Ready -> Unit
             }
@@ -128,7 +164,7 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
             if (current.opening) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
             val feedback = current.message
             if (feedback != null) Text(
-                feedback,
+                feedback.argument?.let { stringResource(feedback.resource, it) } ?: stringResource(feedback.resource),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -140,46 +176,46 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
         ) {
             when (current) {
                 null -> if (latestResolved && checkError != null) {
-                    Button(onClick = { viewModel.openUpdate(installer) }) { Text("重试") }
+                    Button(onClick = { viewModel.openUpdate(installer) }) { Text(stringResource(Res.string.retry)) }
                 }
                 is AppUpdateState.Available -> {
                     val asset = current.update.packages.firstOrNull()
                     if (route.automatic) {
                         TextButton(onClick = { viewModel.postponeStartupPrompt(skipVersion = true, onSaved = dismiss) }) {
-                            Text("跳过此版本")
+                            Text(stringResource(Res.string.skip_version))
                         }
                         TextButton(onClick = { viewModel.postponeStartupPrompt(skipVersion = false, onSaved = dismiss) }) {
-                            Text("稍后")
+                            Text(stringResource(Res.string.later))
                         }
                     }
                     if (asset != null && installer != null) {
-                        TextButton(onClick = { openRelease(asset.url) }) { Text("浏览器下载") }
-                        Button(onClick = { viewModel.download(asset, installer) }) { Text("下载更新") }
+                        TextButton(onClick = { openRelease(asset.url) }) { Text(stringResource(Res.string.browser_download)) }
+                        Button(onClick = { viewModel.download(asset, installer) }) { Text(stringResource(Res.string.download_update)) }
                     } else {
-                        Button(onClick = { openRelease(current.update.release.page) }) { Text("查看发布页") }
+                        Button(onClick = { openRelease(current.update.release.page) }) { Text(stringResource(Res.string.view_release_page)) }
                     }
                 }
                 is AppUpdateState.Downloading -> {
                     if (installer != null) {
                         TextButton(enabled = !current.stopping, onClick = { viewModel.cancelDownload(installer) }) {
-                            Text("取消下载")
+                            Text(stringResource(Res.string.cancel_download))
                         }
                         FilledTonalButton(enabled = !current.stopping, onClick = { viewModel.pauseDownload(installer) }) {
-                            Text("暂停")
+                            Text(stringResource(Res.string.pause_download))
                         }
                     }
-                    Button(onClick = dismiss) { Text("后台下载") }
+                    Button(onClick = dismiss) { Text(stringResource(Res.string.background_download)) }
                 }
                 is AppUpdateState.Paused -> if (installer != null) {
-                    TextButton(onClick = { viewModel.cancelDownload(installer) }) { Text("取消下载") }
+                    TextButton(onClick = { viewModel.cancelDownload(installer) }) { Text(stringResource(Res.string.cancel_download)) }
                     Button(onClick = { viewModel.resumeDownload(installer) }) {
-                        Text(if (current.error == null) "继续下载" else "重试")
+                        Text(if (current.error == null) stringResource(Res.string.resume_download) else stringResource(Res.string.retry))
                     }
                 }
                 is AppUpdateState.Ready -> if (installer != null) {
-                    TextButton(onClick = { openRelease(current.update.release.page) }) { Text("查看发布页") }
+                    TextButton(onClick = { openRelease(current.update.release.page) }) { Text(stringResource(Res.string.view_release_page)) }
                     Button(enabled = !current.opening, onClick = { viewModel.openInstaller(installer) }) {
-                        Text(if (current.asset.portable) "打开免安装包" else installer.openLabel)
+                        Text(if (current.asset.portable) stringResource(Res.string.open_portable_package) else stringResource(installer.openLabel))
                     }
                 }
             }
@@ -197,7 +233,7 @@ private fun UpdateSummary(state: AppUpdateState, modifier: Modifier = Modifier) 
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(state.update.release.version, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        listOfNotNull("当前 ${BuildConfig.versionName}", asset?.let { updateSize(it.bytes) }).joinToString(" · "),
+                        listOfNotNull(stringResource(Res.string.current_version_short, BuildConfig.versionName), asset?.let { updateSize(it.bytes) }).joinToString(" · "),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -207,18 +243,18 @@ private fun UpdateSummary(state: AppUpdateState, modifier: Modifier = Modifier) 
         is AppUpdateState.Downloading -> {
             val progress = state.progress
             val status = when {
-                state.stopping -> "正在保存下载进度…"
-                progress.phase == UpdateDownloadPhase.Verifying -> "正在校验安装包…"
-                progress.phase == UpdateDownloadPhase.Connecting -> "正在连接下载服务器…"
+                state.stopping -> stringResource(Res.string.saving_download_progress)
+                progress.phase == UpdateDownloadPhase.Verifying -> stringResource(Res.string.verifying_install_package)
+                progress.phase == UpdateDownloadPhase.Connecting -> stringResource(Res.string.connecting_to_download)
                 progress.bytesPerSecond > 0 -> "${updateSize(progress.bytesPerSecond)}/s"
-                else -> "正在测速…"
+                else -> stringResource(Res.string.measuring_download_speed)
             }
             UpdateProgress(state.download.update.release.version, progress.received, state.download.asset.bytes, modifier, status)
         }
         is AppUpdateState.Paused ->
             UpdateProgress(state.download.update.release.version, state.received, state.download.asset.bytes, modifier)
         is AppUpdateState.Ready -> {
-            Text("版本 ${state.update.release.version} · ${updateSize(state.asset.bytes)}", modifier)
+            Text(stringResource(Res.string.version_and_size, state.update.release.version, updateSize(state.asset.bytes)), modifier)
         }
     }
 }
@@ -233,7 +269,7 @@ private fun UpdateProgress(version: String, received: Long, total: Long, modifie
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("版本 $version", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.version_name, version), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Text("${(progress * 100).roundToInt()}%", style = MaterialTheme.typography.titleLarge)
             }
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -259,8 +295,8 @@ private fun updateSize(bytes: Long): String {
 internal fun UpdateDownloadIndicator(viewModel: AppUpdateViewModel, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val (progress, label, description) = when (val current = state) {
-        is AppUpdateState.Downloading -> Triple(updateProgress(current.progress.received, current.download.asset.bytes), "正在更新", "打开更新下载进度")
-        is AppUpdateState.Paused -> Triple(updateProgress(current.received, current.download.asset.bytes), "更新已暂停", "打开已暂停的更新下载")
+        is AppUpdateState.Downloading -> Triple(updateProgress(current.progress.received, current.download.asset.bytes), stringResource(Res.string.updating), stringResource(Res.string.open_update_progress))
+        is AppUpdateState.Paused -> Triple(updateProgress(current.received, current.download.asset.bytes), stringResource(Res.string.update_paused), stringResource(Res.string.open_paused_update))
         else -> return
     }
     Column(
@@ -286,7 +322,7 @@ internal fun AppRelease.publishedDate(): String? = publishedAt?.let { timestamp 
 @Composable
 internal fun ReleaseNotes(notes: String, openRelease: (String) -> Unit) {
     if (notes.isBlank()) {
-        Text("这个版本没有发布说明。")
+        Text(stringResource(Res.string.no_release_notes))
         return
     }
 

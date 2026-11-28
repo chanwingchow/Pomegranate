@@ -10,6 +10,8 @@ object PreferenceKeys {
     /** 主题模式，取值为 `ThemeMode` 的下标。 */
     const val THEME_MODE = "theme_mode"
 
+    const val APP_LANGUAGE = "app_language"
+
     /** 课表周次，第 0 周表示开学前一周。 */
     const val WEEK = "week"
 

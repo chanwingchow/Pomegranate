@@ -8,8 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.details
+import com.chow.pomegranate.no_details_available
+import com.chow.pomegranate.retry
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -26,7 +31,7 @@ internal fun StudyDetailScreen(route: StudyDetailRoute, viewModel: StudyDetailVi
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val twoPane = isStudyTwoPane()
     Scaffold(topBar = {
-        PomTopAppBar(title = { Text("详情") }, navigationIcon = {
+        PomTopAppBar(title = { Text(stringResource(Res.string.details)) }, navigationIcon = {
             if (!twoPane) BackIconButton(onClick = { backStack.removeLastOrNull() })
         })
     }, floatingActionButton = { BackToTopButton(listState) }, bottomBar = {
@@ -38,10 +43,10 @@ internal fun StudyDetailScreen(route: StudyDetailRoute, viewModel: StudyDetailVi
             when {
                 error != null -> Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
                     ErrorContent(error, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { viewModel.load(route, force = true) }) { Text("重试") }
+                    TextButton(onClick = { viewModel.load(route, force = true) }) { Text(stringResource(Res.string.retry)) }
                 }
                 sections == null -> LoadingContent(contentPadding = padding)
-                sections.isEmpty() -> EmptyContent(contentPadding = padding, message = "暂无详细资料")
+                sections.isEmpty() -> EmptyContent(contentPadding = padding, message = stringResource(Res.string.no_details_available))
                 else -> LazyColumn(Modifier.widthIn(max = 800.dp).fillMaxSize(),
                     state = listState, contentPadding = padding + PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     item {

@@ -1,8 +1,17 @@
 package com.chow.pomegranate.network
 
+import com.chow.pomegranate.Res
 import com.chow.pomegranate.service.academic.affairs.internal.decodeCookies
 import com.chow.pomegranate.service.academic.affairs.internal.encodeCookies
 import com.chow.pomegranate.session.CookieStorage
+import com.chow.pomegranate.webvpn_auth_failed
+import com.chow.pomegranate.webvpn_auth_incomplete
+import com.chow.pomegranate.webvpn_captcha_failed
+import com.chow.pomegranate.webvpn_expired
+import com.chow.pomegranate.webvpn_otp_failed
+import com.chow.pomegranate.webvpn_otp_invalid
+import com.chow.pomegranate.webvpn_otp_required
+import com.chow.pomegranate.webvpn_required
 import com.fleeksoft.ksoup.Ksoup
 import io.ktor.client.*
 import io.ktor.client.engine.HttpClientEngine
@@ -23,10 +32,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import kotlin.time.Clock
+import org.jetbrains.compose.resources.StringResource
 
 enum class WebVpnStage { Disconnected, Restoring, Connecting, Otp, Captcha, Connected, Expired, Failed }
+sealed interface WebVpnMessage {
+    data class Local(val resource: StringResource) : WebVpnMessage
+    data class Remote(val text: String) : WebVpnMessage
+}
+
 data class WebVpnState(val policy: ConnectionPolicy = ConnectionPolicy.Automatic, val stage: WebVpnStage = WebVpnStage.Disconnected,
-    val account: String = "", val viaProxy: Boolean = false, val message: String? = null, val captcha: ByteArray? = null, val revision: Long = 0)
+    val account: String = "", val viaProxy: Boolean = false, val message: WebVpnMessage? = null, val captcha: ByteArray? = null, val revision: Long = 0)
 
 /** 门户认证独立于教务登录，不保存门户密码或 OTP；仅加密保存已验证的网关 Cookie。 */
 class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebVpnUrlRouter = WebVpnUrlRouter(), engine: HttpClientEngine? = null) {
@@ -98,7 +113,7 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
             else expireInternal()
         }
         if (state.value.stage != WebVpnStage.Connected) {
-            state.value = state.value.copy(message = "直连不可用或已选择代理，请先连接 WebVPN。")
+            state.value = state.value.copy(message = WebVpnMessage.Local(Res.string.webvpn_required))
             throw WebVpnLoginRequiredException()
         }
     }
@@ -131,14 +146,14 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
                 state.value = state.value.copy(stage = WebVpnStage.Captcha, captcha = image)
             } else submitPassword("")
         } catch (cancelled: CancellationException) { abandonCancelled(); throw cancelled }
-        catch (_: Exception) { fail("WebVPN 认证未完成，请检查网络和统一身份认证密码后重试。") }
+        catch (_: Exception) { fail(WebVpnMessage.Local(Res.string.webvpn_auth_failed)) }
     }
 
     suspend fun submitCaptcha(code: String) = mutex.withLock {
         check(state.value.stage == WebVpnStage.Captcha) { "验证码已失效，请重新连接。" }
         try { state.value = state.value.copy(message = null); submitPassword(code.trim()) }
         catch (cancelled: CancellationException) { abandonCancelled(); throw cancelled }
-        catch (_: Exception) { fail("认证失败，请重新连接并检查验证码。") }
+        catch (_: Exception) { fail(WebVpnMessage.Local(Res.string.webvpn_captcha_failed)) }
     }
     private suspend fun submitPassword(captcha: String) {
         val (action, fields) = requireNotNull(pendingForm)
@@ -151,12 +166,12 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
             state.value = state.value.copy(stage = WebVpnStage.Otp, captcha = null, message = null)
         else {
             val message = Ksoup.parse(html).selectFirst("#showErrorTip, #msg, #errorMsg, .auth_error")?.text()?.take(180)?.takeIf(String::isNotBlank)
-            fail(message ?: "统一认证未完成，可能需要其他验证方式，请稍后重试。")
+            fail(message?.let { WebVpnMessage.Remote(it) } ?: WebVpnMessage.Local(Res.string.webvpn_auth_incomplete))
         }
     }
     suspend fun submitOtp(code: String) = mutex.withLock {
         check(state.value.stage == WebVpnStage.Otp) { "验证已失效，请重新连接。" }
-        if (!code.matches(Regex("\\d{6}"))) { state.value = state.value.copy(message = "请输入六位动态验证码。"); return@withLock }
+        if (!code.matches(Regex("\\d{6}"))) { state.value = state.value.copy(message = WebVpnMessage.Local(Res.string.webvpn_otp_required)); return@withLock }
         state.value = state.value.copy(message = null)
         try {
             val response = client.submitForm(requestUrl("/authserver/reAuthCheck/reAuthSubmit.do").toString(), parameters {
@@ -165,14 +180,14 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
             })
             val result = json.parseToJsonElement(response.bodyAsText()).jsonObject
             if (result["code"]?.jsonPrimitive?.content != "reAuth_success") {
-                state.value = state.value.copy(stage = WebVpnStage.Otp, message = "动态验证码验证失败，请使用最新验证码重试。")
+                state.value = state.value.copy(stage = WebVpnStage.Otp, message = WebVpnMessage.Local(Res.string.webvpn_otp_invalid))
                 return@withLock
             }
             follow(client.get(requestUrl("/authserver/login")) { parameter("service", router.callback) })
             check(gatewayActive()) { "网关会话未建立。" }
             accept()
         } catch (cancelled: CancellationException) { abandonCancelled(); throw cancelled }
-        catch (_: Exception) { state.value = state.value.copy(stage = WebVpnStage.Otp, message = "连接或验证未完成，请重试；过期后请重新连接。") }
+        catch (_: Exception) { state.value = state.value.copy(stage = WebVpnStage.Otp, message = WebVpnMessage.Local(Res.string.webvpn_otp_failed)) }
     }
     private suspend fun requestUrl(path: String) = router.route(Url("http://authserver.gdufe.edu.cn$path"), ConnectionMode.WebVpn)
     private suspend fun accept() {
@@ -188,7 +203,7 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
     private suspend fun expireInternal() {
         persistence.forget(state.value.account.takeIf(String::isNotBlank))
         cookies.clear(); pendingForm = null
-        state.value = state.value.copy(stage = WebVpnStage.Expired, captcha = null, message = "WebVPN 已过期，请重新连接。", revision = state.value.revision + 1)
+        state.value = state.value.copy(stage = WebVpnStage.Expired, captcha = null, message = WebVpnMessage.Local(Res.string.webvpn_expired), revision = state.value.revision + 1)
     }
     suspend fun disconnect() = mutex.withLock {
         load(); expireInternal(); state.value = state.value.copy(stage = WebVpnStage.Disconnected, message = null,
@@ -207,7 +222,7 @@ class WebVpnSession(private val persistence: WebVpnPersistence, val router: WebV
             state.value = state.value.copy(stage = WebVpnStage.Disconnected, message = null, captcha = null, account = "", revision = state.value.revision + 1)
         }
     }
-    private fun fail(message: String) { pendingForm = null; state.value = state.value.copy(stage = WebVpnStage.Failed, message = message, captcha = null) }
+    private fun fail(message: WebVpnMessage) { pendingForm = null; state.value = state.value.copy(stage = WebVpnStage.Failed, message = message, captcha = null) }
     private suspend fun abandonCancelled() = withContext(NonCancellable) {
         cookies.clear(); pendingForm = null
         state.value = state.value.copy(stage = WebVpnStage.Disconnected, account = "", captcha = null, revision = state.value.revision + 1)

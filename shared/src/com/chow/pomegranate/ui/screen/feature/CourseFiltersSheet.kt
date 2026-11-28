@@ -10,39 +10,65 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.all_conditions
+import com.chow.pomegranate.any_period
+import com.chow.pomegranate.any_weekday
+import com.chow.pomegranate.apply_filters
+import com.chow.pomegranate.campus
+import com.chow.pomegranate.campus_canton
+import com.chow.pomegranate.campus_foshan
+import com.chow.pomegranate.class_day
+import com.chow.pomegranate.class_period
+import com.chow.pomegranate.class_period_filter
+import com.chow.pomegranate.course_kind
+import com.chow.pomegranate.course_name_or_instructor_only
+import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.filter_courses
+import com.chow.pomegranate.instructor_or_course
+import com.chow.pomegranate.instructor_or_course_hint
+import com.chow.pomegranate.no_conflict
+import com.chow.pomegranate.no_filter
+import com.chow.pomegranate.only_conflict_free_courses
+import com.chow.pomegranate.only_courses_with_seats
 import com.chow.pomegranate.repository.CourseSearchFilters
+import com.chow.pomegranate.reset
+import com.chow.pomegranate.search_name_or_instructor
+import com.chow.pomegranate.seats_available
 import com.chow.pomegranate.service.academic.affairs.model.CourseSelectCategory
 import com.chow.pomegranate.service.academic.affairs.model.Section
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.PomTextField
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 data class CourseFiltersRoute(val category: CourseSelectCategory, val filters: CourseSearchFilters) : NavKey
 
 data class CourseFilterSelection(val category: CourseSelectCategory, val filters: CourseSearchFilters)
 
-private val weekdayLabels = listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
-
+@Composable
 internal fun CourseSearchFilters.summary(category: CourseSelectCategory): String {
-    if (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional) return "按名称或教师搜索"
+    val weekdayLabels = stringArrayResource(Res.array.days_of_week)
+    if (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional) return stringResource(Res.string.search_name_or_instructor)
     return buildList {
         if (teacher.isNotBlank()) add(teacher)
         weekday?.let { add(weekdayLabels[it - 1]) }
-        section?.let { add("${it} 节") }
-        if (category == CourseSelectCategory.General) campus?.let { add(if (it == Campus.Canton) "广州校区" else "佛山校区") }
-        if (filterFull) add("有余位")
-        if (filterConflicts) add("不冲突")
-    }.joinToString(" · ").ifBlank { "全部条件" }
+        section?.let { add(stringResource(Res.string.class_period, it)) }
+        if (category == CourseSelectCategory.General) campus?.let { add(stringResource(if (it == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan)) }
+        if (filterFull) add(stringResource(Res.string.seats_available))
+        if (filterConflicts) add(stringResource(Res.string.no_conflict))
+    }.joinToString(" · ").ifBlank { stringResource(Res.string.all_conditions) }
 }
 
 @Composable
@@ -57,43 +83,44 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
     var full by rememberSaveable { mutableStateOf(route.filters.filterFull) }
     var conflicts by rememberSaveable { mutableStateOf(route.filters.filterConflicts) }
     val category = CourseSelectCategory.valueOf(categoryName)
+    val weekdayLabels = stringArrayResource(Res.array.days_of_week)
     val extended = category != CourseSelectCategory.Basic && category != CourseSelectCategory.Optional
     Column(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("筛选课程", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.filter_courses), style = MaterialTheme.typography.titleLarge)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("课程类别", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.course_kind), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CourseSelectCategory.entries.forEach { item ->
-                        FilterChip(category == item, onClick = { categoryName = item.name }, label = { Text(item.label) })
+                        FilterChip(category == item, onClick = { categoryName = item.name }, label = { Text(stringResource(item.label)) })
                     }
                 }
             }
             if (extended) {
-                PomTextField(teacher, { teacher = it }, Modifier.fillMaxWidth(), label = "教师或课程名称", placeholder = "输入教师姓名或课程名称")
+                PomTextField(teacher, { teacher = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.instructor_or_course), placeholder = stringResource(Res.string.instructor_or_course_hint))
                 // FlowRow 会在大字体和窄屏自动换行，选择器没有固定高度。
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilterChoice("上课日期", weekday?.let { weekdayLabels[it - 1] } ?: "不限星期",
-                        listOf("不限星期") + weekdayLabels, onSelect = { weekday = it.takeIf { it > 0 } })
-                    FilterChoice("上课节次", sectionName?.let { "${Section.valueOf(it)} 节" } ?: "不限节次",
-                        listOf("不限节次") + Section.entries.map { "$it 节" },
+                    FilterChoice(stringResource(Res.string.class_day), weekday?.let { weekdayLabels[it - 1] } ?: stringResource(Res.string.any_weekday),
+                        listOf(stringResource(Res.string.any_weekday)) + weekdayLabels, onSelect = { weekday = it.takeIf { it > 0 } })
+                    FilterChoice(stringResource(Res.string.class_period_filter), sectionName?.let { stringResource(Res.string.class_period, Section.valueOf(it)) } ?: stringResource(Res.string.any_period),
+                        listOf(stringResource(Res.string.any_period)) + Section.entries.map { stringResource(Res.string.class_period, it) },
                         onSelect = { sectionName = Section.entries.getOrNull(it - 1)?.name })
                 }
                 if (category == CourseSelectCategory.General) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("校区", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(Res.string.campus), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null, Campus.Canton, Campus.Foshan).forEach { campus ->
                             FilterChip(campusName == campus?.name, onClick = { campusName = campus?.name },
-                                label = { Text(when (campus) { Campus.Canton -> "广州校区"; Campus.Foshan -> "佛山校区"; null -> "不限" }) })
+                                label = { Text(when (campus) { Campus.Canton -> stringResource(Res.string.campus_canton); Campus.Foshan -> stringResource(Res.string.campus_foshan); null -> stringResource(Res.string.no_filter) }) })
                         }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterSwitch("只看有余位", full) { full = !full }
-                    FilterSwitch("只看不冲突", conflicts) { conflicts = !conflicts }
+                    FilterSwitch(stringResource(Res.string.only_courses_with_seats), full) { full = !full }
+                    FilterSwitch(stringResource(Res.string.only_conflict_free_courses), conflicts) { conflicts = !conflicts }
                 }
-            } else Text("此类别支持按课程名称或教师搜索，暂不提供其他筛选。", style = MaterialTheme.typography.bodyMedium,
+            } else Text(stringResource(Res.string.course_name_or_instructor_only), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
         }
@@ -102,13 +129,13 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
             TextButton(onClick = {
                 categoryName = CourseSelectCategory.General.name
                 teacher = ""; weekday = null; sectionName = null; campusName = null; full = true; conflicts = true
-            }) { Text("重置") }
+            }) { Text(stringResource(Res.string.reset)) }
             Button(onClick = {
                 val filters = CourseSearchFilters(teacher, weekday, sectionName?.let(Section::valueOf), campusName?.let(Campus::valueOf), full, conflicts)
                     .forCategory(category)
                 results.sendResult(CourseFilterSelection(category, filters))
                 backStack.removeLastOrNull()
-            }, modifier = Modifier.weight(1f)) { Text("应用筛选") }
+            }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
         }
     }
 }

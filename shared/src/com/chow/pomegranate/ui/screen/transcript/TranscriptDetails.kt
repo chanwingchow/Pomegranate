@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.transcript
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -10,12 +9,22 @@ import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.close_grade_details
+import com.chow.pomegranate.course_overview
+import com.chow.pomegranate.exam_grade
+import com.chow.pomegranate.got_it
+import com.chow.pomegranate.grade_details
+import com.chow.pomegranate.no_course_overview
+import com.chow.pomegranate.not_passed
+import com.chow.pomegranate.overall_grade
 import com.chow.pomegranate.repository.credit
 import com.chow.pomegranate.repository.fields
 import com.chow.pomegranate.service.academic.affairs.model.LevelGrade
@@ -25,6 +34,7 @@ import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.DialogListDetailSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 internal data class TranscriptDetailRoute(val detail: StudyDetailRoute, val score: String, val failed: Boolean = false) : NavKey {
@@ -42,10 +52,10 @@ internal fun EntryProviderScope<NavKey>.transcriptDetailEntries() {
     entry<TranscriptOverviewRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { route ->
         val backStack = LocalBackStack.current
         // 接口概览为一段原始描述，不拆成指标卡片。
-        AlertDialog(onDismissRequest = { backStack.removeLastOrNull() }, title = { Text("课程概览") },
+        AlertDialog(onDismissRequest = { backStack.removeLastOrNull() }, title = { Text(stringResource(Res.string.course_overview)) },
             text = { androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(route.description.ifBlank { "暂无课程概览" })
-            } }, confirmButton = { TextButton(onClick = { backStack.removeLastOrNull() }) { Text("知道了") } })
+                Text(route.description.ifBlank { stringResource(Res.string.no_course_overview) })
+            } }, confirmButton = { TextButton(onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.got_it)) } })
     }
 }
 
@@ -87,8 +97,8 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (route.isLevelGrade) "考试成绩" else "总评成绩", style = MaterialTheme.typography.labelLarge)
-                            if (route.failed) Text("未通过", style = MaterialTheme.typography.labelLarge)
+                            Text(if (route.isLevelGrade) stringResource(Res.string.exam_grade) else stringResource(Res.string.overall_grade), style = MaterialTheme.typography.labelLarge)
+                            if (route.failed) Text(stringResource(Res.string.not_passed), style = MaterialTheme.typography.labelLarge)
                         }
                         Text(route.score, Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.headlineMedium)
                     }
@@ -98,8 +108,8 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
         }
     }
     if (pane) Scaffold(topBar = {
-        PomTopAppBar(title = { Text("成绩详情") }, actions = {
-            IconButton(onClick = { backStack.removeLastOrNull() }) { Icon(Icons.Rounded.Close, "关闭成绩详情") }
+        PomTopAppBar(title = { Text(stringResource(Res.string.grade_details)) }, actions = {
+            IconButton(onClick = { backStack.removeLastOrNull() }) { Icon(Icons.Rounded.Close, stringResource(Res.string.close_grade_details)) }
         })
     }) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -119,7 +129,7 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
             (LocalWindowInfo.current.containerSize.height.toDp() * 0.6f).coerceAtMost(440.dp)
         }
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
-            Text("成绩详情", Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            Text(stringResource(Res.string.grade_details), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.titleLarge)
             content(
                 Modifier.fillMaxWidth().weight(1f, fill = false),

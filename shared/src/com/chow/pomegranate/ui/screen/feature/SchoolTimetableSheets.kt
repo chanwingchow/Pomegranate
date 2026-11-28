@@ -18,14 +18,32 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.cancel
+import com.chow.pomegranate.courses_and_sessions
+import com.chow.pomegranate.current_semester
+import com.chow.pomegranate.delete
+import com.chow.pomegranate.delete_named_offline_timetable
+import com.chow.pomegranate.delete_offline_timetable_message
+import com.chow.pomegranate.delete_offline_timetable_title
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.no_offline_timetables
+import com.chow.pomegranate.offline_timetable_delete_failed
+import com.chow.pomegranate.offline_timetable_deleted
+import com.chow.pomegranate.offline_timetables
 import com.chow.pomegranate.repository.SchoolTimetableRepository
+import com.chow.pomegranate.semesters_load_failed
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.switch_semester
+import com.chow.pomegranate.this_semester
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
 
@@ -94,11 +112,11 @@ internal fun SchoolSemesterSheet(route: SchoolSemesterRoute, viewModel: SchoolTi
     }
     val options = (semesters.ifEmpty { fallback } + saved.map { it.timetable.semester }).distinct().sortedDescending()
     Column(Modifier.fillMaxWidth().heightIn(max = schoolSheetHeight())) {
-        Text("切换学期", Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.switch_semester), Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.titleLarge)
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             if (loading) item { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { PomLoadingIndicator() } }
-            if (error) item { TextButton(onClick = { viewModel.loadSemesters(route.selected) }) { Text("学期列表加载失败，重试") } }
+            if (error) item { TextButton(onClick = { viewModel.loadSemesters(route.selected) }) { Text(stringResource(Res.string.semesters_load_failed)) } }
             items(options, key = { it.toString() }) { semester ->
                 Surface(onClick = {
                     results.sendResult(SchoolSemesterSelection(semester.toString()))
@@ -108,8 +126,8 @@ internal fun SchoolSemesterSheet(route: SchoolSemesterRoute, viewModel: SchoolTi
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(semester.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        if (semester == current) Text("本学期", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        if (semester.toString() == route.selected) Icon(Icons.Rounded.Check, "当前学期")
+                        if (semester == current) Text(stringResource(Res.string.this_semester), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        if (semester.toString() == route.selected) Icon(Icons.Rounded.Check, stringResource(Res.string.current_semester))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -127,21 +145,21 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
     ResultEffect<SchoolDataFeedback> { result -> scope.launch { snackbar.showSnackbar(result.text) } }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().heightIn(max = schoolSheetHeight())) {
-            Text("本地课表数据", Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.offline_timetables), Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.titleLarge)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (saved.isEmpty()) item { EmptyContent(Modifier.fillMaxWidth().height(200.dp), message = "暂无本地课表") }
+                if (saved.isEmpty()) item { EmptyContent(Modifier.fillMaxWidth().height(200.dp), message = stringResource(Res.string.no_offline_timetables)) }
                 items(saved, key = { it.timetable.semester.toString() }) { entry ->
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(entry.timetable.semester.toString(), style = MaterialTheme.typography.titleMedium)
-                                Text("${entry.timetable.courses.map { it.name }.distinct().size} 门课程 · ${entry.timetable.courses.size} 个课次",
+                                Text(stringResource(Res.string.courses_and_sessions, entry.timetable.courses.map { it.name }.distinct().size, entry.timetable.courses.size),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { stack.add(SchoolTimetableDeleteRoute(viewModel.owner, entry.timetable.semester.toString())) }) {
-                                Icon(Icons.Rounded.DeleteOutline, "删除 ${entry.timetable.semester} 的本地课表", tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.delete_named_offline_timetable, entry.timetable.semester), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -154,16 +172,18 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
 
 @Composable
 internal fun SchoolTimetableDeleteDialog(route: SchoolTimetableDeleteRoute, viewModel: SchoolTimetableSheetsViewModel = koinViewModel()) {
+    val deletedMessage = stringResource(Res.string.offline_timetable_deleted)
+    val failedMessage = stringResource(Res.string.offline_timetable_delete_failed)
     val busy by viewModel.busy.collectAsState()
     val stack = LocalBackStack.current
     val results = LocalResultEventBus.current
     AlertDialog(onDismissRequest = { if (!busy) stack.removeLastOrNull() },
-        title = { Text("删除本地课表？") }, text = { Text("${route.semester} 的课表将从本机移除，需要时可重新下载。") },
+        title = { Text(stringResource(Res.string.delete_offline_timetable_title)) }, text = { Text(stringResource(Res.string.delete_offline_timetable_message, route.semester)) },
         confirmButton = { TextButton(enabled = !busy, onClick = {
             viewModel.delete(route.owner, route.semester) { success ->
                 stack.removeLastOrNull()
-                results.sendResult(SchoolDataFeedback(if (success) "已删除本地课表" else "删除失败，请重试"))
+                results.sendResult(SchoolDataFeedback(if (success) deletedMessage else failedMessage))
             }
-        }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("删除") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = { stack.removeLastOrNull() }) { Text("取消") } })
+        }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(Res.string.delete)) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = { stack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) } })
 }

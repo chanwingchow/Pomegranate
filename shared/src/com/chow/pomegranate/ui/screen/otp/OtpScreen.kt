@@ -21,15 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.ui.window.DialogProperties
-import com.chow.pomegranate.ui.component.BackToTopButton
-import com.chow.pomegranate.ui.component.LocalAppCoroutineScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -89,20 +86,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.chow.pomegranate.tool.clipboard.writePlainText
-import com.chow.pomegranate.clipboard_copy_failed
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.add
 import com.chow.pomegranate.cancel
+import com.chow.pomegranate.clipboard_copy_failed
 import com.chow.pomegranate.data.local.OtpAccountEntity
 import com.chow.pomegranate.delete
 import com.chow.pomegranate.edit
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.no_otp_accounts
 import com.chow.pomegranate.otp
 import com.chow.pomegranate.otp_account_actions
@@ -119,18 +118,21 @@ import com.chow.pomegranate.otp_delete_title
 import com.chow.pomegranate.otp_deleted_count
 import com.chow.pomegranate.otp_deleting
 import com.chow.pomegranate.otp_deselect_all
+import com.chow.pomegranate.otp_import_algorithm
+import com.chow.pomegranate.otp_import_invalid_qr
 import com.chow.pomegranate.otp_more_accounts
 import com.chow.pomegranate.otp_remaining_seconds
 import com.chow.pomegranate.otp_select_accounts
 import com.chow.pomegranate.otp_select_all
 import com.chow.pomegranate.otp_selected_count
-import com.chow.pomegranate.otp_import_algorithm
-import com.chow.pomegranate.otp_import_invalid_qr
 import com.chow.pomegranate.save
+import com.chow.pomegranate.tool.clipboard.writePlainText
 import com.chow.pomegranate.tool.otp.TotpGenerator
 import com.chow.pomegranate.tool.otp.parseOtpAuthUri
 import com.chow.pomegranate.tool.qr.QrScannerScreen
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.BackToTopButton
+import com.chow.pomegranate.ui.component.LocalAppCoroutineScope
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
@@ -140,11 +142,10 @@ import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.rememberDynamicMaterialThemeState
 import kotlin.time.Clock
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -396,6 +397,8 @@ private fun OtpDeleteDialog(route: OtpDeleteRoute, viewModel: OtpViewModel = koi
     val scope = LocalAppCoroutineScope.current ?: fallback
     var deleting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val language = LocalAppLanguage.current
+    val deleteFailure = stringResource(Res.string.otp_delete_failed)
     AlertDialog(
         onDismissRequest = { if (!deleting) backStack.removeLastOrNull() },
         properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting),
@@ -420,8 +423,8 @@ private fun OtpDeleteDialog(route: OtpDeleteRoute, viewModel: OtpViewModel = koi
                 deleting = false
                 result.onSuccess { count ->
                     backStack.removeLastOrNull()
-                    scope.launch { snackbar.showSnackbar(getString(Res.string.otp_deleted_count, count)) }
-                }.onFailure { error = it.message ?: "删除失败，请重试。" }
+                    scope.launch { snackbar.showSnackbar(language.text(Res.string.otp_deleted_count, count)) }
+                }.onFailure { error = it.message ?: deleteFailure }
             }
         }) { Text(stringResource(if (deleting) Res.string.otp_deleting else Res.string.delete)) } },
         dismissButton = { TextButton(enabled = !deleting, onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) } },

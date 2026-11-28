@@ -48,6 +48,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_alert
+import com.chow.pomegranate.academic_alert_blue
+import com.chow.pomegranate.academic_alert_red
+import com.chow.pomegranate.academic_alert_refresh_failed
+import com.chow.pomegranate.academic_alert_yellow
+import com.chow.pomegranate.actual_value
+import com.chow.pomegranate.all_alert_levels
+import com.chow.pomegranate.all_alerts_shown
+import com.chow.pomegranate.all_matching_alerts_shown
+import com.chow.pomegranate.all_semesters
+import com.chow.pomegranate.filter_by_semester
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.load_failed
+import com.chow.pomegranate.load_failed_retry
+import com.chow.pomegranate.no_academic_alerts
+import com.chow.pomegranate.no_matching_academic_alerts
+import com.chow.pomegranate.pull_up_to_load_more
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.searching_matching_alerts
+import com.chow.pomegranate.searching_more_semesters
+import com.chow.pomegranate.semester_load_failed
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertItem
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertLevel
 import com.chow.pomegranate.ui.component.BackToTopButton
@@ -62,6 +86,8 @@ import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
@@ -69,6 +95,7 @@ data object AcademicAlertRoute : NavKey
 
 @Composable
 internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewModel()) {
+    val language = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsState()
     val gridState = rememberLazyGridState()
     val backStack = LocalBackStack.current
@@ -107,15 +134,15 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
         val load = error?.load ?: return@LaunchedEffect
         val message = when (load) {
             AcademicAlertLoad.Initial -> return@LaunchedEffect
-            AcademicAlertLoad.Refresh -> "刷新失败，已保留当前预警"
-            AcademicAlertLoad.NextPage -> "加载失败，请稍后重试。"
+            AcademicAlertLoad.Refresh -> language.text(Res.string.academic_alert_refresh_failed)
+            AcademicAlertLoad.NextPage -> language.text(Res.string.load_failed)
         }
-        if (snackbar.showSnackbar(message, actionLabel = "重试") == SnackbarResult.ActionPerformed) {
+        if (snackbar.showSnackbar(message, actionLabel = language.text(Res.string.retry)) == SnackbarResult.ActionPerformed) {
             if (load == AcademicAlertLoad.Refresh) viewModel.refresh() else viewModel.retryLoadMore()
         }
     }
 
-    AcademicQueryScaffold(title = "学业预警", filters = {
+    AcademicQueryScaffold(title = stringResource(Res.string.academic_alert), filters = {
         if (page != null) AcademicAlertFilters(
             state = state,
             semesterMenuExpanded = semesterMenuExpanded,
@@ -125,7 +152,7 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
         )
     }, actions = {
         IconButton(onClick = viewModel::refresh, enabled = loading != AcademicAlertLoad.Initial && loading != AcademicAlertLoad.Refresh) {
-            Icon(Icons.Rounded.Refresh, "刷新")
+            Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh))
         }
     }, floatingActionButton = { BackToTopButton(gridState) }) {
         PomPullToRefreshBox(loading == AcademicAlertLoad.Refresh, viewModel::refresh, enabled = page != null) {
@@ -133,11 +160,11 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
                 state.notLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
                 page == null && error != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     ErrorContent(error.cause, Modifier.weight(1f))
-                    TextButton(onClick = viewModel::refresh) { Text("重试") }
+                    TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
                 }
                 page == null -> LoadingContent()
                 filteredItems.isEmpty() && !state.hasMorePages ->
-                    EmptyContent(message = if (state.filter.isActive) "没有符合筛选条件的预警" else "暂无学业预警")
+                    EmptyContent(message = if (state.filter.isActive) stringResource(Res.string.no_matching_academic_alerts) else stringResource(Res.string.no_academic_alerts))
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                     modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize(),
@@ -155,15 +182,15 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     PomLoadingIndicator(size = InlineLoadingIndicatorSize)
-                                    if (state.filter.isActive && filteredItems.isEmpty()) Text("正在查找符合条件的预警…")
+                                    if (state.filter.isActive && filteredItems.isEmpty()) Text(stringResource(Res.string.searching_matching_alerts))
                                 }
                                 error?.load == AcademicAlertLoad.NextPage -> TextButton(onClick = viewModel::retryLoadMore) {
-                                    Text("加载失败，点击重试")
+                                    Text(stringResource(Res.string.load_failed_retry))
                                 }
                                 else -> Text(
-                                    if (state.hasMorePages) "继续上拉加载更多"
-                                    else if (state.filter.isActive) "已显示全部 ${filteredItems.size} 条匹配预警"
-                                    else "已显示全部 ${filteredItems.size} 条预警",
+                                    if (state.hasMorePages) stringResource(Res.string.pull_up_to_load_more)
+                                    else if (state.filter.isActive) stringResource(Res.string.all_matching_alerts_shown, filteredItems.size)
+                                    else stringResource(Res.string.all_alerts_shown, filteredItems.size),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -193,13 +220,13 @@ private fun AcademicAlertFilters(
             Box {
                 AssistChip(
                     onClick = { onSemesterMenuExpandedChange(true) },
-                    label = { Text(state.filter.semester?.toString() ?: "全部学期") },
-                    trailingIcon = { Icon(Icons.Rounded.ExpandMore, "按学期筛选") },
+                    label = { Text(state.filter.semester?.toString() ?: stringResource(Res.string.all_semesters)) },
+                    trailingIcon = { Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.filter_by_semester)) },
                 )
                 DropdownMenu(semesterMenuExpanded, onDismissRequest = { onSemesterMenuExpandedChange(false) }) {
                     for (semester in listOf(null) + semesters) {
                         DropdownMenuItem(
-                            text = { Text(semester?.toString() ?: "全部学期") },
+                            text = { Text(semester?.toString() ?: stringResource(Res.string.all_semesters)) },
                             onClick = {
                                 onSemesterMenuExpandedChange(false)
                                 onFilterChange(state.filter.copy(semester = semester))
@@ -209,9 +236,9 @@ private fun AcademicAlertFilters(
                     }
                     if (state.hasMorePages) {
                         if (state.error?.load == AcademicAlertLoad.NextPage) {
-                            DropdownMenuItem(text = { Text("学期加载失败，重试") }, onClick = onRetry)
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.semester_load_failed)) }, onClick = onRetry)
                         } else {
-                            DropdownMenuItem(text = { Text("正在查找更多学期…") }, onClick = {}, enabled = false)
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.searching_more_semesters)) }, onClick = {}, enabled = false)
                         }
                     }
                 }
@@ -221,17 +248,17 @@ private fun AcademicAlertFilters(
             FilterChip(
                 selected = state.filter.level == level,
                 onClick = { onFilterChange(state.filter.copy(level = level)) },
-                label = { Text(level?.label ?: "全部等级") },
+                label = { Text(stringResource(level?.label ?: Res.string.all_alert_levels)) },
             )
         }
     }
 }
 
-private val AcademicAlertLevel.label: String
+private val AcademicAlertLevel.label: StringResource
     get() = when (this) {
-        AcademicAlertLevel.High -> "红色预警"
-        AcademicAlertLevel.Medium -> "黄色预警"
-        AcademicAlertLevel.Low -> "蓝色预警"
+        AcademicAlertLevel.High -> Res.string.academic_alert_red
+        AcademicAlertLevel.Medium -> Res.string.academic_alert_yellow
+        AcademicAlertLevel.Low -> Res.string.academic_alert_blue
     }
 
 @Composable
@@ -255,13 +282,13 @@ private fun AcademicAlertCard(item: AcademicAlertItem) {
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(shape = MaterialTheme.shapes.small, color = container, contentColor = foreground) {
-                    Text(item.level.label, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(item.level.label), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 Text("${item.semester}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
-            Text(item.description.ifBlank { "学业预警" }, style = MaterialTheme.typography.titleMedium)
+            Text(item.description.ifBlank { stringResource(Res.string.academic_alert) }, style = MaterialTheme.typography.titleMedium)
             if (item.actualValue.isNotBlank()) {
-                Text("实际值：${item.actualValue}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(stringResource(Res.string.actual_value, item.actualValue), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
     }

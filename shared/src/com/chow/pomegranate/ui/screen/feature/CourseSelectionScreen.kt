@@ -1,13 +1,14 @@
 package com.chow.pomegranate.ui.screen.feature
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.NavKey
@@ -22,19 +25,78 @@ import androidx.navigation3.runtime.result.ResultEffect
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.confirm_drop_course
+import com.chow.pomegranate.confirm_drop_multiple_courses
+import com.chow.pomegranate.course_count
+import com.chow.pomegranate.course_drop_history
+import com.chow.pomegranate.course_selection
+import com.chow.pomegranate.courses_load_failed
+import com.chow.pomegranate.credits
+import com.chow.pomegranate.cross_major_courses
+import com.chow.pomegranate.cross_year_courses
+import com.chow.pomegranate.date_range
+import com.chow.pomegranate.drop_course
+import com.chow.pomegranate.drop_courses_failed
+import com.chow.pomegranate.drop_courses_warning
+import com.chow.pomegranate.drop_selected_courses
+import com.chow.pomegranate.dropping_courses
+import com.chow.pomegranate.elective_courses
+import com.chow.pomegranate.favorite_course
+import com.chow.pomegranate.favorite_failed
+import com.chow.pomegranate.favorite_history
+import com.chow.pomegranate.favorites
+import com.chow.pomegranate.filter_courses
+import com.chow.pomegranate.foundation_and_required_courses
+import com.chow.pomegranate.general_education_courses
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.important_notes
+import com.chow.pomegranate.keep_courses
+import com.chow.pomegranate.load_again
+import com.chow.pomegranate.lottery_round_hint
+import com.chow.pomegranate.major_plan_courses
+import com.chow.pomegranate.no_favorite_courses
+import com.chow.pomegranate.no_matching_courses
+import com.chow.pomegranate.no_matching_favorite_courses
+import com.chow.pomegranate.no_matching_registered_courses
+import com.chow.pomegranate.no_registered_courses
+import com.chow.pomegranate.otp_deselect_all
+import com.chow.pomegranate.otp_save_failed
+import com.chow.pomegranate.otp_select_all
+import com.chow.pomegranate.processing
+import com.chow.pomegranate.rank_course_preferences
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.register_selected_courses
+import com.chow.pomegranate.registration_instructions
+import com.chow.pomegranate.registration_open_time
+import com.chow.pomegranate.registration_round
 import com.chow.pomegranate.repository.*
-import androidx.compose.material.icons.outlined.StarBorder
 import com.chow.pomegranate.repository.credit
 import com.chow.pomegranate.repository.fields
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.search_course_or_instructor
+import com.chow.pomegranate.search_favorite_courses
+import com.chow.pomegranate.search_registered_courses
+import com.chow.pomegranate.select_course
+import com.chow.pomegranate.select_courses_to_drop
+import com.chow.pomegranate.select_courses_to_register
+import com.chow.pomegranate.selected_course_count
+import com.chow.pomegranate.selected_courses
+import com.chow.pomegranate.semester
 import com.chow.pomegranate.service.academic.affairs.model.*
+import com.chow.pomegranate.set_selected_course_preferences
+import com.chow.pomegranate.submit_preferences
+import com.chow.pomegranate.submitting_courses_compact
+import com.chow.pomegranate.timetable
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable enum class CourseOperation { Select, Drop }
@@ -43,11 +105,21 @@ import org.koin.compose.viewmodel.koinViewModel
     val items: List<CourseCartItem> = emptyList(), val ownerKey: String = "") : NavKey
 @Serializable data class CourseInstructionsRoute(val section: StudySection) : NavKey
 
-private enum class CourseSelectionTab(val label: String) {
-    Favorites("收藏"), Select("选课"), Selected("已选课程"), Timetable("课表"), Credits("学分"), DropLogs("退课记录")
+private enum class CourseSelectionTab(val label: StringResource) {
+    Favorites(Res.string.favorites), Select(Res.string.select_course), Selected(Res.string.selected_courses),
+    Timetable(Res.string.timetable), Credits(Res.string.credits), DropLogs(Res.string.course_drop_history)
 }
 
-internal val CourseSelectCategory.label: String get() = when (this) {
+internal val CourseSelectCategory.label: StringResource get() = when (this) {
+    CourseSelectCategory.Basic -> Res.string.foundation_and_required_courses
+    CourseSelectCategory.Optional -> Res.string.elective_courses
+    CourseSelectCategory.General -> Res.string.general_education_courses
+    CourseSelectCategory.Professional -> Res.string.major_plan_courses
+    CourseSelectCategory.CrossGrade -> Res.string.cross_year_courses
+    CourseSelectCategory.Interprofessional -> Res.string.cross_major_courses
+}
+
+private val CourseSelectCategory.rawLabel: String get() = when (this) {
     CourseSelectCategory.Basic -> "基础与必修课"
     CourseSelectCategory.Optional -> "选修课"
     CourseSelectCategory.General -> "通识课"
@@ -58,6 +130,7 @@ internal val CourseSelectCategory.label: String get() = when (this) {
 
 @Composable
 internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinViewModel()) {
+    val language = LocalAppLanguage.current
     val backStack = LocalBackStack.current
     val state by viewModel.uiState.collectAsState()
     val refreshing by viewModel.isRefreshing.collectAsState()
@@ -186,12 +259,12 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
     LaunchedEffect(current?.notice) {
         if (current?.notice != null) {
             viewModel.consumeNotice()
-            feedbackScope.launch { snackbar.showSnackbar("课程加载失败，请重试。") }
+            feedbackScope.launch { snackbar.showSnackbar(language.text(Res.string.courses_load_failed)) }
         }
     }
     Scaffold(topBar = {
         StudyTopBar {
-            PomTopAppBar(title = { Text(if (isSelecting) if (work.running) "正在提交 ${work.completed}/${work.total}" else "已选 ${pending.size} 门" else "选课系统") }, shadowElevation = 0.dp,
+            PomTopAppBar(title = { Text(if (isSelecting) if (work.running) stringResource(Res.string.submitting_courses_compact, work.completed, work.total) else stringResource(Res.string.selected_course_count, pending.size) else stringResource(Res.string.course_selection)) }, shadowElevation = 0.dp,
                 navigationIcon = { BackIconButton(onClick = { if (isSelecting) finishSelection() else backStack.removeLastOrNull() }) },
                 actions = {
                     if (isSelecting) {
@@ -199,34 +272,34 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                             batchItems.forEach { item ->
                                 if (allSelected || pending.none { it.id == item.id }) workspace.togglePending(item, drop)
                             }
-                        }) { Text(if (allSelected) "取消全选" else "全选") }
+                        }) { Text(if (allSelected) stringResource(Res.string.otp_deselect_all) else stringResource(Res.string.otp_select_all)) }
+                        val pendingCount = stringResource(Res.string.course_count, pending.size)
                         IconButton(enabled = pending.isNotEmpty() && !work.running && !work.expired, onClick = {
-                            if (drop) backStack.add(CourseOperationRoute(CourseOperation.Drop, "batch", "${pending.size} 门课程", items = pending, ownerKey = work.key))
+                            if (drop) backStack.add(CourseOperationRoute(CourseOperation.Drop, "batch", pendingCount, items = pending, ownerKey = work.key))
                             else if (work.preferenceMode) backStack.add(CourseBasketRoute(false, work.key))
                             else submitCourseBasket(workspace, pending, feedbackScope, snackbar)
                         }) {
                             Icon(if (drop) Icons.Rounded.Delete else Icons.Rounded.Done,
-                                if (drop) "退选选中课程" else if (work.preferenceMode) "设置选中课程志愿" else "选中课程选课",
+                                if (drop) stringResource(Res.string.drop_selected_courses) else if (work.preferenceMode) stringResource(Res.string.set_selected_course_preferences) else stringResource(Res.string.register_selected_courses),
                                 tint = if (drop && pending.isNotEmpty()) MaterialTheme.colorScheme.error else LocalContentColor.current)
                         }
                     } else {
                     if (batchEnabled) IconButton(enabled = batchItems.isNotEmpty() && !work.running, onClick = { beginSelection() }) {
-                        Icon(Icons.Rounded.Checklist, if (drop) "多选退课" else "多选选课")
+                        Icon(Icons.Rounded.Checklist, if (drop) stringResource(Res.string.select_courses_to_drop) else stringResource(Res.string.select_courses_to_register))
                     }
                     current?.let { value ->
-                        IconButton(onClick = {
-                            backStack.add(CourseInstructionsRoute(StudySection("", fields(
-                                "批次" to value.overview.entrance.name,
-                                "学期" to value.overview.entrance.semester.toString(),
-                                "开放时间" to "${value.overview.entrance.startTime} 至 ${value.overview.entrance.endTime}",
-                                "注意事项" to value.overview.credits.note))))
-                        }) { Icon(Icons.Outlined.Info, "选课说明") }
+                        val instructions = StudySection("", fields(
+                            stringResource(Res.string.registration_round) to value.overview.entrance.name,
+                            stringResource(Res.string.semester) to value.overview.entrance.semester.toString(),
+                            stringResource(Res.string.registration_open_time) to stringResource(Res.string.date_range, value.overview.entrance.startTime, value.overview.entrance.endTime),
+                            stringResource(Res.string.important_notes) to value.overview.credits.note))
+                        IconButton(onClick = { backStack.add(CourseInstructionsRoute(instructions)) }) { Icon(Icons.Outlined.Info, stringResource(Res.string.registration_instructions)) }
                     }
-                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, "刷新") }
+                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) }
                     }
                 })
             if (current != null) {
-                StudyTabs(CourseSelectionTab.entries.map { it.label }, pager.currentPage, scrollable = true) { index -> fallbackScope.launch { pager.animateScrollToPage(index) } }
+                StudyTabs(CourseSelectionTab.entries.map { stringResource(it.label) }, pager.currentPage, scrollable = true) { index -> fallbackScope.launch { pager.animateScrollToPage(index) } }
             }
         }
     }, floatingActionButton = { if (tab != CourseSelectionTab.Timetable) BackToTopButton(gridState) }) { padding ->
@@ -236,7 +309,7 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                 CourseSelectionUiState.Loading -> LoadingContent(contentPadding = padding)
                 CourseSelectionUiState.NotLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) }, contentPadding = padding)
                 is CourseSelectionUiState.Error -> Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ErrorContent(value.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text("重试") }
+                    ErrorContent(value.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
                 }
                 is CourseSelectionUiState.Success -> HorizontalPager(pager, Modifier.fillMaxSize().padding(padding.withoutBottom()),
                     userScrollEnabled = pager.settledPage != CourseSelectionTab.Timetable.ordinal, verticalAlignment = Alignment.Top) { page ->
@@ -246,19 +319,19 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                         if (tab == CourseSelectionTab.Select) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    StudySearch(query, { query = it; searchGridState.requestScrollToItem(0) }, "搜索课程或教师", Modifier.weight(1f))
+                                    StudySearch(query, { query = it; searchGridState.requestScrollToItem(0) }, stringResource(Res.string.search_course_or_instructor), Modifier.weight(1f))
                                     FilledTonalIconButton(onClick = { backStack.add(CourseFiltersRoute(value.category, value.filters)) }) {
-                                        Icon(Icons.Rounded.Tune, "筛选课程")
+                                        Icon(Icons.Rounded.Tune, stringResource(Res.string.filter_courses))
                                     }
                                 }
-                                Text("${value.category.label} · ${value.filters.summary(value.category)}", style = MaterialTheme.typography.bodySmall,
+                                Text("${stringResource(value.category.label)} · ${value.filters.summary(value.category)}", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (tab == CourseSelectionTab.Favorites) StudySearch(favoriteQuery, { favoriteQuery = it; favoriteGridState.requestScrollToItem(0) },
-                            "搜索收藏的课程、教师或编号", Modifier.padding(16.dp))
+                            stringResource(Res.string.search_favorite_courses), Modifier.padding(16.dp))
                         if (tab == CourseSelectionTab.Selected) StudySearch(dropQuery, { dropQuery = it; selectedGridState.requestScrollToItem(0) },
-                            "搜索已选课程、教师或编号", Modifier.padding(16.dp))
+                            stringResource(Res.string.search_registered_courses), Modifier.padding(16.dp))
                         if (tab == CourseSelectionTab.Timetable) {
                             CourseSelectionTimetableContent(value, work, padding.calculateBottomPadding(), viewModel::loadTimetable)
                         } else if (tab == CourseSelectionTab.Credits) {
@@ -275,9 +348,9 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (records.isEmpty() && value.isSearching && tab == CourseSelectionTab.Select) LoadingContent()
                                 else if (records.isEmpty() && !(tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty())) EmptyContent(message = when {
-                                    tab == CourseSelectionTab.Selected -> if (dropQuery.isBlank()) "还没有已选课程" else "没有符合条件的已选课程"
-                                    tab == CourseSelectionTab.Favorites -> if (favoriteQuery.isBlank()) "还没有收藏课程" else "没有符合条件的收藏课程"
-                                    else -> "没有符合条件的课程"
+                                    tab == CourseSelectionTab.Selected -> if (dropQuery.isBlank()) stringResource(Res.string.no_registered_courses) else stringResource(Res.string.no_matching_registered_courses)
+                                    tab == CourseSelectionTab.Favorites -> if (favoriteQuery.isBlank()) stringResource(Res.string.no_favorite_courses) else stringResource(Res.string.no_matching_favorite_courses)
+                                    else -> stringResource(Res.string.no_matching_courses)
                                 })
                                 else LazyVerticalGrid(GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                                     Modifier.widthIn(max = 1100.dp).fillMaxSize(), state = gridState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 16.dp + padding.calculateBottomPadding()),
@@ -295,11 +368,11 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                             onAction = { performCourseAction(record.detail, workspace, backStack, feedbackScope, snackbar) })
                                     }
                                     if (tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty()) {
-                                        item(span = { GridItemSpan(maxLineSpan) }) { Text("历史收藏", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(Res.string.favorite_history), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                         items(work.archived, key = { "${it.scope.key}:${it.favorite.course.id}" }) { ArchivedFavoriteCard(it) }
                                     }
                                     if (tab == CourseSelectionTab.Select && value.hasMore) item(span = { GridItemSpan(maxLineSpan) }) {
-                                        if (value.appendError) TextButton(onClick = { viewModel.search(query, append = true) }, modifier = Modifier.fillMaxWidth()) { Text("加载失败，重试") }
+                                        if (value.appendError) TextButton(onClick = { viewModel.search(query, append = true) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.load_again)) }
                                         else if (value.isSearching) Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { PomLoadingIndicator(size = InlineLoadingIndicatorSize) }
                                         else Spacer(Modifier.height(1.dp))
                                     }
@@ -315,23 +388,24 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
 
 @Composable
 internal fun CourseInstructionsSheet(route: CourseInstructionsRoute) {
+    val language = LocalAppLanguage.current
     val backStack = LocalBackStack.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("选课说明", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.registration_instructions), style = MaterialTheme.typography.titleLarge)
         val workspace = org.koin.compose.koinInject<CourseSelectionWorkspace>()
         val work by workspace.state.collectAsState()
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("填报志愿", style = MaterialTheme.typography.titleMedium)
-                    Text("抽签轮次开启，先选先得轮次关闭。提交志愿后由学校统一处理结果。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.rank_course_preferences), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.lottery_round_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
                 Switch(work.preferenceMode, { checked -> scope.launch {
                     try { workspace.setPreferenceMode(checked) }
                     catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (failure: Exception) { workspace.showError(failure.message ?: "保存失败，请重试。") }
+                    catch (failure: Exception) { workspace.showError(failure.message ?: language.text(Res.string.otp_save_failed)) }
                 } }, enabled = !work.running && work.key.isNotEmpty())
             }
         }
@@ -344,6 +418,7 @@ internal fun CourseInstructionsSheet(route: CourseInstructionsRoute) {
 private fun SelectionCourseCard(record: StudyRecord, index: Int, workspace: CourseSelectionWorkspace, enabled: Boolean,
     favoriteSource: Pair<SelectableCourse, CourseSelectCategory>?, selecting: Boolean, canSelect: Boolean,
     onStartSelection: () -> Unit, onToggleSelection: () -> Unit, onDetail: () -> Unit, onAction: () -> Unit) {
+    val language = LocalAppLanguage.current
     val action = record.detail.action
     val selected = LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.id
     val work by workspace.state.collectAsState()
@@ -364,7 +439,7 @@ private fun SelectionCourseCard(record: StudyRecord, index: Int, workspace: Cour
                 if (selecting) Checkbox(checked = queued, onCheckedChange = if (canSelect) { { onToggleSelection() } } else null, enabled = canSelect && enabled)
                 else if (action != null && LocalDensity.current.fontScale <= 1.3f) {
                     FilledTonalButton(onClick = onAction, enabled = enabled, colors = courseActionColors(action.drop), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text(if (action.drop) "退课" else if (work.preferenceMode) "提交志愿" else "选课")
+                        Text(if (action.drop) stringResource(Res.string.drop_course) else if (work.preferenceMode) stringResource(Res.string.submit_preferences) else stringResource(Res.string.select_course))
                     }
                 }
             }
@@ -380,12 +455,12 @@ private fun SelectionCourseCard(record: StudyRecord, index: Int, workspace: Cour
                         scope.launch {
                             try { workspace.toggleFavorite(course, category.name) }
                             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                            catch (failure: Exception) { snackbar.showSnackbar(failure.message ?: "收藏失败，请重试。") }
+                            catch (failure: Exception) { snackbar.showSnackbar(failure.message ?: language.text(Res.string.favorite_failed)) }
                         }
-                    }) { Icon(if (work.favorites.any { it.course.id == course.id }) Icons.Rounded.Star else Icons.Outlined.StarBorder, "收藏 ${course.name}") }
+                    }) { Icon(if (work.favorites.any { it.course.id == course.id }) Icons.Rounded.Star else Icons.Outlined.StarBorder, stringResource(Res.string.favorite_course, course.name)) }
                 }
             }
-            if (!selecting && action != null && LocalDensity.current.fontScale > 1.3f) FilledTonalButton(onClick = onAction, enabled = enabled, colors = courseActionColors(action.drop)) { Text(if (action.drop) "退课" else if (work.preferenceMode) "提交志愿" else "选课") }
+            if (!selecting && action != null && LocalDensity.current.fontScale > 1.3f) FilledTonalButton(onClick = onAction, enabled = enabled, colors = courseActionColors(action.drop)) { Text(if (action.drop) stringResource(Res.string.drop_course) else if (work.preferenceMode) stringResource(Res.string.submit_preferences) else stringResource(Res.string.select_course)) }
         }
     }
 }
@@ -401,7 +476,7 @@ internal fun SelectableCourse.record(category: CourseSelectCategory, preferenceM
             listOf(StudySection("上课安排", fields("上课时间" to schedule, "教室" to classroom,
                 "校区" to when (campusId) { "1" -> "佛山校区"; "2" -> "广州校区"; else -> campusId }, "选课状态" to status,
                 "冲突说明" to conflictDescription)), StudySection("课程信息", fields("课程编号" to courseId,
-                "课程分类" to category.label, "开课学院" to department, "总学时" to totalHours.toString(), "备注" to note))),
+                "课程分类" to category.rawLabel, "开课学院" to department, "总学时" to totalHours.toString(), "备注" to note))),
             action = if (isSelected || (isOpenForSelection && !isDeleted && (preferenceMode || remaining > 0))) StudyAction(id, name, category.name, drop = isSelected, courseCode = courseId, credits = credits, teacher = teacher) else null))
 }
 internal fun SelectedCourse.record(): StudyRecord {
@@ -413,6 +488,7 @@ internal fun SelectedCourse.record(): StudyRecord {
 
 @Composable
 internal fun CourseOperationDialog(route: CourseOperationRoute) {
+    val language = LocalAppLanguage.current
     val restoredStack = LocalBackStack.current
     // 旧版本保存的选课确认页或缺少账号作用域的操作不能作为退课执行。
     if (route.operation != CourseOperation.Drop || route.ownerKey.isEmpty()) {
@@ -429,10 +505,10 @@ internal fun CourseOperationDialog(route: CourseOperationRoute) {
         StudyDetailRoute(route.courseId, route.courseName, route.summary))) }
     AlertDialog(onDismissRequest = { if (!work.running) backStack.removeLastOrNull() },
         properties = DialogProperties(dismissOnBackPress = !work.running, dismissOnClickOutside = !work.running),
-        title = { Text(if (items.size > 1) "确认退选 ${items.size} 门课程" else "确认退课") },
+        title = { Text(if (items.size > 1) stringResource(Res.string.confirm_drop_multiple_courses, items.size) else stringResource(Res.string.confirm_drop_course)) },
         text = {
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("退课后名额会释放，可能无法重新选回。请确认后再退课。", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.drop_courses_warning), style = MaterialTheme.typography.bodyMedium)
                 items.forEach { item ->
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -442,7 +518,7 @@ internal fun CourseOperationDialog(route: CourseOperationRoute) {
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (work.running) Text("正在退课 ${work.completed} / ${work.total}", style = MaterialTheme.typography.bodyMedium)
+                if (work.running) Text(stringResource(Res.string.dropping_courses, work.completed, work.total), style = MaterialTheme.typography.bodyMedium)
             }
         },
         confirmButton = {
@@ -458,13 +534,13 @@ internal fun CourseOperationDialog(route: CourseOperationRoute) {
                                 snackbar.showSnackbar(report.message)
                             } else error = report.results.joinToString("\n") { "${it.item.name}：${it.message}" }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (failure: Exception) { error = failure.message ?: "退课失败，请重试。" }
+                        catch (failure: Exception) { error = failure.message ?: language.text(Res.string.drop_courses_failed) }
                     }
                 }) {
                 if (work.running) { PomLoadingIndicator(size = InlineLoadingIndicatorSize); Spacer(Modifier.width(8.dp)) }
-                Text(if (work.running) "处理中" else "确认退课")
+                Text(if (work.running) stringResource(Res.string.processing) else stringResource(Res.string.confirm_drop_course))
             }
         }, dismissButton = {
-            TextButton(onClick = { backStack.removeLastOrNull() }, enabled = !work.running) { Text("保留课程") }
+            TextButton(onClick = { backStack.removeLastOrNull() }, enabled = !work.running) { Text(stringResource(Res.string.keep_courses)) }
         })
 }

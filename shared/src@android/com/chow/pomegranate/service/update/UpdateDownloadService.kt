@@ -37,7 +37,11 @@ private fun updateDownloadClient() = HttpClient(OkHttp) {
     }
 }
 
-internal class AndroidUpdateTransfer(val download: PendingUpdateDownload) {
+internal class AndroidUpdateTransfer(
+    val download: PendingUpdateDownload,
+    val channelName: String,
+    val notificationTitle: String,
+) {
     val progress = MutableStateFlow(UpdateDownloadProgress())
     val result = CompletableDeferred<Path>()
     var job: Job? = null
@@ -61,11 +65,12 @@ internal class UpdateDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "应用更新", NotificationManager.IMPORTANCE_LOW))
         val transfer = AndroidUpdateTransfer.active
+        val appName = applicationInfo.loadLabel(packageManager).toString()
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, transfer?.channelName ?: appName, NotificationManager.IMPORTANCE_LOW))
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("正在下载小石榴更新")
+            .setContentTitle(transfer?.notificationTitle ?: appName)
             .setContentText(transfer?.download?.update?.release?.tag)
             .setOnlyAlertOnce(true)
             .setOngoing(true)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
@@ -94,7 +95,7 @@ fun ModulesScreen() {
 @Composable
 private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val backStack = LocalBackStack.current
-    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    val minTileWidth = 76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val tools = listOf(Module.OTP, Module.EmergencyContact, Module.UsefulWebsites)
     val academic = listOf(
         listOf(Module.ExamSchedule, Module.CET),
@@ -111,7 +112,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     Scaffold { innerPadding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(76.dp * fontScale),
+                columns = GridCells.Adaptive(minTileWidth),
                 modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -137,7 +138,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                 }) { group ->
                     if (group.size == 1) ModuleItem(group.single(), onClick = { open(group.single()) },
                         wide = group.single() == Module.CourseSelection)
-                    else ConnectedModules(group, open)
+                    else ConnectedModules(group, minTileWidth, open)
                 }
             }
         }
@@ -149,22 +150,31 @@ private enum class ModuleConnection { Single, Leading, Middle, Trailing }
 /** 使用 Material3 连接式按钮组的形状与间距 token，外侧圆角、内侧连接。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectedModules(modules: List<Module>, onOpen: (Module) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        modules.forEachIndexed { index, module ->
-            ModuleItem(
-                module = module,
-                onClick = { onOpen(module) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                connection = when (index) {
-                    0 -> ModuleConnection.Leading
-                    modules.lastIndex -> ModuleConnection.Trailing
-                    else -> ModuleConnection.Middle
-                },
-            )
+private fun ConnectedModules(modules: List<Module>, minTileWidth: Dp, onOpen: (Module) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
+        val columns = ((maxWidth + spacing) / (minTileWidth + spacing)).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            modules.chunked(columns).forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    row.forEachIndexed { index, module ->
+                        ModuleItem(
+                            module = module,
+                            onClick = { onOpen(module) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            connection = when {
+                                row.size == 1 -> ModuleConnection.Single
+                                index == 0 -> ModuleConnection.Leading
+                                index == row.lastIndex -> ModuleConnection.Trailing
+                                else -> ModuleConnection.Middle
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -211,8 +221,7 @@ private fun ModuleItem(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 badge()
-                Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge)
             }
         } else {
             Column(
@@ -222,7 +231,7 @@ private fun ModuleItem(
             ) {
                 badge()
                 Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    textAlign = TextAlign.Center)
             }
         }
     }

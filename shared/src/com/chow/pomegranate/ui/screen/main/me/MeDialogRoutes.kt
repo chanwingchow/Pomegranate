@@ -6,6 +6,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.avatar
+import com.chow.pomegranate.avatar_changed
+import com.chow.pomegranate.avatar_restored
+import com.chow.pomegranate.avatar_stays_on_device
+import com.chow.pomegranate.change_avatar
+import com.chow.pomegranate.restore_default_avatar
 import com.chow.pomegranate.ui.component.LocalAppCoroutineScope
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
@@ -14,6 +21,7 @@ import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable data class ThemeColorRoute(val initialHex: String? = null) : NavKey
@@ -51,6 +59,8 @@ private fun ThemeColorDestination(route: ThemeColorRoute, viewModel: MeViewModel
 private fun AvatarActionsDestination(viewModel: MeViewModel = koinViewModel()) {
     val backStack = LocalBackStack.current
     val avatar by viewModel.avatarUri.collectAsState()
+    val restoredMessage = stringResource(Res.string.avatar_restored)
+    val changedMessage = stringResource(Res.string.avatar_changed)
     val snackbar = LocalSnackbarHostState.current
     val fallback = rememberCoroutineScope()
     val feedback = LocalAppCoroutineScope.current ?: fallback
@@ -62,7 +72,7 @@ private fun AvatarActionsDestination(viewModel: MeViewModel = koinViewModel()) {
             saving = false
             if (failure == null) {
                 backStack.removeLastOrNull()
-                feedback.launch { snackbar.showSnackbar(if (uri == null) "已恢复默认头像。" else "头像已更新。") }
+                feedback.launch { snackbar.showSnackbar(if (uri == null) restoredMessage else changedMessage) }
             } else error = failure.message
         }
     }
@@ -73,8 +83,8 @@ private fun AvatarActionsDestination(viewModel: MeViewModel = koinViewModel()) {
             is AvatarPickResult.Unavailable -> error = result.message
         }
     }
-    AlertDialog(onDismissRequest = { if (!saving) backStack.removeLastOrNull() }, title = { Text("头像") },
-        text = { Column { Text("仅修改本机头像，不会同步到学校账号。"); error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
-        confirmButton = { TextButton(onClick = picker, enabled = !saving) { Text("更换头像") } },
-        dismissButton = { if (avatar != null) TextButton(onClick = { save(null) }, enabled = !saving) { Text("恢复默认头像") } })
+    AlertDialog(onDismissRequest = { if (!saving) backStack.removeLastOrNull() }, title = { Text(stringResource(Res.string.avatar)) },
+        text = { Column { Text(stringResource(Res.string.avatar_stays_on_device)); error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+        confirmButton = { TextButton(onClick = picker, enabled = !saving) { Text(stringResource(Res.string.change_avatar)) } },
+        dismissButton = { if (avatar != null) TextButton(onClick = { save(null) }, enabled = !saving) { Text(stringResource(Res.string.restore_default_avatar)) } })
 }
