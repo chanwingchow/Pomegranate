@@ -80,6 +80,8 @@ class DemoModeIntegrationTest {
                 val semester = Semester.now()
                 assertTrue(academic.enrollment.getExemption(semester).items.isNotEmpty())
                 assertTrue(academic.academic.getAcademicAlert().items.isNotEmpty())
+                val report = academic.academic.getGraduationAudit().items.single().reportUrlString
+                assertTrue(academic.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-"))
                 val courses = koin.get<CourseSelectionRepository>()
                 val course = courses.search("人工智能").single()
                 assertTrue(courses.select(course.id).isSuccess)

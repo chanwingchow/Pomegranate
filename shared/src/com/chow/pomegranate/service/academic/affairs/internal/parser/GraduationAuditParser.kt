@@ -42,19 +42,21 @@ internal object GraduationAuditParser {
         for (rowIndex in 1..rowLastIndex) {
             val tr = tbody.child(rowIndex)
 
-            val urlString = insetJavaScriptUrlRegex.find(tr.child(8).child(0).attr("href"))!!
-                .groupValues[1]
+            if (tr.childrenSize() < 8) continue
+            val href = tr.children().getOrNull(8)?.selectFirst("a[href]")?.attr("href").orEmpty()
+            val urlString = insetJavaScriptUrlRegex.find(href)?.groupValues?.get(1)
+                ?: href.takeUnless { it.startsWith("javascript:", ignoreCase = true) || it.startsWith("#") }.orEmpty()
 
             items += GraduationAuditItem(
                 year = tr.child(0).text(),
                 batchName = tr.child(1).text(),
                 category = tr.child(2).text(),
                 enrollmentMethod = tr.child(3).text(),
-                degreeGpa = tr.child(4).text().toDouble(),
+                degreeGpa = tr.child(4).text().toDoubleOrNull(),
                 completionRate = tr.child(5).text(),
                 enrollmentRate = tr.child(6).text(),
                 note = tr.child(7).text().ifBlank { null },
-                reportUrlString = resolveUrl(urlString, lazyRequestUrl = lazyRequestUrl),
+                reportUrlString = if (urlString.isBlank()) "" else resolveUrl(urlString, lazyRequestUrl = lazyRequestUrl),
             )
         }
 

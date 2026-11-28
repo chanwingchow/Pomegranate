@@ -29,7 +29,7 @@ data class GraduationAuditItem(
     val batchName: String,
     val category: String,
     val enrollmentMethod: String,
-    val degreeGpa: Double,
+    val degreeGpa: Double?,
     val completionRate: String,
     val enrollmentRate: String,
     val note: String?,

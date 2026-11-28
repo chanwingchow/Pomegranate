@@ -28,6 +28,7 @@ import com.chow.pomegranate.emergency_contact
 import com.chow.pomegranate.exam_schedule
 import com.chow.pomegranate.exemption
 import com.chow.pomegranate.extracurricular
+import com.chow.pomegranate.graduation_audit
 import com.chow.pomegranate.otp
 import com.chow.pomegranate.teachers
 import com.chow.pomegranate.transcript
@@ -120,6 +121,12 @@ enum class Module(
     AcademicProgress(
         label = Res.string.academic_progress,
         icon = Icons.AutoMirrored.TwoTone.TrendingUp,
+    ),
+
+    /** 毕业审核 */
+    GraduationAudit(
+        label = Res.string.graduation_audit,
+        icon = Icons.TwoTone.School,
     ),
 
     /** 学业预警 */

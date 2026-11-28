@@ -19,7 +19,7 @@ internal object GraduationAuditBatchParser {
     ): List<GraduationAuditBatch> = withContext(Dispatchers.Default) {
         val document = Ksoup.parse(html)
 
-        val select = document.getElementById("bybm")!!
+        val select = document.getElementById("bybm") ?: return@withContext emptyList()
 
         // 毕业审核批次
         val batches = mutableListOf<GraduationAuditBatch>()

@@ -79,9 +79,16 @@ internal class AcademicImpl(
 
         // 毕业审核批次
         val batches = GraduationAuditBatchParser.parse(batchHtml)
+            .filter { it.id.isNotBlank() && it.id != "-1" && "请选择" !in it.name }
             .sortedByDescending { it.name }
-
-        val batch = batches[if (isPrimary) 1 else 0]
+        val minorBatches = batches.filter { "辅修" in it.name || "双学位" in it.name }
+        val primaryBatches = (batches - minorBatches.toSet()).filter { "主修" in it.name }
+        val batch = when {
+            primaryBatches.isNotEmpty() || minorBatches.isNotEmpty() ->
+                if (isPrimary) (batches - minorBatches.toSet()).firstOrNull() else minorBatches.firstOrNull()
+            batches.size == 1 -> batches.first().takeIf { isPrimary }
+            else -> batches.getOrNull(if (isPrimary) 1 else 0)
+        } ?: return GraduationAudit(userId.value!!, emptyList())
 
         val response = httpClient.submitForm(
             "/jsxsd/bygl/bybmcz.do",
