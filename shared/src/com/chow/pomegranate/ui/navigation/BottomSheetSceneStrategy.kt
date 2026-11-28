@@ -15,17 +15,26 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 
 /** 将标记的导航目的地呈现为 Material3 底部弹层，保留下面的列表场景。 */
-class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
+class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>? = null) : SceneStrategy<T> {
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
         val entry = entries.lastOrNull() ?: return null
-        if (entry.metadata[BottomSheetMetadata] != true) return null
+        val presentation = entry.metadata[BottomSheetMetadata] as? Presentation ?: return null
+        if (presentation == Presentation.ListDetail) {
+            listDetail?.let { strategy ->
+                with(strategy) { calculateScene(entries) }?.let { return it }
+            }
+        }
         return BottomSheetScene(entry, entries.dropLast(1), onBack)
     }
+
+    private enum class Presentation { Sheet, ListDetail }
 
     companion object {
         private const val BottomSheetMetadata = "pomegranate.bottomSheet"
 
-        fun bottomSheet(): Map<String, Any> = mapOf(BottomSheetMetadata to true)
+        fun bottomSheet(): Map<String, Any> = mapOf(BottomSheetMetadata to Presentation.Sheet)
+
+        fun adaptiveDetail(): Map<String, Any> = mapOf(BottomSheetMetadata to Presentation.ListDetail)
     }
 }
 

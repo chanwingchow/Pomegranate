@@ -3,6 +3,8 @@ package com.chow.pomegranate.repository
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.*
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
+import com.chow.pomegranate.service.extracurricular.model.EventState
+import com.chow.pomegranate.service.extracurricular.model.IBasicEvent
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.*
 import kotlinx.datetime.TimeZone
@@ -63,15 +65,7 @@ class StudyCatalogRepository(
                         "奖励分数" to grade.awardScore?.let(::credit), "分数上限" to credit(grade.totalScore),
                         "学期最低分数" to grade.termMinScore?.let(::credit))))))
             })
-            1 -> StudyGroup("活动", extracurricular.activity.getEvents().map { event ->
-                val id = "extracurricular:event:${event.id}"
-                StudyRecord(id, event.name, supporting = "${dateTime(event.startTime)} · ${if (event.isOnline) "线上" else "线下"}",
-                    tags = listOf(StudyRecordTag(event.category), StudyRecordTag("${credit(event.score)} 分", isScore = true)),
-                    imageUrl = event.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                        com.chow.pomegranate.service.utils.resolveUrl(url) { io.ktor.http.Url("http://2ketang.gdufe.edu.cn/") }
-                    },
-                    detail = StudyDetailRoute(id, event.name, event.organizer, eventId = event.id))
-            })
+            1 -> StudyGroup("活动", extracurricular.activity.getEvents().map { event -> event.toStudyRecord() })
             else -> StudyGroup("记录", extracurricular.achievement.getTranscriptLogs().items.mapIndexed { index, log ->
                 val id = "extracurricular:log:$index"
                 StudyRecord(id, log.displayName, supporting = dateTime(log.time),
@@ -81,6 +75,26 @@ class StudyCatalogRepository(
             })
         }))
         AcademicFeature.CourseSelection -> error("选课使用独立流程")
+    }
+
+    suspend fun myEvents(state: EventState): List<StudyRecord> =
+        extracurricular.activity.getMyEvents(state).distinctBy { it.id }.map { event ->
+            event.toStudyRecord(subtitle = event.auditNote.orEmpty())
+        }
+
+    private fun IBasicEvent.toStudyRecord(subtitle: String = ""): StudyRecord {
+        val recordId = "extracurricular:event:$id"
+        return StudyRecord(
+            id = recordId,
+            title = name,
+            subtitle = subtitle,
+            supporting = "${dateTime(startTime)} · ${if (isOnline) "线上" else "线下"}",
+            tags = listOf(StudyRecordTag(category), StudyRecordTag("${credit(score)} 分", isScore = true)),
+            imageUrl = imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                com.chow.pomegranate.service.utils.resolveUrl(url) { io.ktor.http.Url("http://2ketang.gdufe.edu.cn/") }
+            },
+            detail = StudyDetailRoute(recordId, name, organizer, eventId = id),
+        )
     }
 
     suspend fun teacher(id: String): List<StudySection> = academic.enrollment.getTeacher(id).let { teacher ->

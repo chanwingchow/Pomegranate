@@ -43,8 +43,12 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
             actions = { IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, "刷新") } })
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(3) { index ->
-                FilterChip(filter == index, onClick = { filter = index }, label = { Text(listOf("全部", "待考", "已结束")[index]) },
-                    leadingIcon = { if (filter == index) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) })
+                FilterChip(
+                    selected = filter == index,
+                    onClick = { filter = index },
+                    label = { Text(listOf("全部", "待考", "已结束")[index]) },
+                    leadingIcon = if (filter == index) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
+                )
             }
         }
     } },

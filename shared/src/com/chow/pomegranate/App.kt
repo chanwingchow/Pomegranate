@@ -83,6 +83,7 @@ import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
+import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
 import com.chow.pomegranate.ui.screen.feature.CourseBasketRoute
 import com.chow.pomegranate.ui.screen.feature.CourseFiltersRoute
 import com.chow.pomegranate.ui.screen.feature.CourseInstructionsRoute
@@ -209,6 +210,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(AcademicAlertRoute::class)
             subclass(GraduationAuditRoute::class)
             subclass(GraduationReportRoute::class)
+            subclass(MyEventsRoute::class)
             subclass(AcademicProgramRoute::class)
             subclass(StudyDetailRoute::class)
             subclass(AdaptiveStudyDetailRoute::class)
@@ -271,9 +273,9 @@ fun App(
             val timetableSceneStrategy = rememberTimetableCourseSceneStrategy()
             val dialogSceneStrategy = remember { DialogSceneStrategy<NavKey>() }
             val alertDialogSceneStrategy = remember { AlertDialogSceneStrategy<NavKey>() }
-            val bottomSheetSceneStrategy = remember { BottomSheetSceneStrategy<NavKey>() }
             // 列表-详情自适应：宽屏并排，窄屏单栏
             val listDetailSceneStrategy = rememberListDetailSceneStrategy<NavKey>()
+            val bottomSheetSceneStrategy = remember(listDetailSceneStrategy) { BottomSheetSceneStrategy(listDetailSceneStrategy) }
             val dialogListDetailSceneStrategy = remember(listDetailSceneStrategy) { DialogListDetailSceneStrategy(listDetailSceneStrategy) }
             val overviewSceneStrategy = remember { FullWidthOverviewSceneStrategy<NavKey>() }
 

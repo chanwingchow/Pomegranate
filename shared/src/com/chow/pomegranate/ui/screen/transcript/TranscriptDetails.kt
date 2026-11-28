@@ -16,24 +16,29 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.scene.*
 import com.chow.pomegranate.repository.credit
 import com.chow.pomegranate.repository.fields
 import com.chow.pomegranate.service.academic.affairs.model.LevelGrade
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
-import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.DialogListDetailSceneStrategy
+import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class TranscriptDetailRoute(val detail: StudyDetailRoute, val score: String, val failed: Boolean = false) : NavKey
+internal data class TranscriptDetailRoute(val detail: StudyDetailRoute, val score: String, val failed: Boolean = false) : NavKey {
+    val isLevelGrade: Boolean get() = detail.id.startsWith("level:")
+}
 @Serializable
 internal data class TranscriptOverviewRoute(val description: String) : NavKey
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 internal fun EntryProviderScope<NavKey>.transcriptDetailEntries() {
-    entry<TranscriptDetailRoute>(metadata = ListDetailSceneStrategy.detailPane(sceneKey = "transcript") + DialogListDetailSceneStrategy.metadata()) { TranscriptDetail(it) }
+    val detailPane = ListDetailSceneStrategy.detailPane(sceneKey = "transcript")
+    entry<TranscriptDetailRoute>(metadata = { route ->
+        detailPane + if (route.isLevelGrade) DialogListDetailSceneStrategy.metadata() else BottomSheetSceneStrategy.adaptiveDetail()
+    }) { TranscriptDetail(it) }
     entry<TranscriptOverviewRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { route ->
         val backStack = LocalBackStack.current
         // 接口概览为一段原始描述，不拆成指标卡片。
@@ -72,7 +77,7 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
         LazyColumn(modifier, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (detail.id.startsWith("level:")) detail.title else courseNameText(detail.title), style = MaterialTheme.typography.titleLarge)
+                    Text(if (route.isLevelGrade) detail.title else courseNameText(detail.title), style = MaterialTheme.typography.titleLarge)
                     Text(detail.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -82,7 +87,7 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (detail.id.startsWith("level:")) "考试成绩" else "总评成绩", style = MaterialTheme.typography.labelLarge)
+                            Text(if (route.isLevelGrade) "考试成绩" else "总评成绩", style = MaterialTheme.typography.labelLarge)
                             if (route.failed) Text("未通过", style = MaterialTheme.typography.labelLarge)
                         }
                         Text(route.score, Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.headlineMedium)
@@ -100,12 +105,26 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             content(Modifier.widthIn(max = 800.dp).fillMaxSize(), padding + PaddingValues(20.dp))
         }
-    }
-    else {
+    } else if (route.isLevelGrade) {
         val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .86f }
-        Surface(Modifier.padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 560.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(
+            Modifier.padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 560.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             content(Modifier.fillMaxWidth().heightIn(max = maxHeight), PaddingValues(24.dp))
+        }
+    } else {
+        val maxHeight = with(LocalDensity.current) {
+            (LocalWindowInfo.current.containerSize.height.toDp() * 0.6f).coerceAtMost(440.dp)
+        }
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+            Text("成绩详情", Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge)
+            content(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                PaddingValues(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
+            )
         }
     }
 }

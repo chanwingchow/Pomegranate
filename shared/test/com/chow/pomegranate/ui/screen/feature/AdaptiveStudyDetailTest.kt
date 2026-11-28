@@ -2,18 +2,38 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.*
 import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
+import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.*
+import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.DialogListDetailSceneStrategy
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class AdaptiveStudyDetailTest {
+    @Test fun bothEventListsOpenTheSameBottomSheetScene() = runTest {
+        val repository = StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
+        val events = repository.load(AcademicFeature.Extracurricular, Semester.now(), tab = 1).groups.single().records
+        val myEvents = repository.myEvents(EventState.Enrolled)
+        val provider = entryProvider<NavKey> { academicFeatureEntries() }
+        val scope = SceneStrategyScope<NavKey>()
+        for (record in listOf(events.first(), myEvents.first())) {
+            val stack = mutableListOf<NavKey>(ExtracurricularRoute)
+            stack.openAdaptiveStudyDetail(record.detail)
+            val (list, detail) = stack.map(provider)
+            val scene = with(BottomSheetSceneStrategy<NavKey>()) { scope.calculateScene(listOf(list, detail)) }
+            assertIs<OverlayScene<NavKey>>(scene)
+            assertEquals(listOf(list), scene.overlaidEntries)
+            assertSame(detail, scene.entries.single())
+        }
+    }
+
     @Test fun planSnapshotRestoresAllCourseFieldsAndSwitchingCoursesReplacesOnlyDetail() = runTest {
         val catalog = StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
             .load(AcademicFeature.AcademicPlan, Semester.now())

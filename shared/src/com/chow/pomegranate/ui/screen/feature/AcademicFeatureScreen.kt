@@ -59,6 +59,7 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<CourseFiltersRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { CourseFiltersSheet(it) }
     entry<CourseInstructionsRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { CourseInstructionsSheet(it) }
     entry<ExtracurricularRoute>(metadata = listMetadata) { StudyCatalogScreen("第二课堂", AcademicFeature.Extracurricular) }
+    entry<MyEventsRoute>(metadata = listMetadata) { StudyCatalogScreen("第二课堂", AcademicFeature.Extracurricular, initialTab = MY_EVENTS_TAB) }
     entry<TeacherSearchRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers, initialQuery = it.query) }
     entry<TeachersRoute>(metadata = listMetadata) { StudyCatalogScreen("教师信息", AcademicFeature.Teachers) }
     entry<CourseTimetableRoute>(metadata = listMetadata) { StudyCatalogScreen("全校课表", AcademicFeature.CourseTimetable) }
@@ -68,7 +69,10 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<GraduationReportRoute> { GraduationReportScreen(it) }
     entry<ExemptionRoute> { ExemptionScreen() }
     entry<AcademicProgressRoute>(metadata = listMetadata) { StudyCatalogScreen("学业进度", AcademicFeature.AcademicProgress) }
-    entry<AdaptiveStudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()) { AdaptiveStudyDetailScreen(it) }
+    entry<AdaptiveStudyDetailRoute>(metadata = { route ->
+        if (route.detail.eventId != null) BottomSheetSceneStrategy.bottomSheet()
+        else ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()
+    }) { AdaptiveStudyDetailScreen(it) }
     entry<StudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) { StudyDetailScreen(it) }
     entry<FeatureDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         StudyDetailScreen(StudyDetailRoute("legacy:${it.title}", it.title,
@@ -76,8 +80,13 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     }
 }
 
+private const val MY_EVENTS_TAB = 3
+
 @Composable
-private fun StudyCatalogScreen(title: String, feature: AcademicFeature, viewModel: StudyCatalogViewModel = koinViewModel(), initialQuery: String = "") {
+private fun StudyCatalogScreen(
+    title: String, feature: AcademicFeature, viewModel: StudyCatalogViewModel = koinViewModel(),
+    initialQuery: String = "", initialTab: Int = 0,
+) {
     val backStack = LocalBackStack.current
     val state by viewModel.state.collectAsState()
     val tabStates by viewModel.tabStates.collectAsState()
@@ -98,8 +107,11 @@ private fun StudyCatalogScreen(title: String, feature: AcademicFeature, viewMode
         state.catalog?.schoolTimetable?.let { source -> source.toStudyCatalog(source.courses.filterSchoolTimetable(query, schoolFilters, classroomRules, courseNames)) }
     }
     val groups = (schoolCatalog ?: state.catalog)?.groups.orEmpty()
-    val labels = if (feature == AcademicFeature.Extracurricular) listOf("成绩", "活动", "记录") else groups.map { it.title }
-    val pager = rememberPagerState { labels.size.coerceAtLeast(1) }
+    val labels = if (feature == AcademicFeature.Extracurricular) listOf("成绩", "活动", "记录", "我的活动") else groups.map { it.title }
+    val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
+    val isMyEventsPage = feature == AcademicFeature.Extracurricular && pager.currentPage == MY_EVENTS_TAB
+    var myEventsRefresh by remember { mutableIntStateOf(0) }
+    val refreshMyEvents: () -> Unit = { myEventsRefresh++ }
     val scope = rememberCoroutineScope()
     // Map 仅供回顶按钮引用当前页面；实际位置交给各页的 rememberLazyGridState 保存。
     val gridStates = remember { mutableStateMapOf<Int, LazyGridState>() }
@@ -117,8 +129,16 @@ private fun StudyCatalogScreen(title: String, feature: AcademicFeature, viewMode
             viewModel.load(feature, semester = com.chow.pomegranate.service.foundation.Semester.parse(result.semester))
         }
     }
+    var previousExtracurricularPage by rememberSaveable { mutableIntStateOf(pager.settledPage) }
     LaunchedEffect(pager.settledPage) {
-        if (feature == AcademicFeature.Extracurricular) viewModel.selectTab(pager.settledPage)
+        if (feature == AcademicFeature.Extracurricular) {
+            if (previousExtracurricularPage != pager.settledPage &&
+                backStack.lastOrNull().studyDetailRoute()?.id?.startsWith("extracurricular:") == true) {
+                backStack.removeLastOrNull()
+            }
+            previousExtracurricularPage = pager.settledPage
+            if (pager.settledPage != MY_EVENTS_TAB) viewModel.selectTab(pager.settledPage)
+        }
     }
     LaunchedEffect(gridState, remoteSearch, state.catalog, state.loading, state.refreshing, state.loadingMore, state.error) {
         if (gridState == null || !remoteSearch || state.loading || state.refreshing || state.loadingMore || state.error != null || state.catalog?.hasMore != true) return@LaunchedEffect
@@ -146,16 +166,16 @@ private fun StudyCatalogScreen(title: String, feature: AcademicFeature, viewMode
                         IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) { Icon(Icons.Rounded.CalendarMonth, "切换学期") }
                         IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) { Icon(Icons.Rounded.Storage, "管理本地课表") }
                     }
-                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Rounded.Refresh, "刷新") }
+                    AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
                 })
             if (labels.size > 1) {
-                StudyTabs(labels, pager.currentPage, scrollable = feature == AcademicFeature.AcademicPlan) { i ->
+                StudyTabs(labels, pager.currentPage, scrollable = feature == AcademicFeature.AcademicPlan || feature == AcademicFeature.Extracurricular) { i ->
                     scope.launch { pager.animateScrollToPage(i) }
                 }
             }
         }
     }, floatingActionButton = { gridState?.let { BackToTopButton(it) } }) { padding ->
-        PomPullToRefreshBox(state.refreshing, viewModel::refresh, contentPadding = padding, enabled = state.catalog != null) {
+        PomPullToRefreshBox(state.refreshing && !isMyEventsPage, viewModel::refresh, contentPadding = padding, enabled = state.catalog != null && !isMyEventsPage) {
             Column(Modifier.fillMaxSize().padding(padding.withoutBottom())) {
                 if (feature != AcademicFeature.AcademicProgress && feature != AcademicFeature.Extracurricular) {
                     StudySearch(query, {
@@ -199,6 +219,10 @@ private fun StudyCatalogScreen(title: String, feature: AcademicFeature, viewMode
                     DisposableEffect(page, pageGridState) {
                         gridStates[page] = pageGridState
                         onDispose { if (gridStates[page] === pageGridState) gridStates.remove(page) }
+                    }
+                    if (feature == AcademicFeature.Extracurricular && page == MY_EVENTS_TAB) {
+                        MyEventsContent(pageGridState, myEventsRefresh, refreshMyEvents, padding.calculateBottomPadding())
+                        return@HorizontalPager
                     }
                     when {
                         pageState.notLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(if (feature == AcademicFeature.Extracurricular) SecondClassLoginRoute else LoginRoute) })

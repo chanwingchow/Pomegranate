@@ -55,7 +55,17 @@ internal fun AdaptiveStudyDetailScreen(route: AdaptiveStudyDetailRoute, viewMode
             }
         }
     }
-    if (isStudyTwoPane()) Scaffold(topBar = {
+    if (detail.eventId != null) {
+        val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .75f }
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+            Text(detailLabel, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge)
+            content(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                PaddingValues(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
+            )
+        }
+    } else if (isStudyTwoPane()) Scaffold(topBar = {
         PomTopAppBar(title = { Text(detailLabel) }, actions = {
             IconButton(onClick = { backStack.removeLastOrNull() }) { Icon(Icons.Rounded.Close, "关闭$detailLabel") }
         })
