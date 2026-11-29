@@ -2,26 +2,26 @@
 android-compileSdk = "37"
 versionName = "1.2.0"
 androidx-activity = "1.13.0"
-camera = "1.7.0-alpha03"
+camera = "1.7.0"
 zxing = "3.5.4"
 androidx-appcompat = "1.8.0"
 androidx-core = "1.19.1"
 androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
-composeMultiplatform = "1.12.1"
+composeMultiplatform = "1.12.2"
 junit = "4.13.2"
-kotlin = "2.4.20"
+kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
 material3 = "1.12.0-alpha03"
 
 # DateTime
 kotlinx-datetime = "0.8.0-0.6.x-compat"
 # Network
-ktor = "3.6.0"
+ktor = "3.6.2"
 cryptography = "0.6.0"
 # UI
-adaptive = "1.3.0-rc01"
+adaptive = "1.3.0"
 cloudy = "0.7.1"
 coil3 = "3.6.3"
 compose-shimmer = "1.5.0"
@@ -29,20 +29,20 @@ liquid = "1.1.1"
 material-icons = "1.7.3"
 materialKolor = "5.0.1"
 colorpicker = "1.3.0"
-navigation3 = "1.2.0-beta01"
+navigation3 = "1.2.0"
 room = "3.0.3"
 sqlite = "2.7.1"
-pdfkmp = "1.3.0"
+pdfkmp = "1.3.1"
 calendar = "2.10.1"
 markdown-renderer = "0.46.0"
 # Utils
 koin = "4.2.2"
-koinCompiler = "1.2.1"
-koltinx-io = "0.9.1"
+koinCompiler = "1.2.3"
+koltinx-io = "0.9.3"
 ksoup = "0.2.6"
 htmlText = "3.0.0-beta02"
 moonKmp = "1.0.0"
-tess4j = "5.20.0"
+tess4j = "5.21.0"
 
 
 [libraries]
@@ -122,5 +122,4 @@ tess4j = { module = "net.sourceforge.tess4j:tess4j", version.ref = "tess4j" }
 
 
 koin-compiler-plugin = { module = "io.insert-koin:koin-compiler-plugin", version.ref = "koinCompiler" }
-proguard-base = { module = "com.guardsquare:proguard-base", version = "7.9.1" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.11.0" }
+proguard-base = { module = "com.guardsquare:proguard-base", version = "7.10.0" }
