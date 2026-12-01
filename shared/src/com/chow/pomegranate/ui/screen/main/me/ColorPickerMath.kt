@@ -19,6 +19,12 @@ internal fun Color.pickerHsv(): PickerHsv {
     return PickerHsv((hue + 360f) % 360f, if (high == 0f) 0f else delta / high, high)
 }
 
-internal fun colorPoint(x: Float, y: Float, width: Float, height: Float, inset: Float): Pair<Float, Float> =
+internal fun colorPoint(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    inset: Float
+): Pair<Float, Float> =
     ((x - inset) / (width - 2 * inset).coerceAtLeast(1f)).coerceIn(0f, 1f) to
-        (1f - (y - inset) / (height - 2 * inset).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            (1f - (y - inset) / (height - 2 * inset).coerceAtLeast(1f)).coerceIn(0f, 1f)

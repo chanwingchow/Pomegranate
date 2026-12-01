@@ -42,7 +42,10 @@ internal actual fun rememberUpdateInstaller(): UpdateInstaller? {
 
 internal class UpdateFileProvider : FileProvider()
 
-private class AndroidUpdateInstaller(private val context: Context, private val language: () -> AppLanguage) : UpdateInstaller {
+private class AndroidUpdateInstaller(
+    private val context: Context,
+    private val language: () -> AppLanguage
+) : UpdateInstaller {
     override val target = if ("arm64-v8a" in Build.SUPPORTED_ABIS) {
         UpdateTarget.AndroidArm64
     } else {
@@ -51,9 +54,10 @@ private class AndroidUpdateInstaller(private val context: Context, private val l
     override val directory = updateDirectory(context)
     override val openLabel = Res.string.install_update
 
-    override suspend fun activeDownload(): PendingUpdateDownload? = withContext(Dispatchers.Main.immediate) {
-        AndroidUpdateTransfer.active?.download
-    }
+    override suspend fun activeDownload(): PendingUpdateDownload? =
+        withContext(Dispatchers.Main.immediate) {
+            AndroidUpdateTransfer.active?.download
+        }
 
     override suspend fun download(
         updates: AppUpdates,
@@ -61,20 +65,26 @@ private class AndroidUpdateInstaller(private val context: Context, private val l
         onProgress: (UpdateDownloadProgress) -> Unit,
     ): Path = coroutineScope {
         val transfer = withContext(Dispatchers.Main.immediate) {
-            AndroidUpdateTransfer.active?.takeIf { it.download == download } ?: AndroidUpdateTransfer(
-                download,
-                language().text(Res.string.update_notifications),
-                language().text(Res.string.update_notification_title),
-            ).also {
-                check(AndroidUpdateTransfer.active == null)
-                AndroidUpdateTransfer.active = it
-                try {
-                    context.startForegroundService(Intent(context, UpdateDownloadService::class.java))
-                } catch (error: RuntimeException) {
-                    AndroidUpdateTransfer.active = null
-                    throw UpdateFailure(Res.string.update_background_start_failed)
+            AndroidUpdateTransfer.active?.takeIf { it.download == download }
+                ?: AndroidUpdateTransfer(
+                    download,
+                    language().text(Res.string.update_notifications),
+                    language().text(Res.string.update_notification_title),
+                ).also {
+                    check(AndroidUpdateTransfer.active == null)
+                    AndroidUpdateTransfer.active = it
+                    try {
+                        context.startForegroundService(
+                            Intent(
+                                context,
+                                UpdateDownloadService::class.java
+                            )
+                        )
+                    } catch (error: RuntimeException) {
+                        AndroidUpdateTransfer.active = null
+                        throw UpdateFailure(Res.string.update_background_start_failed)
+                    }
                 }
-            }
         }
         val observer = launch { transfer.progress.collect(onProgress) }
         try {
@@ -95,7 +105,10 @@ private class AndroidUpdateInstaller(private val context: Context, private val l
 
         if (!manager.canRequestPackageInstalls()) {
             context.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.fromParts("package", context.packageName, null)
+                )
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             return UpdateFeedback(Res.string.allow_install_from_app)
@@ -105,9 +118,14 @@ private class AndroidUpdateInstaller(private val context: Context, private val l
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, APK_MIME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
         @Suppress("DEPRECATION")
-        val installer = manager.queryIntentActivities(intent, PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull()?.activityInfo ?: throw UpdateFailure(Res.string.update_system_installer_missing)
+        val installer = manager.queryIntentActivities(
+            intent,
+            PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY
+        )
+            .firstOrNull()?.activityInfo
+            ?: throw UpdateFailure(Res.string.update_system_installer_missing)
         intent.component = ComponentName(installer.packageName, installer.name)
         context.startActivity(intent)
         return UpdateFeedback(Res.string.confirm_system_installation)
@@ -115,8 +133,12 @@ private class AndroidUpdateInstaller(private val context: Context, private val l
 
     @Suppress("DEPRECATION")
     private fun validateApk(manager: PackageManager, file: File) {
-        val installed = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        val update = manager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+        val installed =
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val update = manager.getPackageArchiveInfo(
+            file.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES
+        )
             ?: throw UpdateFailure(Res.string.update_android_package_invalid)
         val updateSignatures = update.signingInfo?.apkContentsSigners.orEmpty().toSet()
         if (update.packageName != context.packageName || update.longVersionCode <= installed.longVersionCode) {

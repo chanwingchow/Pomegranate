@@ -127,9 +127,11 @@ fun EmptyContent(
         verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item { Text(
-            message ?: stringResource(Res.string.no_academic_data),
-            textAlign = TextAlign.Center,
-        ) }
+        item {
+            Text(
+                message ?: stringResource(Res.string.no_academic_data),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

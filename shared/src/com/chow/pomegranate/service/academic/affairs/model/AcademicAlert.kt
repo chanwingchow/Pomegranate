@@ -38,8 +38,10 @@ data class AcademicAlertItem(
 enum class AcademicAlertLevel {
     /** 高（红色） */
     High,
+
     /** 中（黄色） */
     Medium,
+
     /** 低（蓝色） */
     Low,
 }

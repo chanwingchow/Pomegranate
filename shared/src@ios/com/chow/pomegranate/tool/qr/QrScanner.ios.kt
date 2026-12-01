@@ -256,7 +256,7 @@ private fun createSession(delegate: QrMetadataDelegate): AVCaptureSession? {
 /** 是否已获得相机权限。 */
 private fun hasCameraPermission(): Boolean =
     AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) ==
-        AVAuthorizationStatusAuthorized
+            AVAuthorizationStatusAuthorized
 
 /** 申请相机权限。 */
 private suspend fun requestCameraPermission(): Boolean = suspendCancellableCoroutine { cont ->

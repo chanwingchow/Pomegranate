@@ -52,7 +52,10 @@ class NoticeViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(1, 2), repository.requestedPages)
-        assertEquals(listOf("first", "second"), viewModel.uiState.value.notices.map(BasicNotice::title))
+        assertEquals(
+            listOf("first", "second"),
+            viewModel.uiState.value.notices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -77,7 +80,10 @@ class NoticeViewModelTest {
 
         assertEquals(listOf(1, 2, 2), repository.requestedPages)
         assertFalse(viewModel.uiState.value.isLoadingMore)
-        assertEquals(listOf("first", "second"), viewModel.uiState.value.notices.map(BasicNotice::title))
+        assertEquals(
+            listOf("first", "second"),
+            viewModel.uiState.value.notices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -115,7 +121,10 @@ class NoticeViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(1, 2, 3), repository.requestedPages)
-        assertEquals(listOf("关于考试的通知"), viewModel.uiState.value.filteredNotices.map(BasicNotice::title))
+        assertEquals(
+            listOf("关于考试的通知"),
+            viewModel.uiState.value.filteredNotices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -156,7 +165,10 @@ class NoticeViewModelTest {
 
         // 第一页就有结果，没必要继续把历史全拉下来
         assertEquals(listOf(1), repository.requestedPages)
-        assertEquals(listOf("关于考试的通知"), viewModel.uiState.value.filteredNotices.map(BasicNotice::title))
+        assertEquals(
+            listOf("关于考试的通知"),
+            viewModel.uiState.value.filteredNotices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -208,7 +220,8 @@ class NoticeViewModelTest {
         )
         assertEquals(
             listOf("昨天发布"),
-            notices.filter { it.matchesFilter(NoticeFilter.Yesterday, today) }.map(BasicNotice::title),
+            notices.filter { it.matchesFilter(NoticeFilter.Yesterday, today) }
+                .map(BasicNotice::title),
         )
         assertEquals(3, notices.filter { it.matchesFilter(NoticeFilter.All, today) }.size)
     }
@@ -277,7 +290,11 @@ class NoticeViewModelTest {
         val repository = FakeNoticeRepository(
             pages = mapOf(
                 1 to Result.success(
-                    page(1, listOf(notice("上个月的通知", previousMonth.toString())), totalPages = 50),
+                    page(
+                        1,
+                        listOf(notice("上个月的通知", previousMonth.toString())),
+                        totalPages = 50
+                    ),
                 ),
             ),
         )
@@ -309,7 +326,13 @@ class NoticeViewModelTest {
                         totalPages = 5,
                     ),
                 ),
-                2 to Result.success(page(2, listOf(notice("本月早些时候", today.toString())), totalPages = 5)),
+                2 to Result.success(
+                    page(
+                        2,
+                        listOf(notice("本月早些时候", today.toString())),
+                        totalPages = 5
+                    )
+                ),
             ),
         )
         val viewModel = NoticeViewModel(repository)
@@ -320,7 +343,10 @@ class NoticeViewModelTest {
 
         // 第 1 页有命中（今天属于本月），自动续页应停下，而不是继续翻
         assertEquals(listOf(1), repository.requestedPages)
-        assertEquals(listOf("今天的通知"), viewModel.uiState.value.filteredNotices.map(BasicNotice::title))
+        assertEquals(
+            listOf("今天的通知"),
+            viewModel.uiState.value.filteredNotices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -351,7 +377,10 @@ class NoticeViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(1), repository.requestedPages)
-        assertEquals(listOf("今天通知"), viewModel.uiState.value.filteredNotices.map(BasicNotice::title))
+        assertEquals(
+            listOf("今天通知"),
+            viewModel.uiState.value.filteredNotices.map(BasicNotice::title)
+        )
     }
 
     @Test
@@ -400,10 +429,12 @@ class NoticeViewModelTest {
     @Test
     fun scrollingCannotReopenAnExhaustedDateFilterAndAllCanResume() = runTest {
         val yesterday = currentLocalDate().minus(1, DateTimeUnit.DAY).toString()
-        val repository = FakeNoticeRepository(mapOf(
-            1 to Result.success(page(1, listOf(notice("昨天", yesterday)), 50)),
-            2 to Result.success(page(2, listOf(notice("历史", yesterday)), 50)),
-        ))
+        val repository = FakeNoticeRepository(
+            mapOf(
+                1 to Result.success(page(1, listOf(notice("昨天", yesterday)), 50)),
+                2 to Result.success(page(2, listOf(notice("历史", yesterday)), 50)),
+            )
+        )
         val viewModel = NoticeViewModel(repository)
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.updateFilter(NoticeFilter.Today)
@@ -420,10 +451,18 @@ class NoticeViewModelTest {
     @Test
     fun oldNextPageEndsSearchEvenWhenFirstPageContainsToday() = runTest {
         val today = currentLocalDate()
-        val repository = FakeNoticeRepository(mapOf(
-            1 to Result.success(page(1, listOf(notice("今天的通知", today.toString())), 50)),
-            2 to Result.success(page(2, listOf(notice("昨天的通知", today.minus(1, DateTimeUnit.DAY).toString())), 50)),
-        ))
+        val repository = FakeNoticeRepository(
+            mapOf(
+                1 to Result.success(page(1, listOf(notice("今天的通知", today.toString())), 50)),
+                2 to Result.success(
+                    page(
+                        2,
+                        listOf(notice("昨天的通知", today.minus(1, DateTimeUnit.DAY).toString())),
+                        50
+                    )
+                ),
+            )
+        )
         val viewModel = NoticeViewModel(repository)
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.updateFilter(NoticeFilter.Today)
@@ -438,7 +477,8 @@ class NoticeViewModelTest {
 
     @Test
     fun refreshRetainsVisibleNoticesUntilTheNewFirstPageArrives() = runTest {
-        val repository = FakeNoticeRepository(mapOf(1 to Result.success(page(1, listOf(notice("原有通知")), 5))))
+        val repository =
+            FakeNoticeRepository(mapOf(1 to Result.success(page(1, listOf(notice("原有通知")), 5))))
         val viewModel = NoticeViewModel(repository)
         dispatcher.scheduler.advanceUntilIdle()
         repository.delayMillis = 1_000

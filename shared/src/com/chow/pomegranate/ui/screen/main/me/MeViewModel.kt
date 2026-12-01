@@ -25,8 +25,13 @@ class MeViewModel(
     val sessionManager: SessionManager,
     nicknames: AccountNicknameRepository,
 ) : ViewModel() {
-    val nickname: StateFlow<String?> = combine(sessionManager.userId, sessionManager.accounts, nicknames.names) { id, accounts, names ->
-        accounts.firstOrNull { it.userId == id }?.let { names[accountNicknameKey(it.userId, it.isDemo)] }
+    val nickname: StateFlow<String?> = combine(
+        sessionManager.userId,
+        sessionManager.accounts,
+        nicknames.names
+    ) { id, accounts, names ->
+        accounts.firstOrNull { it.userId == id }
+            ?.let { names[accountNicknameKey(it.userId, it.isDemo)] }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** 性别。 */
@@ -65,10 +70,12 @@ class MeViewModel(
         }
 
         viewModelScope.launch {
-            preferenceRepository.observe(PreferenceKeys.PRIMARY_COLOR).collect { themeColor.value = it?.toColor() }
+            preferenceRepository.observe(PreferenceKeys.PRIMARY_COLOR)
+                .collect { themeColor.value = it?.toColor() }
         }
         viewModelScope.launch {
-            preferenceRepository.observe(PreferenceKeys.LOCAL_AVATAR_URI).collect { avatarUri.value = it }
+            preferenceRepository.observe(PreferenceKeys.LOCAL_AVATAR_URI)
+                .collect { avatarUri.value = it }
         }
 
         viewModelScope.launch {
@@ -209,7 +216,8 @@ internal fun Color.toHexString(): String {
     val green = (this.green * 255).toInt() and 0xFF
     val blue = (this.blue * 255).toInt() and 0xFF
 
-    val value = (alpha.toLong() shl 24) or (red.toLong() shl 16) or (green.toLong() shl 8) or blue.toLong()
+    val value =
+        (alpha.toLong() shl 24) or (red.toLong() shl 16) or (green.toLong() shl 8) or blue.toLong()
 
     return value.toString(16).padStart(8, '0')
 }

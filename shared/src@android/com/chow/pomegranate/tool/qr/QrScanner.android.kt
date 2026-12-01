@@ -199,7 +199,10 @@ private fun CameraPreview(onResult: (String) -> Unit) {
         val fullHdResolution = ResolutionSelector.Builder()
             .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
             .setResolutionStrategy(
-                ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
+                ResolutionStrategy(
+                    Size(1920, 1080),
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                ),
             )
             .build()
         val preview = Preview.Builder()
@@ -228,22 +231,27 @@ private fun CameraPreview(onResult: (String) -> Unit) {
                     .addUseCase(preview)
                     .addUseCase(analysis)
                     .build()
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, useCases)
+                provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    useCases
+                )
                 if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                     val previewInfo = preview.resolutionInfo
                     val analysisInfo = analysis.resolutionInfo
                     Log.d(
                         "QrScanner",
                         "Preview ${previewInfo?.resolution}, crop=${previewInfo?.cropRect}; " +
-                            "analysis ${analysisInfo?.resolution}, crop=${analysisInfo?.cropRect}",
+                                "analysis ${analysisInfo?.resolution}, crop=${analysisInfo?.cropRect}",
                     )
                 }
             }.onFailure { Log.w("QrScanner", "Unable to bind camera preview and analysis", it) }
         }
 
-        val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) bindCamera()
-        }
+        val layoutListener =
+            View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) bindCamera()
+            }
         previewView.addOnLayoutChangeListener(layoutListener)
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener(
@@ -292,7 +300,8 @@ private class QrAnalyzer(private val onResult: (String) -> Unit) : ImageAnalysis
                 buffer.get(luminance, row * width, width)
             }
 
-            val source = PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
+            val source =
+                PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
             val value = reader.decodeQr(source) ?: return
             if (value == lastValue) return
             lastValue = value
@@ -308,7 +317,12 @@ private fun Context.hasCameraPermission(): Boolean =
     checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 private fun Context.decodeQrImage(uri: Uri): Result<String?> = runCatching {
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+    val bitmap = ImageDecoder.decodeBitmap(
+        ImageDecoder.createSource(
+            contentResolver,
+            uri
+        )
+    ) { decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         val size = info.size
         val longestEdge = maxOf(size.width, size.height)

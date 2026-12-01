@@ -45,61 +45,128 @@ internal fun CourseCreditsContent(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(160.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-            state = state, modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp + bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            state = state,
+            modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 24.dp + bottomPadding
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (value.overview.credits.progress.isEmpty()) item(key = "no-credit", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(Res.string.no_credit_quota), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (value.overview.credits.progress.isEmpty()) item(
+                key = "no-credit",
+                span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    stringResource(Res.string.no_credit_quota),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            itemsIndexed(value.overview.credits.progress, key = { index, _ -> "credit:$index" }) { _, progress -> CreditQuotaCard(progress) }
+            itemsIndexed(
+                value.overview.credits.progress,
+                key = { index, _ -> "credit:$index" }) { _, progress -> CreditQuotaCard(progress) }
         }
     }
 }
 
 @Composable
 internal fun CourseDropLogsContent(
-    value: CourseSelectionUiState.Success, state: LazyGridState, bottomPadding: Dp, onRetry: () -> Unit,
+    value: CourseSelectionUiState.Success,
+    state: LazyGridState,
+    bottomPadding: Dp,
+    onRetry: () -> Unit,
 ) {
     val backStack = LocalBackStack.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(1), state = state,
             modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp + bottomPadding),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 24.dp + bottomPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "history-heading", span = { GridItemSpan(maxLineSpan) }) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.History, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(Res.string.course_drop_history), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    value.logs?.let { Text(stringResource(Res.string.record_count, it.size), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.History,
+                        null,
+                        Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        stringResource(Res.string.course_drop_history),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    value.logs?.let {
+                        Text(
+                            stringResource(Res.string.record_count, it.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             when {
-                value.loadingLogs -> item(key = "loading-logs", span = { GridItemSpan(maxLineSpan) }) { LoadingContent(Modifier.height(96.dp)) }
-                value.logError != null -> item(key = "log-error", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(Res.string.course_drop_history_failed), style = MaterialTheme.typography.bodyMedium)
+                value.loadingLogs -> item(
+                    key = "loading-logs",
+                    span = { GridItemSpan(maxLineSpan) }) { LoadingContent(Modifier.height(96.dp)) }
+
+                value.logError != null -> item(
+                    key = "log-error",
+                    span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            stringResource(Res.string.course_drop_history_failed),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
                     }
                 }
-                value.logs?.isEmpty() == true -> item(key = "empty-logs", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyContent(Modifier.height(160.dp), message = stringResource(Res.string.no_dropped_courses))
+
+                value.logs?.isEmpty() == true -> item(
+                    key = "empty-logs",
+                    span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyContent(
+                        Modifier.height(160.dp),
+                        message = stringResource(Res.string.no_dropped_courses)
+                    )
                 }
-                else -> value.logs.orEmpty().groupBy { it.dropTime.substringBefore('T').substringBefore(' ') }.forEach { (date, logs) ->
-                    item(key = "date:$date", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(date.ifBlank { stringResource(Res.string.date_not_provided) }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    itemsIndexed(logs, key = { index, _ -> "log:$date:$index" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, log ->
-                        CourseDropRow(log) {
-                            backStack.openAdaptiveStudyDetail(log.detailRoute())
+
+                else -> value.logs.orEmpty()
+                    .groupBy { it.dropTime.substringBefore('T').substringBefore(' ') }
+                    .forEach { (date, logs) ->
+                        item(key = "date:$date", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                date.ifBlank { stringResource(Res.string.date_not_provided) },
+                                Modifier.padding(top = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        itemsIndexed(
+                            logs,
+                            key = { index, _ -> "log:$date:$index" },
+                            span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, log ->
+                            CourseDropRow(log) {
+                                backStack.openAdaptiveStudyDetail(log.detailRoute())
+                            }
                         }
                     }
-                }
             }
         }
     }
@@ -110,25 +177,60 @@ private fun CreditQuotaCard(progress: CreditSummary.CreditProgress) {
     val selected = progress.selected.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
     val limit = progress.limit.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     val exceeded = selected != null && limit != null && selected > limit
-    val accent = if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val accent =
+        if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Surface(
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text(progress.category, style = MaterialTheme.typography.titleSmall)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(selected?.let(::credit) ?: progress.selected, style = MaterialTheme.typography.headlineSmall, color = accent)
-                Text(stringResource(Res.string.registered_credits), Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    selected?.let(::credit) ?: progress.selected,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = accent
+                )
+                Text(
+                    stringResource(Res.string.registered_credits),
+                    Modifier.padding(bottom = 3.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (selected != null && limit != null) {
                 StudyProgress((selected / limit).toFloat())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.quota_limit, credit(limit)), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(when { exceeded -> stringResource(Res.string.quota_exceeded, credit(selected - limit)); selected == limit -> stringResource(Res.string.quota_reached); else -> stringResource(Res.string.quota_remaining, credit(limit - selected)) },
-                        style = MaterialTheme.typography.labelMedium, color = accent)
+                    Text(
+                        stringResource(Res.string.quota_limit, credit(limit)),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        when {
+                            exceeded -> stringResource(
+                                Res.string.quota_exceeded,
+                                credit(selected - limit)
+                            ); selected == limit -> stringResource(Res.string.quota_reached); else -> stringResource(
+                            Res.string.quota_remaining,
+                            credit(limit - selected)
+                        )
+                        },
+                        style = MaterialTheme.typography.labelMedium, color = accent
+                    )
                 }
-            } else Text(stringResource(Res.string.quota_limit, progress.limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(
+                stringResource(Res.string.quota_limit, progress.limit),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -136,27 +238,72 @@ private fun CreditQuotaCard(progress: CreditSummary.CreditProgress) {
 @Composable
 private fun CourseDropRow(log: CourseDropLog, onClick: () -> Unit) {
     ExpressiveActionCard(onClick = onClick) { _ ->
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(log.courseName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOf(log.teacher, stringResource(Res.string.credit_count, credit(log.credits))).filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (log.description.isNotBlank()) Text(log.description, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    log.courseName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    listOf(
+                        log.teacher,
+                        stringResource(Res.string.credit_count, credit(log.credits))
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (log.description.isNotBlank()) Text(
+                    log.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                log.dropTime.replace('T', ' ').substringAfter(' ', "").take(5).takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(Res.string.course_drop_details), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                log.dropTime.replace('T', ' ').substringAfter(' ', "").take(5)
+                    .takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowForward,
+                    stringResource(Res.string.course_drop_details),
+                    Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
 
-internal fun CourseDropLog.detailRoute() = StudyDetailRoute("course-drop:$courseId:$dropTime", courseName,
-    summary = "$teacher · ${credit(credits)} 学分", sections = listOf(StudySection("退课详情", fields(
-        "退课时间" to dropTime, "退课类型" to dropType, "课程编号" to courseId, "教师" to teacher,
-        "课程属性" to courseAttribute, "课程分类" to selectionCategory, "上课安排" to schedule.joinToString("\n"), "操作者" to operator, "说明" to description))))
+internal fun CourseDropLog.detailRoute() = StudyDetailRoute(
+    "course-drop:$courseId:$dropTime", courseName,
+    summary = "$teacher · ${credit(credits)} 学分", sections = listOf(
+        StudySection(
+            "退课详情", fields(
+                "退课时间" to dropTime,
+                "退课类型" to dropType,
+                "课程编号" to courseId,
+                "教师" to teacher,
+                "课程属性" to courseAttribute,
+                "课程分类" to selectionCategory,
+                "上课安排" to schedule.joinToString("\n"),
+                "操作者" to operator,
+                "说明" to description
+            )
+        )
+    )
+)

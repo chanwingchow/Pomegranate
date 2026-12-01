@@ -42,6 +42,11 @@ fun BackToTopButton(state: LazyStaggeredGridState) {
 @Composable
 fun BackToTopButton(visible: Boolean, onClick: () -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-        SmallFloatingActionButton(onClick = onClick) { Icon(Icons.Rounded.ArrowUpward, stringResource(Res.string.back_to_top)) }
+        SmallFloatingActionButton(onClick = onClick) {
+            Icon(
+                Icons.Rounded.ArrowUpward,
+                stringResource(Res.string.back_to_top)
+            )
+        }
     }
 }

@@ -107,7 +107,13 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
         if (backStack.lastOrNull() == route) backStack.removeLastOrNull()
     }
     val openRelease: (String) -> Unit = { url ->
-        runCatching { uriHandler.openUri(url) }.onFailure { scope.launch { snackbar.showSnackbar(browserError) } }
+        runCatching { uriHandler.openUri(url) }.onFailure {
+            scope.launch {
+                snackbar.showSnackbar(
+                    browserError
+                )
+            }
+        }
     }
     LaunchedEffect(viewModel, installer) { viewModel.openUpdate(installer) }
 
@@ -120,12 +126,22 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
         is AppUpdateState.Ready -> current.error
     }
     val errorMessage = error?.let { stringResource(it) }
-    LaunchedEffect(errorMessage) { errorMessage?.let { snackbar.showSnackbar(it, withDismissAction = true) } }
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            snackbar.showSnackbar(
+                it,
+                withDismissAction = true
+            )
+        }
+    }
     val title = when (current) {
         null -> stringResource(Res.string.check_for_updates)
         is AppUpdateState.Available -> stringResource(Res.string.new_version_title)
         is AppUpdateState.Downloading -> stringResource(Res.string.downloading_update)
-        is AppUpdateState.Paused -> if (current.error == null) stringResource(Res.string.download_paused) else stringResource(Res.string.update_download_interrupted)
+        is AppUpdateState.Paused -> if (current.error == null) stringResource(Res.string.download_paused) else stringResource(
+            Res.string.update_download_interrupted
+        )
+
         is AppUpdateState.Ready -> stringResource(Res.string.update_downloaded)
     }
     Column(Modifier.fillMaxWidth()) {
@@ -135,7 +151,10 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
             style = MaterialTheme.typography.titleLarge,
         )
         if (current != null) {
-            UpdateSummary(current, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp))
+            UpdateSummary(
+                current,
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)
+            )
         }
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
@@ -147,24 +166,40 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
                     if (!latestResolved) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     else if (checkError == null) Text(stringResource(Res.string.already_up_to_date))
                 }
+
                 is AppUpdateState.Available -> {
-                    if (installer != null) current.update.packages.drop(1).firstOrNull { it.portable }?.let { portable ->
-                        TextButton(onClick = { viewModel.download(portable, installer) }) { Text(stringResource(Res.string.download_windows_portable)) }
-                    }
+                    if (installer != null) current.update.packages.drop(1)
+                        .firstOrNull { it.portable }?.let { portable ->
+                            TextButton(onClick = { viewModel.download(portable, installer) }) {
+                                Text(
+                                    stringResource(Res.string.download_windows_portable)
+                                )
+                            }
+                        }
                 }
+
                 is AppUpdateState.Downloading -> Unit
                 is AppUpdateState.Paused -> {
-                    TextButton(onClick = { openRelease(current.download.asset.url) }) { Text(stringResource(Res.string.download_in_browser)) }
+                    TextButton(onClick = { openRelease(current.download.asset.url) }) {
+                        Text(
+                            stringResource(Res.string.download_in_browser)
+                        )
+                    }
                 }
+
                 is AppUpdateState.Ready -> Unit
             }
             current?.let { ReleaseNotes(it.release.notes, openRelease) }
         }
         if (current is AppUpdateState.Ready) {
-            if (current.opening) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+            if (current.opening) LinearProgressIndicator(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+            )
             val feedback = current.message
             if (feedback != null) Text(
-                feedback.argument?.let { stringResource(feedback.resource, it) } ?: stringResource(feedback.resource),
+                feedback.argument?.let { stringResource(feedback.resource, it) } ?: stringResource(
+                    feedback.resource
+                ),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -178,44 +213,88 @@ internal fun AppUpdateSheet(route: AppUpdateRoute, installer: UpdateInstaller?) 
                 null -> if (latestResolved && checkError != null) {
                     Button(onClick = { viewModel.openUpdate(installer) }) { Text(stringResource(Res.string.retry)) }
                 }
+
                 is AppUpdateState.Available -> {
                     val asset = current.update.packages.firstOrNull()
                     if (route.automatic) {
-                        TextButton(onClick = { viewModel.postponeStartupPrompt(skipVersion = true, onSaved = dismiss) }) {
+                        TextButton(onClick = {
+                            viewModel.postponeStartupPrompt(
+                                skipVersion = true,
+                                onSaved = dismiss
+                            )
+                        }) {
                             Text(stringResource(Res.string.skip_version))
                         }
-                        TextButton(onClick = { viewModel.postponeStartupPrompt(skipVersion = false, onSaved = dismiss) }) {
+                        TextButton(onClick = {
+                            viewModel.postponeStartupPrompt(
+                                skipVersion = false,
+                                onSaved = dismiss
+                            )
+                        }) {
                             Text(stringResource(Res.string.later))
                         }
                     }
                     if (asset != null && installer != null) {
                         TextButton(onClick = { openRelease(asset.url) }) { Text(stringResource(Res.string.browser_download)) }
-                        Button(onClick = { viewModel.download(asset, installer) }) { Text(stringResource(Res.string.download_update)) }
+                        Button(onClick = { viewModel.download(asset, installer) }) {
+                            Text(
+                                stringResource(Res.string.download_update)
+                            )
+                        }
                     } else {
-                        Button(onClick = { openRelease(current.update.release.page) }) { Text(stringResource(Res.string.view_release_page)) }
+                        Button(onClick = { openRelease(current.update.release.page) }) {
+                            Text(
+                                stringResource(Res.string.view_release_page)
+                            )
+                        }
                     }
                 }
+
                 is AppUpdateState.Downloading -> {
                     if (installer != null) {
-                        TextButton(enabled = !current.stopping, onClick = { viewModel.cancelDownload(installer) }) {
+                        TextButton(
+                            enabled = !current.stopping,
+                            onClick = { viewModel.cancelDownload(installer) }) {
                             Text(stringResource(Res.string.cancel_download))
                         }
-                        FilledTonalButton(enabled = !current.stopping, onClick = { viewModel.pauseDownload(installer) }) {
+                        FilledTonalButton(
+                            enabled = !current.stopping,
+                            onClick = { viewModel.pauseDownload(installer) }) {
                             Text(stringResource(Res.string.pause_download))
                         }
                     }
                     Button(onClick = dismiss) { Text(stringResource(Res.string.background_download)) }
                 }
+
                 is AppUpdateState.Paused -> if (installer != null) {
-                    TextButton(onClick = { viewModel.cancelDownload(installer) }) { Text(stringResource(Res.string.cancel_download)) }
+                    TextButton(onClick = { viewModel.cancelDownload(installer) }) {
+                        Text(
+                            stringResource(Res.string.cancel_download)
+                        )
+                    }
                     Button(onClick = { viewModel.resumeDownload(installer) }) {
-                        Text(if (current.error == null) stringResource(Res.string.resume_download) else stringResource(Res.string.retry))
+                        Text(
+                            if (current.error == null) stringResource(Res.string.resume_download) else stringResource(
+                                Res.string.retry
+                            )
+                        )
                     }
                 }
+
                 is AppUpdateState.Ready -> if (installer != null) {
-                    TextButton(onClick = { openRelease(current.update.release.page) }) { Text(stringResource(Res.string.view_release_page)) }
-                    Button(enabled = !current.opening, onClick = { viewModel.openInstaller(installer) }) {
-                        Text(if (current.asset.portable) stringResource(Res.string.open_portable_package) else stringResource(installer.openLabel))
+                    TextButton(onClick = { openRelease(current.update.release.page) }) {
+                        Text(
+                            stringResource(Res.string.view_release_page)
+                        )
+                    }
+                    Button(
+                        enabled = !current.opening,
+                        onClick = { viewModel.openInstaller(installer) }) {
+                        Text(
+                            if (current.asset.portable) stringResource(Res.string.open_portable_package) else stringResource(
+                                installer.openLabel
+                            )
+                        )
                     }
                 }
             }
@@ -229,17 +308,29 @@ private fun UpdateSummary(state: AppUpdateState, modifier: Modifier = Modifier) 
     when (state) {
         is AppUpdateState.Available -> {
             val asset = state.update.packages.firstOrNull()
-            Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(
+                modifier,
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(state.update.release.version, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        listOfNotNull(stringResource(Res.string.current_version_short, BuildConfig.versionName), asset?.let { updateSize(it.bytes) }).joinToString(" · "),
+                        state.update.release.version,
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        listOfNotNull(
+                            stringResource(
+                                Res.string.current_version_short,
+                                BuildConfig.versionName
+                            ), asset?.let { updateSize(it.bytes) }).joinToString(" · "),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
         }
+
         is AppUpdateState.Downloading -> {
             val progress = state.progress
             val status = when {
@@ -249,18 +340,43 @@ private fun UpdateSummary(state: AppUpdateState, modifier: Modifier = Modifier) 
                 progress.bytesPerSecond > 0 -> "${updateSize(progress.bytesPerSecond)}/s"
                 else -> stringResource(Res.string.measuring_download_speed)
             }
-            UpdateProgress(state.download.update.release.version, progress.received, state.download.asset.bytes, modifier, status)
+            UpdateProgress(
+                state.download.update.release.version,
+                progress.received,
+                state.download.asset.bytes,
+                modifier,
+                status
+            )
         }
+
         is AppUpdateState.Paused ->
-            UpdateProgress(state.download.update.release.version, state.received, state.download.asset.bytes, modifier)
+            UpdateProgress(
+                state.download.update.release.version,
+                state.received,
+                state.download.asset.bytes,
+                modifier
+            )
+
         is AppUpdateState.Ready -> {
-            Text(stringResource(Res.string.version_and_size, state.update.release.version, updateSize(state.asset.bytes)), modifier)
+            Text(
+                stringResource(
+                    Res.string.version_and_size,
+                    state.update.release.version,
+                    updateSize(state.asset.bytes)
+                ), modifier
+            )
         }
     }
 }
 
 @Composable
-private fun UpdateProgress(version: String, received: Long, total: Long, modifier: Modifier, status: String? = null) {
+private fun UpdateProgress(
+    version: String,
+    received: Long,
+    total: Long,
+    modifier: Modifier,
+    status: String? = null
+) {
     val progress = updateProgress(received, total)
     Surface(
         modifier = modifier,
@@ -269,20 +385,40 @@ private fun UpdateProgress(version: String, received: Long, total: Long, modifie
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.version_name, version), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("${(progress * 100).roundToInt()}%", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(Res.string.version_name, version),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "${(progress * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.titleLarge
+                )
             }
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${updateSize(received)} / ${updateSize(total)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
-                status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    "${updateSize(received)} / ${updateSize(total)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                status?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
     }
 }
 
-private fun updateProgress(received: Long, total: Long) = (received.toFloat() / total).coerceIn(0f, 1f)
+private fun updateProgress(received: Long, total: Long) =
+    (received.toFloat() / total).coerceIn(0f, 1f)
 
 private fun updateSize(bytes: Long): String {
     val mib = 1024L * 1024
@@ -292,11 +428,29 @@ private fun updateSize(bytes: Long): String {
 }
 
 @Composable
-internal fun UpdateDownloadIndicator(viewModel: AppUpdateViewModel, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun UpdateDownloadIndicator(
+    viewModel: AppUpdateViewModel,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val state by viewModel.state.collectAsState()
     val (progress, label, description) = when (val current = state) {
-        is AppUpdateState.Downloading -> Triple(updateProgress(current.progress.received, current.download.asset.bytes), stringResource(Res.string.updating), stringResource(Res.string.open_update_progress))
-        is AppUpdateState.Paused -> Triple(updateProgress(current.received, current.download.asset.bytes), stringResource(Res.string.update_paused), stringResource(Res.string.open_paused_update))
+        is AppUpdateState.Downloading -> Triple(
+            updateProgress(
+                current.progress.received,
+                current.download.asset.bytes
+            ), stringResource(Res.string.updating), stringResource(Res.string.open_update_progress)
+        )
+
+        is AppUpdateState.Paused -> Triple(
+            updateProgress(
+                current.received,
+                current.download.asset.bytes
+            ),
+            stringResource(Res.string.update_paused),
+            stringResource(Res.string.open_paused_update)
+        )
+
         else -> return
     }
     Column(
@@ -311,12 +465,18 @@ internal fun UpdateDownloadIndicator(viewModel: AppUpdateViewModel, modifier: Mo
             modifier = Modifier.width(60.dp),
             color = if (state is AppUpdateState.Paused) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 internal fun AppRelease.publishedDate(): String? = publishedAt?.let { timestamp ->
-    runCatching { Instant.parse(timestamp).toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() }.getOrNull()
+    runCatching {
+        Instant.parse(timestamp).toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+    }.getOrNull()
 }
 
 @Composable
@@ -344,7 +504,12 @@ internal fun ReleaseNotes(notes: String, openRelease: (String) -> Unit) {
         Markdown(
             content = content,
             modifier = Modifier.fillMaxWidth(),
-            padding = markdownPadding(block = 4.dp, list = 2.dp, listItemTop = 2.dp, listItemBottom = 2.dp),
+            padding = markdownPadding(
+                block = 4.dp,
+                list = 2.dp,
+                listItemTop = 2.dp,
+                listItemBottom = 2.dp
+            ),
             typography = markdownTypography(
                 h1 = type.titleLarge,
                 h2 = type.titleMedium,
@@ -357,7 +522,12 @@ internal fun ReleaseNotes(notes: String, openRelease: (String) -> Unit) {
                 ordered = type.bodyMedium,
                 bullet = type.bodyMedium,
                 list = type.bodyMedium,
-                textLink = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                textLink = TextLinkStyles(
+                    style = SpanStyle(
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline
+                    )
+                ),
             ),
             error = { Text(content, modifier = it) },
         )

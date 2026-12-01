@@ -25,9 +25,19 @@ fun PomPullToRefreshBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
-    PullToRefreshBox(isRefreshing, onRefresh, modifier.fillMaxSize(), state = state, enabled = enabled,
+    PullToRefreshBox(
+        isRefreshing,
+        onRefresh,
+        modifier.fillMaxSize(),
+        state = state,
+        enabled = enabled,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(state, isRefreshing,
-                Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()))
-        }, content = content)
+            PullToRefreshDefaults.LoadingIndicator(
+                state, isRefreshing,
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = contentPadding.calculateTopPadding())
+            )
+        },
+        content = content
+    )
 }

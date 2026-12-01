@@ -88,7 +88,11 @@ private class JvmSecureStore : SecureStore {
                 .mapNotNull { line ->
                     val separatorIndex = line.indexOf('\t')
                     if (separatorIndex <= 0) null
-                    else line.substring(0, separatorIndex) to decodeValue(line.substring(separatorIndex + 1))
+                    else line.substring(0, separatorIndex) to decodeValue(
+                        line.substring(
+                            separatorIndex + 1
+                        )
+                    )
                 }
                 .toMap()
         }
@@ -149,7 +153,8 @@ private class JvmSecureStore : SecureStore {
 }
 
 /** 转义换行，避免破坏条目分隔。 */
-private fun encodeValue(value: String): String = Base64.getEncoder().encodeToString(value.encodeToByteArray())
+private fun encodeValue(value: String): String =
+    Base64.getEncoder().encodeToString(value.encodeToByteArray())
 
 /** 还原转义值。 */
 private fun decodeValue(value: String): String = runCatching {

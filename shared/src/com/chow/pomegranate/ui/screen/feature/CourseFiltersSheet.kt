@@ -53,14 +53,22 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-data class CourseFiltersRoute(val category: CourseSelectCategory, val filters: CourseSearchFilters) : NavKey
+data class CourseFiltersRoute(
+    val category: CourseSelectCategory,
+    val filters: CourseSearchFilters
+) : NavKey
 
-data class CourseFilterSelection(val category: CourseSelectCategory, val filters: CourseSearchFilters)
+data class CourseFilterSelection(
+    val category: CourseSelectCategory,
+    val filters: CourseSearchFilters
+)
 
 @Composable
 internal fun CourseSearchFilters.summary(category: CourseSelectCategory): String {
     val weekdayLabels = stringArrayResource(Res.array.days_of_week)
-    if (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional) return stringResource(Res.string.search_name_or_instructor)
+    if (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional) return stringResource(
+        Res.string.search_name_or_instructor
+    )
     return buildList {
         if (teacher.isNotBlank()) add(teacher)
         weekday?.let { add(weekdayLabels[it - 1]) }
@@ -84,54 +92,130 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
     var conflicts by rememberSaveable { mutableStateOf(route.filters.filterConflicts) }
     val category = CourseSelectCategory.valueOf(categoryName)
     val weekdayLabels = stringArrayResource(Res.array.days_of_week)
-    val extended = category != CourseSelectCategory.Basic && category != CourseSelectCategory.Optional
+    val extended =
+        category != CourseSelectCategory.Basic && category != CourseSelectCategory.Optional
     Column(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(Res.string.filter_courses), style = MaterialTheme.typography.titleLarge)
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text(
+                stringResource(Res.string.filter_courses),
+                style = MaterialTheme.typography.titleLarge
+            )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.course_kind), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(Res.string.course_kind),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     CourseSelectCategory.entries.forEach { item ->
-                        FilterChip(category == item, onClick = { categoryName = item.name }, label = { Text(stringResource(item.label)) })
+                        FilterChip(
+                            category == item,
+                            onClick = { categoryName = item.name },
+                            label = { Text(stringResource(item.label)) })
                     }
                 }
             }
             if (extended) {
-                PomTextField(teacher, { teacher = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.instructor_or_course), placeholder = stringResource(Res.string.instructor_or_course_hint))
+                PomTextField(
+                    teacher,
+                    { teacher = it },
+                    Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.instructor_or_course),
+                    placeholder = stringResource(Res.string.instructor_or_course_hint)
+                )
                 // FlowRow 会在大字体和窄屏自动换行，选择器没有固定高度。
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilterChoice(stringResource(Res.string.class_day), weekday?.let { weekdayLabels[it - 1] } ?: stringResource(Res.string.any_weekday),
-                        listOf(stringResource(Res.string.any_weekday)) + weekdayLabels, onSelect = { weekday = it.takeIf { it > 0 } })
-                    FilterChoice(stringResource(Res.string.class_period_filter), sectionName?.let { stringResource(Res.string.class_period, Section.valueOf(it)) } ?: stringResource(Res.string.any_period),
-                        listOf(stringResource(Res.string.any_period)) + Section.entries.map { stringResource(Res.string.class_period, it) },
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FilterChoice(
+                        stringResource(Res.string.class_day),
+                        weekday?.let { weekdayLabels[it - 1] }
+                            ?: stringResource(Res.string.any_weekday),
+                        listOf(stringResource(Res.string.any_weekday)) + weekdayLabels,
+                        onSelect = { weekday = it.takeIf { it > 0 } })
+                    FilterChoice(
+                        stringResource(Res.string.class_period_filter),
+                        sectionName?.let {
+                            stringResource(
+                                Res.string.class_period,
+                                Section.valueOf(it)
+                            )
+                        } ?: stringResource(Res.string.any_period),
+                        listOf(stringResource(Res.string.any_period)) + Section.entries.map {
+                            stringResource(
+                                Res.string.class_period,
+                                it
+                            )
+                        },
                         onSelect = { sectionName = Section.entries.getOrNull(it - 1)?.name })
                 }
-                if (category == CourseSelectCategory.General) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.campus), style = MaterialTheme.typography.labelLarge)
+                if (category == CourseSelectCategory.General) Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        8.dp
+                    )
+                ) {
+                    Text(
+                        stringResource(Res.string.campus),
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null, Campus.Canton, Campus.Foshan).forEach { campus ->
-                            FilterChip(campusName == campus?.name, onClick = { campusName = campus?.name },
-                                label = { Text(when (campus) { Campus.Canton -> stringResource(Res.string.campus_canton); Campus.Foshan -> stringResource(Res.string.campus_foshan); null -> stringResource(Res.string.no_filter) }) })
+                            FilterChip(
+                                campusName == campus?.name, onClick = { campusName = campus?.name },
+                                label = {
+                                    Text(
+                                        when (campus) {
+                                            Campus.Canton -> stringResource(Res.string.campus_canton); Campus.Foshan -> stringResource(
+                                            Res.string.campus_foshan
+                                        ); null -> stringResource(Res.string.no_filter)
+                                        }
+                                    )
+                                })
                         }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterSwitch(stringResource(Res.string.only_courses_with_seats), full) { full = !full }
-                    FilterSwitch(stringResource(Res.string.only_conflict_free_courses), conflicts) { conflicts = !conflicts }
+                    FilterSwitch(stringResource(Res.string.only_courses_with_seats), full) {
+                        full = !full
+                    }
+                    FilterSwitch(
+                        stringResource(Res.string.only_conflict_free_courses),
+                        conflicts
+                    ) { conflicts = !conflicts }
                 }
-            } else Text(stringResource(Res.string.course_name_or_instructor_only), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(
+                stringResource(Res.string.course_name_or_instructor_only),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(4.dp))
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TextButton(onClick = {
                 categoryName = CourseSelectCategory.General.name
-                teacher = ""; weekday = null; sectionName = null; campusName = null; full = true; conflicts = true
+                teacher = ""; weekday = null; sectionName = null; campusName = null; full =
+                true; conflicts = true
             }) { Text(stringResource(Res.string.reset)) }
             Button(onClick = {
-                val filters = CourseSearchFilters(teacher, weekday, sectionName?.let(Section::valueOf), campusName?.let(Campus::valueOf), full, conflicts)
+                val filters = CourseSearchFilters(
+                    teacher,
+                    weekday,
+                    sectionName?.let(Section::valueOf),
+                    campusName?.let(Campus::valueOf),
+                    full,
+                    conflicts
+                )
                     .forCategory(category)
                 results.sendResult(CourseFilterSelection(category, filters))
                 backStack.removeLastOrNull()
@@ -141,7 +225,12 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
 }
 
 @Composable
-internal fun FilterChoice(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
+internal fun FilterChoice(
+    label: String,
+    value: String,
+    options: List<String>,
+    onSelect: (Int) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
@@ -151,7 +240,9 @@ internal fun FilterChoice(label: String, value: String, options: List<String>, o
             }
             DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                 options.forEachIndexed { index, option ->
-                    DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(index) })
+                    DropdownMenuItem(
+                        text = { Text(option) },
+                        onClick = { expanded = false; onSelect(index) })
                 }
             }
         }
@@ -160,10 +251,19 @@ internal fun FilterChoice(label: String, value: String, options: List<String>, o
 
 @Composable
 private fun FilterSwitch(label: String, checked: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(checked) },
-        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            role = Role.Switch; toggleableState = ToggleableState(checked)
+        },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(checked, onCheckedChange = null)
         }

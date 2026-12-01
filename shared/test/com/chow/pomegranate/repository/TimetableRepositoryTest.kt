@@ -10,12 +10,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class TimetableRepositoryTest {
-    @Test fun reusesEachAccountAndSemesterUntilAnExplicitRefresh() = runTest {
+    @Test
+    fun reusesEachAccountAndSemesterUntilAnExplicitRefresh() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         var calls = 0
         val service = object : AcademicAffairs by demo {
             override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
-                override suspend fun getTimetable(semester: Semester) = demo.enrollment.getTimetable(semester).also { calls++ }
+                override suspend fun getTimetable(semester: Semester) =
+                    demo.enrollment.getTimetable(semester).also { calls++ }
             }
         }
         val session = TimetableTestSession()
@@ -42,7 +44,8 @@ class TimetableRepositoryTest {
         assertEquals(6, calls) // A new application session fetches once again.
     }
 
-    @Test fun concurrentInitialLoadsShareTheRequestAndFailuresDoNotReplaceTheCache() = runTest {
+    @Test
+    fun concurrentInitialLoadsShareTheRequestAndFailuresDoNotReplaceTheCache() = runTest {
         val demo = MockAcademicAffairs(30, 30)
         var calls = 0
         var offline = false
@@ -68,14 +71,16 @@ class TimetableRepositoryTest {
         assertEquals(2, calls)
     }
 
-    @Test fun switchingAccountsDuringALoadDoesNotPublishThePreviousAccount() = runTest {
+    @Test
+    fun switchingAccountsDuringALoadDoesNotPublishThePreviousAccount() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         val session = TimetableTestSession()
         val service = object : AcademicAffairs by demo {
             override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
-                override suspend fun getTimetable(semester: Semester) = demo.enrollment.getTimetable(semester).also {
-                    session.userId.value = "another-account"
-                }
+                override suspend fun getTimetable(semester: Semester) =
+                    demo.enrollment.getTimetable(semester).also {
+                        session.userId.value = "another-account"
+                    }
             }
         }
         val repository = TimetableRepository(service, session)
@@ -91,7 +96,13 @@ internal class TimetableTestSession : SessionManager {
     override suspend fun awaitLogin(): Boolean = false
     override suspend fun getCaptcha(): ByteArray = error("unused")
     override suspend fun signIn(request: LoginRequest) = Unit
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

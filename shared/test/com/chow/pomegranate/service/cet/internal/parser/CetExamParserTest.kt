@@ -8,15 +8,20 @@ import kotlin.test.assertEquals
 class CetExamParserTest {
     @Test
     fun preservesNoteHeadingAndSeparateRegistrationItems() = runBlocking {
-        val exam = parse("""<h4>2026年下半年考试报名提示：</h4><ul><li>1．请核对学籍信息。</li><li>2．请及时完成缴费。</li></ul>""")
-        assertEquals("2026年下半年考试报名提示：\n\n1．请核对学籍信息。\n\n2．请及时完成缴费。", exam.note)
+        val exam =
+            parse("""<h4>2026年下半年考试报名提示：</h4><ul><li>1．请核对学籍信息。</li><li>2．请及时完成缴费。</li></ul>""")
+        assertEquals(
+            "2026年下半年考试报名提示：\n\n1．请核对学籍信息。\n\n2．请及时完成缴费。",
+            exam.note
+        )
         assertEquals("英语四级", exam.cet4Written.languages)
         assertEquals("2026-12-12", exam.cet4Written.date.toString())
     }
 
     @Test
     fun preservesExplicitLineBreaksWithoutDuplicatingNestedParagraphs() = runBlocking {
-        val exam = parse("""<ul><li><p>核对<b>学籍</b>信息。<br>信息有误请联系学校。</p></li><li>完成缴费。</li></ul>""")
+        val exam =
+            parse("""<ul><li><p>核对<b>学籍</b>信息。<br>信息有误请联系学校。</p></li><li>完成缴费。</li></ul>""")
         assertEquals("核对学籍信息。\n信息有误请联系学校。\n\n完成缴费。", exam.note)
     }
 

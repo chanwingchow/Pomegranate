@@ -255,7 +255,12 @@ fun App(
             val classroomRepository = koinInject<ClassroomReplacementRepository>()
             val classroomRules by classroomRepository.rules.collectAsState(initial = emptyList())
             val classrooms = remember(classroomRules) { ClassroomReplacements(classroomRules) }
-            val courseNames = remember(classroomRules) { ClassroomReplacements(classroomRules, NameReplacementTarget.Course) }
+            val courseNames = remember(classroomRules) {
+                ClassroomReplacements(
+                    classroomRules,
+                    NameReplacementTarget.Course
+                )
+            }
             val demoEnabled by demoModeRepository.enabled.collectAsState()
             val updateViewModel = koinViewModel<AppUpdateViewModel>()
             val updateInstaller = rememberUpdateInstaller()
@@ -278,16 +283,21 @@ fun App(
             val saveableEntryDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
 
             // 切换数据作用域时保留 NavDisplay，避免重复注册页面的保存状态。
-            val modeViewModels = rememberViewModelStoreProvider(key = "pomegranate-mode:$demoEnabled")
-            val viewModelEntryDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>(modeViewModels)
+            val modeViewModels =
+                rememberViewModelStoreProvider(key = "pomegranate-mode:$demoEnabled")
+            val viewModelEntryDecorator =
+                rememberViewModelStoreNavEntryDecorator<NavKey>(modeViewModels)
             // 弹窗场景必须排在非覆盖场景之前
             val timetableSceneStrategy = rememberTimetableCourseSceneStrategy()
             val dialogSceneStrategy = remember { DialogSceneStrategy<NavKey>() }
             val alertDialogSceneStrategy = remember { AlertDialogSceneStrategy<NavKey>() }
             // 列表-详情自适应：宽屏并排，窄屏单栏
             val listDetailSceneStrategy = rememberListDetailSceneStrategy<NavKey>()
-            val bottomSheetSceneStrategy = remember(listDetailSceneStrategy) { BottomSheetSceneStrategy(listDetailSceneStrategy) }
-            val dialogListDetailSceneStrategy = remember(listDetailSceneStrategy) { DialogListDetailSceneStrategy(listDetailSceneStrategy) }
+            val bottomSheetSceneStrategy =
+                remember(listDetailSceneStrategy) { BottomSheetSceneStrategy(listDetailSceneStrategy) }
+            val dialogListDetailSceneStrategy = remember(listDetailSceneStrategy) {
+                DialogListDetailSceneStrategy(listDetailSceneStrategy)
+            }
             val overviewSceneStrategy = remember { FullWidthOverviewSceneStrategy<NavKey>() }
 
             // 会话管理器
@@ -305,7 +315,8 @@ fun App(
             // 登录状态过期时回到登录页
             LaunchedEffect(sessionState, demoEnabled) {
                 if (demoEnabled != true && sessionState is SessionState.Expired && SettingsRoute !in backStack &&
-                    backStack.none { it is LoginRoute || it is SecondClassLoginRoute }) {
+                    backStack.none { it is LoginRoute || it is SecondClassLoginRoute }
+                ) {
                     backStack.add(LoginRoute)
 
                     snackbarHostState.showSnackbar(
@@ -318,7 +329,8 @@ fun App(
                 .collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
             LaunchedEffect(startupPromptPending) {
                 if (startupPromptPending && updateViewModel.takeStartupPrompt() &&
-                    backStack.none { it is AppUpdateRoute }) {
+                    backStack.none { it is AppUpdateRoute }
+                ) {
                     backStack.add(AppUpdateRoute(automatic = true))
                 }
             }
@@ -353,8 +365,13 @@ fun App(
                         backStack = backStack,
                         onBack = { backStack.popDestination() },
                         sceneStrategies = listOf(
-                            timetableSceneStrategy, bottomSheetSceneStrategy, alertDialogSceneStrategy,
-                            dialogListDetailSceneStrategy, dialogSceneStrategy, overviewSceneStrategy, listDetailSceneStrategy,
+                            timetableSceneStrategy,
+                            bottomSheetSceneStrategy,
+                            alertDialogSceneStrategy,
+                            dialogListDetailSceneStrategy,
+                            dialogSceneStrategy,
+                            overviewSceneStrategy,
+                            listDetailSceneStrategy,
                         ),
                         entryDecorators = listOf(
                             saveableEntryDecorator,
@@ -399,7 +416,11 @@ fun App(
                             updateViewModel,
                             Modifier.align(Alignment.TopCenter)
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-                        ) { if (backStack.none { it is AppUpdateRoute }) backStack.add(AppUpdateRoute()) }
+                        ) {
+                            if (backStack.none { it is AppUpdateRoute }) backStack.add(
+                                AppUpdateRoute()
+                            )
+                        }
                     }
 
                     // 只在根布局绘制一次，所有页面沿用原来的导航与内容布局。

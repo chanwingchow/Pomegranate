@@ -38,10 +38,13 @@ internal enum class AppLanguage(val tag: String, val title: StringResource) {
 @Single
 internal class AppLanguageSettings(private val preferences: AppPreferenceRepository) {
     val language = preferences.observe(PreferenceKeys.APP_LANGUAGE)
-        .map { tag -> AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.SimplifiedChinese }
+        .map { tag ->
+            AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.SimplifiedChinese
+        }
         .distinctUntilChanged()
 
-    suspend fun set(language: AppLanguage) = preferences.set(PreferenceKeys.APP_LANGUAGE, language.tag)
+    suspend fun set(language: AppLanguage) =
+        preferences.set(PreferenceKeys.APP_LANGUAGE, language.tag)
 }
 
 internal val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.SimplifiedChinese }
@@ -60,17 +63,22 @@ internal fun ProvideAppLanguage(language: AppLanguage, content: @Composable () -
             }
         }
     }
-    CompositionLocalProvider(LocalComposeEnvironment provides environment, LocalAppLanguage provides language, content = content)
+    CompositionLocalProvider(
+        LocalComposeEnvironment provides environment,
+        LocalAppLanguage provides language,
+        content = content
+    )
 }
 
 internal suspend fun AppLanguage.text(resource: StringResource, vararg args: Any): String =
     getString(environment(), resource, *args)
 
 @OptIn(InternalResourceApi::class)
-private fun AppLanguage.environment(dark: Boolean = false, density: Float = 1f) = ResourceEnvironment(
-    LanguageQualifier(tag.substringBefore('-')),
-    ScriptQualifier(tag.substringAfter('-', "")),
-    RegionQualifier(if (this == AppLanguage.TraditionalChinese) "TW" else ""),
-    ThemeQualifier.selectByValue(dark),
-    DensityQualifier.selectByDensity(density),
-)
+private fun AppLanguage.environment(dark: Boolean = false, density: Float = 1f) =
+    ResourceEnvironment(
+        LanguageQualifier(tag.substringBefore('-')),
+        ScriptQualifier(tag.substringAfter('-', "")),
+        RegionQualifier(if (this == AppLanguage.TraditionalChinese) "TW" else ""),
+        ThemeQualifier.selectByValue(dark),
+        DensityQualifier.selectByDensity(density),
+    )

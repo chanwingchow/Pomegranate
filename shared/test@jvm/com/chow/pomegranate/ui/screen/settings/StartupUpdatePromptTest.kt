@@ -7,8 +7,24 @@ import kotlin.test.assertTrue
 class StartupUpdatePromptTest {
     @Test
     fun promptsByDefaultAndHonorsGlobalSetting() {
-        assertTrue(shouldShowStartupUpdate("1.2.0", enabled = true, skipped = null, deferred = null, nowMillis = 100))
-        assertFalse(shouldShowStartupUpdate("1.2.0", enabled = false, skipped = null, deferred = null, nowMillis = 100))
+        assertTrue(
+            shouldShowStartupUpdate(
+                "1.2.0",
+                enabled = true,
+                skipped = null,
+                deferred = null,
+                nowMillis = 100
+            )
+        )
+        assertFalse(
+            shouldShowStartupUpdate(
+                "1.2.0",
+                enabled = false,
+                skipped = null,
+                deferred = null,
+                nowMillis = 100
+            )
+        )
     }
 
     @Test

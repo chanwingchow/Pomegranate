@@ -11,10 +11,22 @@ class TranscriptFilteringTest {
     @Test
     fun courseGradesMatchNameCodeSemesterAndScore() {
         val grade = CourseGrade(
-            semester = Semester(2024, Semester.Term.First), courseId = "CS101", name = "程序设计",
-            regularScore = null, labScore = null, finalScore = null, score = "92",
-            credits = 3.0, hours = 48.0, assessment = "考试", attribute = "必修",
-            category = "专业课", electiveCategory = null, examCategory = "正常", mark = null, note = null,
+            semester = Semester(2024, Semester.Term.First),
+            courseId = "CS101",
+            name = "程序设计",
+            regularScore = null,
+            labScore = null,
+            finalScore = null,
+            score = "92",
+            credits = 3.0,
+            hours = 48.0,
+            assessment = "考试",
+            attribute = "必修",
+            category = "专业课",
+            electiveCategory = null,
+            examCategory = "正常",
+            mark = null,
+            note = null,
         )
         assertEquals(listOf(grade), listOf(grade).filterCourseGradesByKeyword("cs101"))
         assertEquals(listOf(grade), listOf(grade).filterCourseGradesByKeyword("92"))

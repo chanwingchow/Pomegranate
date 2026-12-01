@@ -19,7 +19,8 @@ class TimetableDisplayTest {
         assertEquals(7, weekDates(1, today).size)
     }
 
-    @Test fun contiguousSectionsShowClockTimesIncludingTheLastEveningPeriod() {
+    @Test
+    fun contiguousSectionsShowClockTimesIncludingTheLastEveningPeriod() {
         assertEquals("08:00–09:40", timetableTimeFor(listOf(1, 2)))
         assertEquals("08:00–11:40", timetableTimeFor(listOf(1, 2, 3, 4)))
         assertEquals("10:00–10:45", timetableTimeFor(listOf(3)))
@@ -32,7 +33,8 @@ class TimetableDisplayTest {
         assertEquals(null, timetableTimeFor(listOf(1, 4)))
     }
 
-    @Test fun dailyPagingCrossesSundayWithoutTreatingNextSundayAsToday() {
+    @Test
+    fun dailyPagingCrossesSundayWithoutTreatingNextSundayAsToday() {
         val today = LocalDate(2026, 11, 15)
         val index = dayIndexForDate(today, currentWeek = 8, today = today)
         assertEquals(8 * 7 + 6, index)
@@ -44,7 +46,8 @@ class TimetableDisplayTest {
         assertTrue(nextSunday != today)
     }
 
-    @Test fun calendarMonthGridIncludesEveryDayInSevenEqualColumns() {
+    @Test
+    fun calendarMonthGridIncludesEveryDayInSevenEqualColumns() {
         val november = calendarMonthCells(LocalDate(2026, 11, 15))
         assertEquals(42, november.size)
         assertEquals(6, november.indexOf(LocalDate(2026, 11, 1)))
@@ -55,15 +58,24 @@ class TimetableDisplayTest {
         assertEquals(LocalDate(2024, 2, 29), leapFebruary.last())
     }
 
-    @Test fun optionalOtherWeeksKeepsInactiveCoursesWithoutChangingTheDefault() {
+    @Test
+    fun optionalOtherWeeksKeepsInactiveCoursesWithoutChangingTheDefault() {
         val active = course("当前周课程", DayOfWeek.MONDAY, setOf(1, 2), "1-2周")
         val inactive = course("其他周课程", DayOfWeek.MONDAY, setOf(1, 2), "5-8周")
-        assertEquals(listOf(active), TimetableDisplay.of(listOf(active, inactive), week = 1).coursesAt(0, DayOfWeek.MONDAY))
-        assertEquals(listOf(active, inactive), TimetableDisplay.of(listOf(active, inactive), week = 1, includeOtherWeeks = true).coursesAt(0, DayOfWeek.MONDAY))
+        assertEquals(
+            listOf(active),
+            TimetableDisplay.of(listOf(active, inactive), week = 1).coursesAt(0, DayOfWeek.MONDAY)
+        )
+        assertEquals(
+            listOf(active, inactive),
+            TimetableDisplay.of(listOf(active, inactive), week = 1, includeOtherWeeks = true)
+                .coursesAt(0, DayOfWeek.MONDAY)
+        )
         assertTrue(!inactive.isInWeek(1))
     }
 
-    @Test fun calendarUsesConfiguredCurrentWeekAndUtcDatesRoundTrip() {
+    @Test
+    fun calendarUsesConfiguredCurrentWeekAndUtcDatesRoundTrip() {
         val today = LocalDate(2026, 11, 15)
         assertEquals(LocalDate(2026, 11, 9), weekDates(8, today, currentWeek = 8).first())
         assertEquals(LocalDate(2026, 11, 16), weekDates(9, today, currentWeek = 8).first())
@@ -116,11 +128,13 @@ class TimetableDisplayTest {
 
     @Test
     fun keepsSingleSectionsAndCoursesSpanningMultipleRowsIncludingTheEvening() {
-        val display = TimetableDisplay.of(listOf(
-            course("单节课", DayOfWeek.MONDAY, setOf(3)),
-            course("跨四节", DayOfWeek.TUESDAY, setOf(1, 2, 3, 4)),
-            course("晚课", DayOfWeek.FRIDAY, setOf(11, 12)),
-        ))
+        val display = TimetableDisplay.of(
+            listOf(
+                course("单节课", DayOfWeek.MONDAY, setOf(3)),
+                course("跨四节", DayOfWeek.TUESDAY, setOf(1, 2, 3, 4)),
+                course("晚课", DayOfWeek.FRIDAY, setOf(11, 12)),
+            )
+        )
         assertEquals("单节课", display.coursesAt(1, DayOfWeek.MONDAY).single().name)
         assertEquals("跨四节", display.coursesAt(0, DayOfWeek.TUESDAY).single().name)
         assertEquals("跨四节", display.coursesAt(1, DayOfWeek.TUESDAY).single().name)

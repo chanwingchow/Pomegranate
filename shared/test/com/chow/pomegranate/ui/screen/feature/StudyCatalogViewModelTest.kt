@@ -13,15 +13,27 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class StudyCatalogViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun teardown() { Dispatchers.resetMain() }
-    private fun model(): StudyCatalogViewModel {
-        val session = LoggedInCatalogSession()
-        return StudyCatalogViewModel(StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)),
-            session, testSchoolTimetables(session))
+
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
     }
 
-    @Test fun returningReusesLoadedCatalogAndKeepsItsFilters() = runTest {
+    @AfterTest
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun model(): StudyCatalogViewModel {
+        val session = LoggedInCatalogSession()
+        return StudyCatalogViewModel(
+            StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)),
+            session, testSchoolTimetables(session)
+        )
+    }
+
+    @Test
+    fun returningReusesLoadedCatalogAndKeepsItsFilters() = runTest {
         val model = model()
         model.ensureLoaded(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
@@ -37,7 +49,8 @@ class StudyCatalogViewModelTest {
         assertFalse(model.state.value.refreshing)
     }
 
-    @Test fun returningDuringLoadKeepsTheOriginalRequest() = runTest {
+    @Test
+    fun returningDuringLoadKeepsTheOriginalRequest() = runTest {
         val model = model()
         model.ensureLoaded(AcademicFeature.Extracurricular)
         dispatcher.scheduler.runCurrent()
@@ -49,9 +62,15 @@ class StudyCatalogViewModelTest {
         assertNotNull(model.state.value.catalog)
     }
 
-    @Test fun switchingAccountDropsCachedTabsAndFetchesAgain() = runTest {
+    @Test
+    fun switchingAccountDropsCachedTabsAndFetchesAgain() = runTest {
         val session = LoggedInCatalogSession()
-        val model = StudyCatalogViewModel(StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)), session, testSchoolTimetables(session))
+        val model = StudyCatalogViewModel(
+            StudyCatalogRepository(
+                MockAcademicAffairs(0, 0),
+                MockExtracurricularActivity(100)
+            ), session, testSchoolTimetables(session)
+        )
         model.ensureLoaded(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
         model.selectTab(1)
@@ -64,11 +83,17 @@ class StudyCatalogViewModelTest {
         assertNotNull(model.state.value.catalog)
     }
 
-    @Test fun loginAfterNotLoggedInRetriesTheRequest() = runTest {
+    @Test
+    fun loginAfterNotLoggedInRetriesTheRequest() = runTest {
         val session = LoggedInCatalogSession()
         session.state.value = SessionState.Inactive
         session.loginAvailable = null
-        val model = StudyCatalogViewModel(StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)), session, testSchoolTimetables(session))
+        val model = StudyCatalogViewModel(
+            StudyCatalogRepository(
+                MockAcademicAffairs(0, 0),
+                MockExtracurricularActivity(100)
+            ), session, testSchoolTimetables(session)
+        )
         model.ensureLoaded(AcademicFeature.Teachers)
         dispatcher.scheduler.advanceUntilIdle()
         assertTrue(model.state.value.notLoggedIn)
@@ -80,7 +105,8 @@ class StudyCatalogViewModelTest {
         assertNotNull(model.state.value.catalog)
     }
 
-    @Test fun tabDataStaysSeparateAndLoadedPagesAreReused() = runTest {
+    @Test
+    fun tabDataStaysSeparateAndLoadedPagesAreReused() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
@@ -97,7 +123,8 @@ class StudyCatalogViewModelTest {
         assertSame(events, model.state.value.catalog)
     }
 
-    @Test fun interruptedRequestCannotReplaceThePageTheUserSwipedTo() = runTest {
+    @Test
+    fun interruptedRequestCannotReplaceThePageTheUserSwipedTo() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)
         dispatcher.scheduler.runCurrent()
@@ -111,7 +138,8 @@ class StudyCatalogViewModelTest {
         assertFalse(model.state.value.loading)
     }
 
-    @Test fun rapidlyReturningBeforeARequestStartsKeepsTheRequestedPage() = runTest {
+    @Test
+    fun rapidlyReturningBeforeARequestStartsKeepsTheRequestedPage() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
@@ -122,7 +150,8 @@ class StudyCatalogViewModelTest {
         assertEquals("成绩", model.state.value.catalog!!.groups.single().title)
     }
 
-    @Test fun leavingDuringRefreshDoesNotLeaveACachedPageRefreshingForever() = runTest {
+    @Test
+    fun leavingDuringRefreshDoesNotLeaveACachedPageRefreshingForever() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
@@ -145,7 +174,13 @@ private class LoggedInCatalogSession : SessionManager {
     override suspend fun awaitLogin(): Boolean? = loginAvailable
     override suspend fun getCaptcha(): ByteArray = error("Unused")
     override suspend fun signIn(request: LoginRequest) = Unit
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

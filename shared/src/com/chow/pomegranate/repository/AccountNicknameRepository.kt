@@ -6,7 +6,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
 
-internal fun accountNicknameKey(userId: String, isDemo: Boolean) = Json.encodeToString(listOf(userId, isDemo.toString()))
+internal fun accountNicknameKey(userId: String, isDemo: Boolean) =
+    Json.encodeToString(listOf(userId, isDemo.toString()))
 
 /** 昵称只属于本机账号资料，不改变学号或学校登录信息。 */
 @Single
@@ -16,6 +17,7 @@ class AccountNicknameRepository(private val preferences: AppPreferenceRepository
     private fun decode(value: String?): Map<String, String> = value?.let {
         runCatching { Json.decodeFromString<Map<String, String>>(it) }.getOrDefault(emptyMap())
     } ?: emptyMap()
+
     val names = preferences.observe(key).map(::decode)
     suspend fun save(userId: String, isDemo: Boolean, nickname: String) = mutex.withLock {
         require(userId.isNotBlank()) { "请先选择账号。" }

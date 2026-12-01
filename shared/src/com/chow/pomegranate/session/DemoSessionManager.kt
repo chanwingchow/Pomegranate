@@ -19,16 +19,21 @@ class DemoSessionManager(
 ) : SessionManager {
     private val demoUserId = MutableStateFlow(MockAcademicAffairs.USER_ID)
     private val demoAccounts = List(12) { index ->
-        Account(if (index == 0) MockAcademicAffairs.USER_ID else "demo-${index.toString().padStart(2, '0')}",
-            false, LoginTarget.entries[index % LoginTarget.entries.size], isDemo = true)
+        Account(
+            if (index == 0) MockAcademicAffairs.USER_ID else "demo-${
+                index.toString().padStart(2, '0')
+            }",
+            false, LoginTarget.entries[index % LoginTarget.entries.size], isDemo = true
+        )
     }
-    override val userId = combine(mode.enabled, real.userId, demoUserId) { enabled, userId, demoId ->
-        when (enabled) {
-            true -> demoId
-            false -> userId
-            null -> null
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    override val userId =
+        combine(mode.enabled, real.userId, demoUserId) { enabled, userId, demoId ->
+            when (enabled) {
+                true -> demoId
+                false -> userId
+                null -> null
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override val state = combine(mode.enabled, real.state) { enabled, state ->
         when (enabled) {
@@ -38,14 +43,16 @@ class DemoSessionManager(
         }
     }.stateIn(scope, SharingStarted.Eagerly, SessionState.Inactive)
 
-    override val accounts = combine(mode.enabled, real.accounts, demoUserId) { enabled, accounts, demoId ->
-        if (enabled == true) demoAccounts.map { it.copy(isActive = it.userId == demoId) }
-            .sortedByDescending { it.isActive } else accounts
-    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    override val accounts =
+        combine(mode.enabled, real.accounts, demoUserId) { enabled, accounts, demoId ->
+            if (enabled == true) demoAccounts.map { it.copy(isActive = it.userId == demoId) }
+                .sortedByDescending { it.isActive } else accounts
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    override val secondClassroomState = combine(mode.enabled, real.secondClassroomState) { enabled, state ->
-        if (enabled == true) SessionState.Active else if (enabled == false) state else SessionState.Inactive
-    }.stateIn(scope, SharingStarted.Eagerly, SessionState.Inactive)
+    override val secondClassroomState =
+        combine(mode.enabled, real.secondClassroomState) { enabled, state ->
+            if (enabled == true) SessionState.Active else if (enabled == false) state else SessionState.Inactive
+        }.stateIn(scope, SharingStarted.Eagerly, SessionState.Inactive)
 
     override suspend fun signIn(request: LoginRequest) {
         if (!mode.isEnabled()) real.signIn(request)
@@ -57,7 +64,12 @@ class DemoSessionManager(
     override suspend fun getCaptcha(): ByteArray =
         if (mode.isEnabled()) demo.auth.getCaptcha() else real.getCaptcha()
 
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) {
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) {
         if (!mode.isEnabled()) real.login(userId, password, secondClassroomPassword, captcha)
     }
 

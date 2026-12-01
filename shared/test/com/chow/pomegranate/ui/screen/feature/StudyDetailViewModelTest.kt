@@ -12,11 +12,26 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class StudyDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun teardown() { Dispatchers.resetMain() }
-    private fun model() = StudyDetailViewModel(StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)))
 
-    @Test fun returningDuringRemoteLoadDoesNotRestartItAndLoadedDataIsReused() = runTest {
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterTest
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun model() = StudyDetailViewModel(
+        StudyCatalogRepository(
+            MockAcademicAffairs(0, 0),
+            MockExtracurricularActivity(100)
+        )
+    )
+
+    @Test
+    fun returningDuringRemoteLoadDoesNotRestartItAndLoadedDataIsReused() = runTest {
         val model = model()
         val route = StudyDetailRoute("event:1001", "活动", eventId = 1001)
         model.load(route)
@@ -35,7 +50,8 @@ class StudyDetailViewModelTest {
         assertNotNull(model.state.value.sections)
     }
 
-    @Test fun newerRouteCannotBeOverwrittenByAnOlderRequest() = runTest {
+    @Test
+    fun newerRouteCannotBeOverwrittenByAnOlderRequest() = runTest {
         val model = model()
         val remote = StudyDetailRoute("event:1001", "活动", eventId = 1001)
         val local = StudyDetailRoute("course:1", "课程", sections = emptyList())

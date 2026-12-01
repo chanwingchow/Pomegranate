@@ -26,10 +26,18 @@ import kotlin.test.assertTrue
 class AcademicAlertViewModelTest {
     private val dispatcher = StandardTestDispatcher()
 
-    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun teardown() { Dispatchers.resetMain() }
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
 
-    @Test fun appendsEachPageOnceAndStopsAtTheServerLastPage() = runTest {
+    @AfterTest
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun appendsEachPageOnceAndStopsAtTheServerLastPage() = runTest {
         val requests = mutableListOf<Int>()
         val model = model { page -> requests += page; alertPage(page) }
         dispatcher.scheduler.runCurrent()
@@ -42,7 +50,8 @@ class AcademicAlertViewModelTest {
         assertFalse(model.uiState.value.hasMorePages)
     }
 
-    @Test fun failedAppendPreservesRowsAndRetriesTheSamePage() = runTest {
+    @Test
+    fun failedAppendPreservesRowsAndRetriesTheSamePage() = runTest {
         val requests = mutableListOf<Int>()
         val model = model { page ->
             requests += page
@@ -61,7 +70,8 @@ class AcademicAlertViewModelTest {
         assertEquals(listOf("第 1 页", "第 2 页"), model.descriptions())
     }
 
-    @Test fun refreshCancelsTheAppendAndReplacesRowsOnlyOnSuccess() = runTest {
+    @Test
+    fun refreshCancelsTheAppendAndReplacesRowsOnlyOnSuccess() = runTest {
         val append = CompletableDeferred<AcademicAlert>()
         val refresh = CompletableDeferred<AcademicAlert>()
         var initialLoaded = false
@@ -87,30 +97,39 @@ class AcademicAlertViewModelTest {
         assertNull(model.uiState.value.loading)
     }
 
-    @Test fun filteringFindsAResultAfterMultipleUnmatchedPagesAndKeepsTheUnfilteredRows() = runTest {
+    @Test
+    fun filteringFindsAResultAfterMultipleUnmatchedPagesAndKeepsTheUnfilteredRows() = runTest {
         val requests = mutableListOf<Int>()
         val semester = Semester(2026, Semester.Term.Second)
         val model = model { page ->
             requests += page
             val item = alertPage(page).items.single()
-            alertPage(page).copy(pageCount = 4, items = listOf(when (page) {
-                1 -> item.copy(level = AcademicAlertLevel.High)
-                2 -> item.copy(semester = semester)
-                else -> item.copy(level = AcademicAlertLevel.High, semester = semester)
-            }))
+            alertPage(page).copy(
+                pageCount = 4, items = listOf(
+                    when (page) {
+                        1 -> item.copy(level = AcademicAlertLevel.High)
+                        2 -> item.copy(semester = semester)
+                        else -> item.copy(level = AcademicAlertLevel.High, semester = semester)
+                    }
+                )
+            )
         }
         dispatcher.scheduler.runCurrent()
         model.setFilter(AcademicAlertFilter(AcademicAlertLevel.High, semester))
         dispatcher.scheduler.runCurrent()
 
         assertEquals(listOf(1, 2, 3), requests)
-        assertEquals(listOf("第 3 页"), model.uiState.value.filteredItems.map(AcademicAlertItem::description))
+        assertEquals(
+            listOf("第 3 页"),
+            model.uiState.value.filteredItems.map(AcademicAlertItem::description)
+        )
         assertTrue(model.uiState.value.hasMorePages)
         model.setFilter(AcademicAlertFilter())
         assertEquals(listOf("第 1 页", "第 2 页", "第 3 页"), model.descriptions())
     }
 
-    @Test fun aPageThatIsAlreadyLoadingUsesTheMostRecentFilterWhenItArrives() = runTest {
+    @Test
+    fun aPageThatIsAlreadyLoadingUsesTheMostRecentFilterWhenItArrives() = runTest {
         val secondPage = CompletableDeferred<AcademicAlert>()
         val model = model { page -> if (page == 1) alertPage(1) else secondPage.await() }
         dispatcher.scheduler.runCurrent()
@@ -120,11 +139,20 @@ class AcademicAlertViewModelTest {
         val latestFilter = AcademicAlertFilter(AcademicAlertLevel.Medium)
         model.setFilter(latestFilter)
         val page = alertPage(2)
-        secondPage.complete(page.copy(items = listOf(page.items.single().copy(level = AcademicAlertLevel.Medium))))
+        secondPage.complete(
+            page.copy(
+                items = listOf(
+                    page.items.single().copy(level = AcademicAlertLevel.Medium)
+                )
+            )
+        )
         dispatcher.scheduler.runCurrent()
 
         assertEquals(latestFilter, model.uiState.value.filter)
-        assertEquals(listOf("第 2 页"), model.uiState.value.filteredItems.map(AcademicAlertItem::description))
+        assertEquals(
+            listOf("第 2 页"),
+            model.uiState.value.filteredItems.map(AcademicAlertItem::description)
+        )
         assertNull(model.uiState.value.loading)
     }
 
@@ -140,8 +168,16 @@ class AcademicAlertViewModelTest {
 
     private fun alertPage(page: Int, description: String = "第 $page 页") = AcademicAlert(
         "demo", page, 2,
-        listOf(AcademicAlertItem(Semester(2026, Semester.Term.First), AcademicAlertLevel.Low, description, "")),
+        listOf(
+            AcademicAlertItem(
+                Semester(2026, Semester.Term.First),
+                AcademicAlertLevel.Low,
+                description,
+                ""
+            )
+        ),
     )
 
-    private fun AcademicAlertViewModel.descriptions() = uiState.value.page?.items?.map(AcademicAlertItem::description)
+    private fun AcademicAlertViewModel.descriptions() =
+        uiState.value.page?.items?.map(AcademicAlertItem::description)
 }

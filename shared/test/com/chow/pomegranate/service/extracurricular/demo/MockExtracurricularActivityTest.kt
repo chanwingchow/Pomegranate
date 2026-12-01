@@ -31,8 +31,12 @@ class MockExtracurricularActivityTest {
         transcript.items.forEach { grade ->
             val records = logs.items.filter { it.category == grade.name }
             assertEquals(grade.score, records.sumOf { it.score })
-            assertEquals(grade.activityScore, records.filter { it.sourceType == 1 }.sumOf { it.score })
-            assertEquals(grade.projectScore, records.filter { it.sourceType == 2 }.sumOf { it.score })
+            assertEquals(
+                grade.activityScore,
+                records.filter { it.sourceType == 1 }.sumOf { it.score })
+            assertEquals(
+                grade.projectScore,
+                records.filter { it.sourceType == 2 }.sumOf { it.score })
         }
         logs.items.filter { it.sourceType == 1 }.forEach { log ->
             val event = events.single { it.name == log.activityName }
@@ -62,7 +66,8 @@ class MockExtracurricularActivityTest {
         assertTrue(pending.size >= 20 && ongoing.size >= 20 && finished.size >= 20)
         assertTrue(pending.all { it.startTime > ongoing.maxOf { it.startTime } })
         assertTrue(finished.all { api.getEvent(it.id).isFinished })
-        assertTrue(api.getMyEvents(EventState.Enrolled).map { it.id }.containsAll(pending.map { it.id }))
+        assertTrue(api.getMyEvents(EventState.Enrolled).map { it.id }
+            .containsAll(pending.map { it.id }))
         assertFailsWith<IllegalStateException> { api.getEvent(-1) }
     }
 

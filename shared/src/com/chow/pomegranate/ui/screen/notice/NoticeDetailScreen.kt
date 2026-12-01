@@ -108,7 +108,11 @@ class NoticeDetailViewModel(
             uiState.value = runCatching { repository.getNotice(notice) }
                 .fold(
                     onSuccess = NoticeDetailUiState::Success,
-                    onFailure = { if (it is CancellationException) throw it else NoticeDetailUiState.Error(it) },
+                    onFailure = {
+                        if (it is CancellationException) throw it else NoticeDetailUiState.Error(
+                            it
+                        )
+                    },
                 )
         }
     }

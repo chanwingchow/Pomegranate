@@ -31,6 +31,6 @@ interface AppPreferenceDao {
     @Query("DELETE FROM app_preferences WHERE `key` = :key")
     suspend fun remove(key: String)
 }
-    /** 返回 [key] 对应的值。 */
-    /** 写入偏好。 */
-    /** 删除 [key] 对应的偏好。 */
+/** 返回 [key] 对应的值。 */
+/** 写入偏好。 */
+/** 删除 [key] 对应的偏好。 */

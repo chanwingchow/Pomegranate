@@ -13,7 +13,9 @@ class SwitchingExtracurricularActivity(
     private suspend fun backend() = if (mode.isEnabled()) demo else real
 
     override val auth = object : ExtracurricularActivity.Auth {
-        override suspend fun login(userId: String, password: String) = backend().auth.login(userId, password)
+        override suspend fun login(userId: String, password: String) =
+            backend().auth.login(userId, password)
+
         override fun restore(userId: String, sessionId: String) {
             (if (mode.enabled.value == true) demo else real).auth.restore(userId, sessionId)
         }

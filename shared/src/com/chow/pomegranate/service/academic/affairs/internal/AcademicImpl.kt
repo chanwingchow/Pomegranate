@@ -63,7 +63,11 @@ internal class AcademicImpl(
             },
         ).bodyAsText()
 
-        return AcademicAlertParser.parse(html, userId = userId.value!!, requestedPageIndex = pageIndex)
+        return AcademicAlertParser.parse(
+            html,
+            userId = userId.value!!,
+            requestedPageIndex = pageIndex
+        )
     }
 
     override suspend fun getAcademicProgram(): AcademicProgram {
@@ -86,6 +90,7 @@ internal class AcademicImpl(
         val batch = when {
             primaryBatches.isNotEmpty() || minorBatches.isNotEmpty() ->
                 if (isPrimary) (batches - minorBatches.toSet()).firstOrNull() else minorBatches.firstOrNull()
+
             batches.size == 1 -> batches.first().takeIf { isPrimary }
             else -> batches.getOrNull(if (isPrimary) 1 else 0)
         } ?: return GraduationAudit(userId.value!!, emptyList())

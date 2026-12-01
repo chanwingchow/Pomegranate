@@ -98,11 +98,33 @@ import org.koin.compose.koinInject
  * 主页导航入口。
  */
 fun EntryProviderScope<NavKey>.mainEntry() {
-    entry<TimetableNotesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { TimetableNotesSheet(it) }
-    entry<TimetableWeekRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { TimetableWeekSheet(it) }
-    entry<TimetableDateRoute>(metadata = DialogSceneStrategy.dialog(DialogProperties(usePlatformDefaultWidth = false))) { TimetableDateDialog(it) }
-    entry<TimetableEditRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { TimetableEditSheet(it) }
-    entry<TimetableCourseRoute>(metadata = BottomSheetSceneStrategy.bottomSheet() + mapOf(TIMETABLE_DETAIL_METADATA to true)) { TimetableCourseSheet(it) }
+    entry<TimetableNotesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        TimetableNotesSheet(
+            it
+        )
+    }
+    entry<TimetableWeekRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        TimetableWeekSheet(
+            it
+        )
+    }
+    entry<TimetableDateRoute>(
+        metadata = DialogSceneStrategy.dialog(
+            DialogProperties(
+                usePlatformDefaultWidth = false
+            )
+        )
+    ) { TimetableDateDialog(it) }
+    entry<TimetableEditRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        TimetableEditSheet(
+            it
+        )
+    }
+    entry<TimetableCourseRoute>(
+        metadata = BottomSheetSceneStrategy.bottomSheet() + mapOf(
+            TIMETABLE_DETAIL_METADATA to true
+        )
+    ) { TimetableCourseSheet(it) }
     entry<MainRoute>(metadata = mapOf(TIMETABLE_MAIN_METADATA to true)) {
         MainScreen()
     }
@@ -172,7 +194,8 @@ private fun MainContent(
     val userId by session.userId.collectAsState()
     val accounts by session.accounts.collectAsState()
     val demoAccount = accounts.any { it.isActive && it.isDemo }
-    val timetableViewModel = koinViewModel<TimetableViewModel>(key = "main-timetable:$userId:$demoAccount")
+    val timetableViewModel =
+        koinViewModel<TimetableViewModel>(key = "main-timetable:$userId:$demoAccount")
     val onNavigate: (NavKey) -> Unit = { destination ->
         if (destination != TimetableRoute && appBackStack.lastOrNull() is TimetableCourseRoute) appBackStack.removeLastOrNull()
         backStack.selectTopLevel(destination)

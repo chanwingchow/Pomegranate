@@ -153,14 +153,31 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 internal fun EntryProviderScope<NavKey>.settingsEntry(updateInstaller: UpdateInstaller?) {
     entry<SettingsRoute> { SettingsScreen() }
-    entry<AppUpdateRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { AppUpdateSheet(it, updateInstaller) }
+    entry<AppUpdateRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        AppUpdateSheet(
+            it,
+            updateInstaller
+        )
+    }
     entry<VersionHistoryRoute> { VersionHistoryScreen(updateInstaller?.target) }
     entry<VersionDetailsRoute> { VersionDetailsScreen(it.tag, updateInstaller?.target) }
     entry<WeekSettingRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { WeekSettingSheet(it) }
     entry<ClassroomRulesRoute> { ClassroomRulesScreen() }
-    entry<ClassroomRuleEditorRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { ClassroomRuleEditorSheet(it) }
-    entry<ClassroomBuiltinRulesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { ClassroomBuiltinRulesSheet(it) }
-    entry<ClassroomRuleDeleteRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { ClassroomRuleDeleteDialog(it) }
+    entry<ClassroomRuleEditorRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        ClassroomRuleEditorSheet(
+            it
+        )
+    }
+    entry<ClassroomBuiltinRulesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        ClassroomBuiltinRulesSheet(
+            it
+        )
+    }
+    entry<ClassroomRuleDeleteRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
+        ClassroomRuleDeleteDialog(
+            it
+        )
+    }
 }
 
 /**
@@ -170,7 +187,11 @@ internal fun EntryProviderScope<NavKey>.settingsEntry(updateInstaller: UpdateIns
 data object SettingsRoute : NavKey
 
 @Serializable
-data class WeekSettingRoute(val week: Int, val manual: Boolean = false, val date: LocalDate? = null) : NavKey
+data class WeekSettingRoute(
+    val week: Int,
+    val manual: Boolean = false,
+    val date: LocalDate? = null
+) : NavKey
 
 private data class WeekSelection(val week: Int?, val date: LocalDate?)
 
@@ -195,10 +216,16 @@ private fun SettingsScreen(
             is AppUpdateState.Paused -> stringResource(Res.string.resume_download)
             is AppUpdateState.Ready -> stringResource(Res.string.ready_to_install)
             is AppUpdateState.Available -> stringResource(Res.string.update_available)
-            null -> if (latest != null) stringResource(Res.string.update_available) else stringResource(Res.string.check_for_updates)
+            null -> if (latest != null) stringResource(Res.string.update_available) else stringResource(
+                Res.string.check_for_updates
+            )
         },
         startupPromptsEnabled = updates?.startupPromptsEnabled?.collectAsState()?.value ?: true,
-        startupPromptsError = updates?.startupPromptsError?.collectAsState()?.value?.let { stringResource(it) },
+        startupPromptsError = updates?.startupPromptsError?.collectAsState()?.value?.let {
+            stringResource(
+                it
+            )
+        },
         onStartupPromptsChange = updates?.let { it::setStartupPromptsEnabled },
     )
 }
@@ -283,22 +310,31 @@ private fun SettingsContent(
 
             item {
                 // 主题模式
-                Card(shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    ThemeModeSetting(themeMode = themeMode, onThemeModeChange = { viewModel?.setThemeMode(it) },
-                        modifier = Modifier.fillMaxWidth().padding(16.dp))
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    ThemeModeSetting(
+                        themeMode = themeMode, onThemeModeChange = { viewModel?.setThemeMode(it) },
+                        modifier = Modifier.fillMaxWidth().padding(16.dp)
+                    )
                 }
             }
 
             item { LanguageSetting(viewModel != null) }
 
             item {
-                PomSettingRow(stringResource(Res.string.version_history), Icons.Outlined.History, 0, onClick = { backStack.add(VersionHistoryRoute) })
+                PomSettingRow(
+                    stringResource(Res.string.version_history),
+                    Icons.Outlined.History,
+                    0,
+                    onClick = { backStack.add(VersionHistoryRoute) })
             }
 
             item {
                 // 周次设置
-                PomSettingRow(stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
+                PomSettingRow(
+                    stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
                     trailing = {
                         val label = stringResource(Res.string.week_number, weekSetting.week)
                         Text(
@@ -311,13 +347,20 @@ private fun SettingsContent(
             }
 
             item {
-                PomSettingRow(stringResource(Res.string.connection_method), Icons.Rounded.Language, 3,
-                    trailing = { Text(connectionState?.policy?.let { connectionPolicyLabel(it) } ?: stringResource(Res.string.auto), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+                PomSettingRow(
+                    stringResource(Res.string.connection_method), Icons.Rounded.Language, 3,
+                    trailing = {
+                        Text(connectionState?.policy?.let { connectionPolicyLabel(it) }
+                            ?: stringResource(Res.string.auto),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                    },
                     onClick = { backStack.add(ConnectionSettingsRoute) })
             }
 
             item {
-                PomSettingRow(stringResource(Res.string.name_replacements), Icons.Rounded.Domain, 4,
+                PomSettingRow(
+                    stringResource(Res.string.name_replacements), Icons.Rounded.Domain, 4,
                     onClick = { backStack.add(ClassroomRulesRoute) })
             }
 
@@ -337,7 +380,8 @@ private fun SettingsContent(
             }
 
             item {
-                PomSettingRow(demoModeLabel, Icons.Rounded.Science, 1,
+                PomSettingRow(
+                    demoModeLabel, Icons.Rounded.Science, 1,
                     modifier = Modifier.semantics {
                         role = Role.Switch
                         toggleableState = ToggleableState(demoMode)
@@ -383,14 +427,22 @@ private fun LanguageSetting(enabled: Boolean) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(language.title), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(language.title),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     AppLanguage.entries.forEach { choice ->
                         DropdownMenuItem(
                             text = { Text(stringResource(choice.title)) },
-                            trailingIcon = if (choice == language) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
+                            trailingIcon = if (choice == language) ({
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = null
+                                )
+                            }) else null,
                             onClick = { selectLanguage(choice) },
                         )
                     }
@@ -448,7 +500,11 @@ private fun AppCard(
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
             val name: @Composable (Modifier) -> Unit = { nameModifier ->
-                Row(nameModifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    nameModifier,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(shape = MaterialTheme.shapes.small) {
                         Image(
                             painter = painterResource(Res.drawable.ic_logo),
@@ -460,19 +516,39 @@ private fun AppCard(
                 }
             }
             val updateBadge: @Composable () -> Unit = {
-                Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
                     Text(updateLabel, Modifier.padding(horizontal = 4.dp), style = labelStyle)
                 }
             }
             val version: @Composable () -> Unit = {
-                Text(BuildConfig.versionName, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    BuildConfig.versionName,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val nameWidth = with(density) { textMeasurer.measure(appName, style = nameStyle).size.width.toDp() } + 32.dp
-                val badgeWidth = with(density) { textMeasurer.measure(updateLabel, style = labelStyle).size.width.toDp() } + 16.dp
+                val nameWidth = with(density) {
+                    textMeasurer.measure(
+                        appName,
+                        style = nameStyle
+                    ).size.width.toDp()
+                } + 32.dp
+                val badgeWidth = with(density) {
+                    textMeasurer.measure(
+                        updateLabel,
+                        style = labelStyle
+                    ).size.width.toDp()
+                } + 16.dp
                 if (onUpdate != null && nameWidth + badgeWidth > maxWidth) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             name(Modifier.weight(1f))
                             version()
                         }
@@ -481,7 +557,10 @@ private fun AppCard(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         name(Modifier.weight(1f))
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             if (onUpdate != null) updateBadge()
                             version()
                         }
@@ -542,27 +621,41 @@ private fun ThemeModeSetting(
             val arrangement = ButtonGroupDefaults.HorizontalArrangement
             val buttonWidth = (maxWidth - arrangement.spacing * (options.size - 1)) / options.size
             val labelWidth = with(density) {
-                options.maxOf { (_, label) -> textMeasurer.measure(label, style = style, maxLines = 1).size.width }.toDp()
+                options.maxOf { (_, label) ->
+                    textMeasurer.measure(
+                        label,
+                        style = style,
+                        maxLines = 1
+                    ).size.width
+                }.toDp()
             }
             val standardPadding = ButtonDefaults.ButtonWithIconContentPadding
             val standardWidth = labelWidth + ButtonDefaults.IconSize + ButtonDefaults.IconSpacing +
-                standardPadding.calculateLeftPadding(layoutDirection) + standardPadding.calculateRightPadding(layoutDirection)
+                    standardPadding.calculateLeftPadding(layoutDirection) + standardPadding.calculateRightPadding(
+                layoutDirection
+            )
             val compact = standardWidth > buttonWidth
             val showIcon = !compact || labelWidth + 28.dp <= buttonWidth
             ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(menuState = it) }) {
                 options.forEach { (mode, label, icon) ->
                     if (!compact) {
-                        toggleableItem(themeMode == mode, label, { onThemeModeChange(mode) },
-                            icon = { Icon(icon, null) }, weight = 1f)
+                        toggleableItem(
+                            themeMode == mode, label, { onThemeModeChange(mode) },
+                            icon = { Icon(icon, null) }, weight = 1f
+                        )
                     } else {
                         customItem(
                             buttonGroupContent = {
                                 val interaction = remember { MutableInteractionSource() }
-                                val padding = PaddingValues(horizontal = 4.dp, vertical = standardPadding.calculateTopPadding())
+                                val padding = PaddingValues(
+                                    horizontal = 4.dp,
+                                    vertical = standardPadding.calculateTopPadding()
+                                )
                                 ToggleButton(
                                     checked = themeMode == mode,
                                     onCheckedChange = { onThemeModeChange(mode) },
-                                    modifier = Modifier.weight(1f).animateWidth(interaction, compressionLimit = padding),
+                                    modifier = Modifier.weight(1f)
+                                        .animateWidth(interaction, compressionLimit = padding),
                                     interactionSource = interaction,
                                     contentPadding = padding,
                                 ) {
@@ -574,10 +667,13 @@ private fun ThemeModeSetting(
                                 }
                             },
                             menuContent = { menu ->
-                                DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(icon, null) }, onClick = {
-                                    onThemeModeChange(mode)
-                                    menu.dismiss()
-                                })
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    leadingIcon = { Icon(icon, null) },
+                                    onClick = {
+                                        onThemeModeChange(mode)
+                                        menu.dismiss()
+                                    })
                             },
                         )
                     }
@@ -593,36 +689,72 @@ private fun WeekSettingSheet(route: WeekSettingRoute) {
     var draft by rememberSaveable { mutableIntStateOf(route.week.coerceIn(0, 20)) }
     val backStack = LocalBackStack.current
     val results = LocalResultEventBus.current
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text(stringResource(Res.string.set_current_week), style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { draft-- }, enabled = draft > 0) { Icon(Icons.Rounded.Remove, stringResource(Res.string.previous_week)) }
-            Text(stringResource(Res.string.week_number, draft), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-            FilledTonalIconButton(onClick = { draft++ }, enabled = draft < 20) { Icon(Icons.Rounded.Add, stringResource(Res.string.next_week)) }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Text(
+            stringResource(Res.string.set_current_week),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilledTonalIconButton(
+                onClick = { draft-- },
+                enabled = draft > 0
+            ) { Icon(Icons.Rounded.Remove, stringResource(Res.string.previous_week)) }
+            Text(
+                stringResource(Res.string.week_number, draft),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+            FilledTonalIconButton(
+                onClick = { draft++ },
+                enabled = draft < 20
+            ) { Icon(Icons.Rounded.Add, stringResource(Res.string.next_week)) }
         }
         val weekLabel = stringResource(Res.string.week)
         Column {
-            Slider(value = draft.toFloat(), onValueChange = { draft = it.roundToInt() }, valueRange = 0f..20f, steps = 19,
+            Slider(
+                value = draft.toFloat(),
+                onValueChange = { draft = it.roundToInt() },
+                valueRange = 0f..20f,
+                steps = 19,
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = weekLabel })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(Res.string.week_zero), style = MaterialTheme.typography.labelMedium)
-                Text(stringResource(Res.string.week_twenty), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(Res.string.week_zero),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    stringResource(Res.string.week_twenty),
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         }
-        Text(stringResource(Res.string.week_tooltip), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(Res.string.week_tooltip), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 results.sendResult(WeekSelection(draft, route.date))
                 backStack.removeLastOrNull()
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.apply)) }
             if (route.manual) {
-                TextButton(onClick = {
-                    results.sendResult(WeekSelection(null, route.date))
-                    backStack.removeLastOrNull()
-                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.reset_to_automatic_week)) }
+                TextButton(
+                    onClick = {
+                        results.sendResult(WeekSelection(null, route.date))
+                        backStack.removeLastOrNull()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(Res.string.reset_to_automatic_week)) }
             }
         }
     }

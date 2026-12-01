@@ -28,8 +28,10 @@ data class StudyCatalogState(
 )
 
 @KoinViewModel
-class StudyCatalogViewModel(private val repository: StudyCatalogRepository, private val session: SessionManager,
-    private val schoolTimetables: SchoolTimetableRepository) : ViewModel() {
+class StudyCatalogViewModel(
+    private val repository: StudyCatalogRepository, private val session: SessionManager,
+    private val schoolTimetables: SchoolTimetableRepository
+) : ViewModel() {
     val state: StateFlow<StudyCatalogState>
         field = MutableStateFlow(StudyCatalogState())
     val tabStates: StateFlow<Map<Int, StudyCatalogState>>
@@ -41,7 +43,9 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
         schoolTimetableFilters.value = filters.normalized()
     }
 
-    fun setLocalQuery(query: String) { publish(state.value.copy(query = query)) }
+    fun setLocalQuery(query: String) {
+        publish(state.value.copy(query = query))
+    }
 
     private var request: Job? = null
     private var feature: AcademicFeature? = null
@@ -50,15 +54,18 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
 
     /** 返回列表时复用已有状态；登录成功或切换账号后重新获取对应账号的数据。 */
     fun ensureLoaded(feature: AcademicFeature, initialQuery: String? = null) {
-        val loggedIn = if (feature == AcademicFeature.Extracurricular) session.secondClassroomState.value else session.state.value
+        val loggedIn =
+            if (feature == AcademicFeature.Extracurricular) session.secondClassroomState.value else session.state.value
         if (this.feature == feature && loadedForUser == session.userId.value &&
-            !(state.value.notLoggedIn && loggedIn == SessionState.Active)) return
+            !(state.value.notLoggedIn && loggedIn == SessionState.Active)
+        ) return
         load(feature, query = initialQuery ?: state.value.query)
     }
 
     private fun publish(value: StudyCatalogState) {
         state.value = value
-        if (feature == AcademicFeature.Extracurricular) tabStates.value = tabStates.value + (value.tab to value)
+        if (feature == AcademicFeature.Extracurricular) tabStates.value =
+            tabStates.value + (value.tab to value)
     }
 
     fun selectTab(tab: Int) {
@@ -66,7 +73,12 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
         if (feature != AcademicFeature.Extracurricular || state.value.tab == tab) return
         request?.cancel()
         val cached = tabStates.value[tab]
-        if (cached != null && !cached.loading) publish(cached.copy(refreshing = false, loadingMore = false)) else load(feature, tab = tab)
+        if (cached != null && !cached.loading) publish(
+            cached.copy(
+                refreshing = false,
+                loadingMore = false
+            )
+        ) else load(feature, tab = tab)
     }
 
     fun refresh() {
@@ -75,7 +87,13 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
         load(feature, refresh = true)
     }
 
-    fun load(feature: AcademicFeature, semester: Semester = state.value.semester, query: String = state.value.query, tab: Int = state.value.tab, refresh: Boolean = false) {
+    fun load(
+        feature: AcademicFeature,
+        semester: Semester = state.value.semester,
+        query: String = state.value.query,
+        tab: Int = state.value.tab,
+        refresh: Boolean = false
+    ) {
         if (this.feature != feature || loadedForUser != session.userId.value) {
             tabStates.value = emptyMap()
             schoolTimetableFilters.value = SchoolTimetableFilters()
@@ -83,22 +101,37 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
         this.feature = feature
         loadedForUser = session.userId.value
         request?.cancel()
-        publish(if (refresh) state.value.copy(refreshing = true, loadingMore = false, error = null)
-            else StudyCatalogState(semester = semester, query = query, tab = tab))
+        publish(
+            if (refresh) state.value.copy(refreshing = true, loadingMore = false, error = null)
+            else StudyCatalogState(semester = semester, query = query, tab = tab)
+        )
         request = viewModelScope.launch {
             try {
-                val loggedIn = if (feature == AcademicFeature.Extracurricular) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
+                val loggedIn =
+                    if (feature == AcademicFeature.Extracurricular) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
                 if (!loggedIn) {
-                    publish(state.value.copy(loading = false, refreshing = false, notLoggedIn = true))
+                    publish(
+                        state.value.copy(
+                            loading = false,
+                            refreshing = false,
+                            notLoggedIn = true
+                        )
+                    )
                     return@launch
                 }
                 loadedForUser = session.userId.value
-                val catalog = if (feature == AcademicFeature.CourseTimetable) schoolTimetables.get(semester, refresh).toStudyCatalog()
-                    else repository.load(feature, semester, query, tab = tab)
+                val catalog = if (feature == AcademicFeature.CourseTimetable) schoolTimetables.get(
+                    semester,
+                    refresh
+                ).toStudyCatalog()
+                else repository.load(feature, semester, query, tab = tab)
                 page = 1
                 publish(state.value.copy(catalog = catalog, loading = false, refreshing = false))
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { publish(state.value.copy(loading = false, refreshing = false, error = error)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                publish(state.value.copy(loading = false, refreshing = false, error = error))
+            }
         }
     }
 
@@ -110,11 +143,20 @@ class StudyCatalogViewModel(private val repository: StudyCatalogRepository, priv
             state.value = previous.copy(loadingMore = true, error = null)
             try {
                 val result = repository.load(feature, previous.semester, previous.query, page + 1)
-                val records = (previous.catalog.groups.first().records + result.groups.first().records).distinctBy { it.id }
+                val records =
+                    (previous.catalog.groups.first().records + result.groups.first().records).distinctBy { it.id }
                 page++
-                state.value = previous.copy(catalog = StudyCatalog(listOf(StudyGroup("教师", records)), result.hasMore))
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { state.value = previous.copy(error = error) }
+                state.value = previous.copy(
+                    catalog = StudyCatalog(
+                        listOf(StudyGroup("教师", records)),
+                        result.hasMore
+                    )
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                state.value = previous.copy(error = error)
+            }
         }
     }
 }

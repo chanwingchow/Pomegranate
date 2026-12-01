@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import okhttp3.ConnectionPool
 
-internal fun updateDirectory(context: Context) = Path(File(context.filesDir, "app-updates").absolutePath)
+internal fun updateDirectory(context: Context) =
+    Path(File(context.filesDir, "app-updates").absolutePath)
 
 private fun updateDownloadClient() = HttpClient(OkHttp) {
     configureAppUpdateTimeouts()
@@ -67,7 +68,13 @@ internal class UpdateDownloadService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val transfer = AndroidUpdateTransfer.active
         val appName = applicationInfo.loadLabel(packageManager).toString()
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, transfer?.channelName ?: appName, NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                transfer?.channelName ?: appName,
+                NotificationManager.IMPORTANCE_LOW
+            )
+        )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(transfer?.notificationTitle ?: appName)
@@ -76,23 +83,44 @@ internal class UpdateDownloadService : Service() {
             .setOngoing(true)
             .setProgress(0, 0, true)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
-            notification.setContentIntent(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE))
+            notification.setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    launch,
+                    PendingIntent.FLAG_IMMUTABLE
+                )
+            )
         }
-        startForeground(NOTIFICATION, notification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(
+            NOTIFICATION,
+            notification.build(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        )
         if (transfer == null) stopSelf(startId)
         else if (transfer.job == null) {
             val job = scope.launch(start = CoroutineStart.LAZY) {
-                val updates = AppUpdates(client = updateDownloadClient(), parallelClient = updateDownloadClient())
+                val updates = AppUpdates(
+                    client = updateDownloadClient(),
+                    parallelClient = updateDownloadClient()
+                )
                 try {
                     val asset = transfer.download.asset
                     var lastPercent = -1
-                    val path = updates.download(asset, updateDirectory(this@UpdateDownloadService)) { progress ->
+                    val path = updates.download(
+                        asset,
+                        updateDirectory(this@UpdateDownloadService)
+                    ) { progress ->
                         transfer.progress.value = progress
-                        val percent = (progress.received * 100 / asset.bytes).toInt().coerceIn(0, 100)
+                        val percent =
+                            (progress.received * 100 / asset.bytes).toInt().coerceIn(0, 100)
                         if (percent != lastPercent) {
                             lastPercent = percent
                             if (manager.areNotificationsEnabled()) {
-                                manager.notify(NOTIFICATION, notification.setProgress(100, percent, false).build())
+                                manager.notify(
+                                    NOTIFICATION,
+                                    notification.setProgress(100, percent, false).build()
+                                )
                             }
                         }
                     }
@@ -104,7 +132,8 @@ internal class UpdateDownloadService : Service() {
                     transfer.result.completeExceptionally(error)
                 } finally {
                     updates.close()
-                    if (AndroidUpdateTransfer.active === transfer) AndroidUpdateTransfer.active = null
+                    if (AndroidUpdateTransfer.active === transfer) AndroidUpdateTransfer.active =
+                        null
                     stopSelf()
                 }
             }

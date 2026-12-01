@@ -54,7 +54,7 @@ enum class UsefulWebsite(
     /** 融合门户 */
     ConvergencePortal(
         label = Res.string.convergence_portal,
-        icon  = Icons.TwoTone.Portrait,
+        icon = Icons.TwoTone.Portrait,
         urlString = "https://imy.gdufe.edu.cn",
     ),
 

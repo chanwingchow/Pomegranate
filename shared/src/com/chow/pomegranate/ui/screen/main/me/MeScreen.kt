@@ -197,29 +197,52 @@ private fun MeContent(
     // 头像是应用私有文件的 URI，不是远端账户资料。
     val avatar = viewModel?.avatarUri?.collectAsState()?.value
     Scaffold(modifier = modifier) { innerPadding ->
-        Box(Modifier.fillMaxSize().padding(
-            start = innerPadding.calculateStartPadding(layoutDirection),
-            top = innerPadding.calculateTopPadding(),
-            end = innerPadding.calculateEndPadding(layoutDirection)), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().padding(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                top = innerPadding.calculateTopPadding(),
+                end = innerPadding.calculateEndPadding(layoutDirection)
+            ), contentAlignment = Alignment.TopCenter
+        ) {
             LazyColumn(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().floatingToolbarVerticalNestedScroll(
-                    expanded = toolbarExpanded,
-                    onExpand = { onToolbarExpandedChange(true) },
-                    onCollapse = { onToolbarExpandedChange(false) },
-                ),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp,
-                    bottom = 16.dp + innerPadding.calculateBottomPadding() + with(FloatingToolbarDefaults) { ContainerSize + ScreenOffset }),
+                modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()
+                    .floatingToolbarVerticalNestedScroll(
+                        expanded = toolbarExpanded,
+                        onExpand = { onToolbarExpandedChange(true) },
+                        onCollapse = { onToolbarExpandedChange(false) },
+                    ),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 16.dp,
+                    bottom = 16.dp + innerPadding.calculateBottomPadding() + with(
+                        FloatingToolbarDefaults
+                    ) { ContainerSize + ScreenOffset }),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item(key = "profile") {
-                    UserCard(onClick = { backStack.add(if (userId == null) LoginRoute else AccountRoute) },
+                    UserCard(
+                        onClick = { backStack.add(if (userId == null) LoginRoute else AccountRoute) },
                         avatar = avatar, onAvatarClick = { backStack.add(AvatarActionsRoute) },
                         background = wallpaperUrl, userId = userId, nickname = nickname,
-                        onEditNickname = userId?.let { id -> { backStack.add(AccountNicknameRoute(id, accounts.firstOrNull { it.userId == id }?.isDemo == true, nickname.orEmpty())) } },
-                        modifier = Modifier.fillMaxWidth().height(180.dp))
+                        onEditNickname = userId?.let { id ->
+                            {
+                                backStack.add(
+                                    AccountNicknameRoute(
+                                        id,
+                                        accounts.firstOrNull { it.userId == id }?.isDemo == true,
+                                        nickname.orEmpty()
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(180.dp)
+                    )
                 }
                 item(key = "palette") {
-                    MeActionRow(stringResource(Res.string.favorite_color), Icons.TwoTone.ColorLens, 2) {
+                    MeActionRow(
+                        stringResource(Res.string.favorite_color),
+                        Icons.TwoTone.ColorLens,
+                        2
+                    ) {
                         backStack.add(ThemeColorRoute(themeColor?.toHexString()))
                     }
                 }
@@ -227,17 +250,41 @@ private fun MeContent(
                     BoxWithConstraints(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)) {
                         val stacked = maxWidth < 320.dp || LocalDensity.current.fontScale > 1.3f
                         val tiles: @Composable (Modifier) -> Unit = { tileModifier ->
-                            MeToggleTile(stringResource(Res.string.campus), stringResource(campus.label), Icons.TwoTone.School, 0,
-                                { viewModel?.toggleCampus() }, tileModifier)
-                            MeToggleTile(stringResource(Res.string.gender), stringResource(gender.label), gender.icon, 1,
-                                { viewModel?.toggleGender() }, tileModifier)
+                            MeToggleTile(
+                                stringResource(Res.string.campus),
+                                stringResource(campus.label),
+                                Icons.TwoTone.School,
+                                0,
+                                { viewModel?.toggleCampus() },
+                                tileModifier
+                            )
+                            MeToggleTile(
+                                stringResource(Res.string.gender),
+                                stringResource(gender.label),
+                                gender.icon,
+                                1,
+                                { viewModel?.toggleGender() },
+                                tileModifier
+                            )
                         }
-                        if (stacked) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { tiles(Modifier.fillMaxWidth()) }
-                        else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { tiles(Modifier.weight(1f)) }
+                        if (stacked) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            tiles(
+                                Modifier.fillMaxWidth()
+                            )
+                        }
+                        else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            tiles(
+                                Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
                 item(key = "settings") {
-                    MeActionRow(stringResource(Res.string.settings), Icons.Outlined.Settings, 1) { backStack.add(SettingsRoute) }
+                    MeActionRow(
+                        stringResource(Res.string.settings),
+                        Icons.Outlined.Settings,
+                        1
+                    ) { backStack.add(SettingsRoute) }
                 }
             }
         }
@@ -320,21 +367,37 @@ private fun UserCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // 昵称
-                    Row(modifier = if (onEditNickname != null) Modifier.clickable(onClick = onEditNickname, onClickLabel = stringResource(Res.string.edit_nickname)) else Modifier,
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        nickname ?: stringResource(Res.string.app_name),
-                        modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    if (onEditNickname != null) Icon(Icons.Rounded.Edit, stringResource(Res.string.edit_nickname), Modifier.size(16.dp))
+                    Row(
+                        modifier = if (onEditNickname != null) Modifier.clickable(
+                            onClick = onEditNickname,
+                            onClickLabel = stringResource(Res.string.edit_nickname)
+                        ) else Modifier,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            nickname ?: stringResource(Res.string.app_name),
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (onEditNickname != null) Icon(
+                            Icons.Rounded.Edit,
+                            stringResource(Res.string.edit_nickname),
+                            Modifier.size(16.dp)
+                        )
                     }
 
                     // 学号
                     Text(
                         userId ?: stringResource(Res.string.login),
-                        modifier = Modifier.clickable(onClickLabel = if (userId == null) stringResource(Res.string.login) else stringResource(Res.string.account_management), onClick = onClick),
+                        modifier = Modifier.clickable(
+                            onClickLabel = if (userId == null) stringResource(
+                                Res.string.login
+                            ) else stringResource(Res.string.account_management), onClick = onClick
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -404,19 +467,43 @@ private fun MeActionRow(title: String, icon: ImageVector, variant: Int, onClick:
 }
 
 @Composable
-private fun MeToggleTile(title: String, value: String, icon: ImageVector, variant: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MeToggleTile(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    variant: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    Surface(onClick, modifier, interactionSource = interactions, shape = RectangleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(
+        onClick, modifier, interactionSource = interactions, shape = RectangleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 ExpressiveIconBadge(icon, variant, pressed, Modifier.size(28.dp), iconSize = 18.dp)
-                Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    Icons.Rounded.SwapHoriz,
+                    null,
+                    Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

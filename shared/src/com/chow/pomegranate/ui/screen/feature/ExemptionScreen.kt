@@ -45,13 +45,21 @@ internal fun ExemptionScreen() {
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
-    AcademicQueryScaffold(title = stringResource(Res.string.exemption), actions = { AcademicRefreshAction { refresh++ } }) {
+    AcademicQueryScaffold(
+        title = stringResource(Res.string.exemption),
+        actions = { AcademicRefreshAction { refresh++ } }) {
         Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+            Box(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 AcademicSemesterChip(semester) { selectedSemester = it.toString() }
             }
             AcademicQueryContent(
-                semester, refreshToken = refresh, onRefresh = { refresh++ }, load = { academic.enrollment.getExemption(semester) },
+                semester,
+                refreshToken = refresh,
+                onRefresh = { refresh++ },
+                load = { academic.enrollment.getExemption(semester) },
             ) { exemption ->
                 if (exemption.items.isEmpty()) {
                     EmptyContent(message = stringResource(Res.string.no_exemptions_this_semester))
@@ -63,11 +71,43 @@ internal fun ExemptionScreen() {
                     ) {
                         items(exemption.items) { item ->
                             AcademicQueryCard(item.courseName) {
-                                Text(listOf(item.courseId, item.teacher, item.department).filter(String::isNotBlank).joinToString(" · "))
-                                Text(stringResource(Res.string.credit_hours_summary, item.credits, item.hours, item.assessment), style = MaterialTheme.typography.bodyMedium)
-                                item.status?.let { Text(stringResource(Res.string.audit_status_value, it), color = MaterialTheme.colorScheme.primary) }
-                                item.reason?.let { Text(stringResource(Res.string.application_reason_value, it)) }
-                                item.appliedDate?.let { Text(stringResource(Res.string.application_date_value, it)) }
+                                Text(
+                                    listOf(item.courseId, item.teacher, item.department).filter(
+                                        String::isNotBlank
+                                    ).joinToString(" · ")
+                                )
+                                Text(
+                                    stringResource(
+                                        Res.string.credit_hours_summary,
+                                        item.credits,
+                                        item.hours,
+                                        item.assessment
+                                    ), style = MaterialTheme.typography.bodyMedium
+                                )
+                                item.status?.let {
+                                    Text(
+                                        stringResource(
+                                            Res.string.audit_status_value,
+                                            it
+                                        ), color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                item.reason?.let {
+                                    Text(
+                                        stringResource(
+                                            Res.string.application_reason_value,
+                                            it
+                                        )
+                                    )
+                                }
+                                item.appliedDate?.let {
+                                    Text(
+                                        stringResource(
+                                            Res.string.application_date_value,
+                                            it
+                                        )
+                                    )
+                                }
                             }
                         }
                     }

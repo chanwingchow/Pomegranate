@@ -39,29 +39,90 @@ class CourseSelectionRepository(
 
     val operationNotice: StateFlow<Boolean?>
         field = MutableStateFlow<Boolean?>(null)
-    fun notifyOperation(drop: Boolean) { operationNotice.value = drop }
-    fun consumeOperationNotice() { operationNotice.value = null }
 
-    suspend fun getDropLogs(): List<CourseDropLog> = academicAffairs.courseSystem.getCourseDropLogs()
+    fun notifyOperation(drop: Boolean) {
+        operationNotice.value = drop
+    }
+
+    fun consumeOperationNotice() {
+        operationNotice.value = null
+    }
+
+    suspend fun getDropLogs(): List<CourseDropLog> =
+        academicAffairs.courseSystem.getCourseDropLogs()
+
     suspend fun getTimetable() = academicAffairs.courseSystem.getSelectedCourseTimetable()
 
     suspend fun search(query: String): List<SelectableCourse> = searchPage(query).items
 
-    suspend fun searchPage(query: String, category: CourseSelectCategory = CourseSelectCategory.General,
+    suspend fun searchPage(
+        query: String, category: CourseSelectCategory = CourseSelectCategory.General,
         page: Int = 0, filterFull: Boolean = true, filterConflicts: Boolean = true,
-        filters: CourseSearchFilters = CourseSearchFilters(filterFull = filterFull, filterConflicts = filterConflicts)): CourseSearchResponse {
+        filters: CourseSearchFilters = CourseSearchFilters(
+            filterFull = filterFull,
+            filterConflicts = filterConflicts
+        )
+    ): CourseSearchResponse {
         val params = when (category) {
             CourseSelectCategory.Basic -> CourseSearchParam.Basic(pageIndex = page, pageSize = 20)
-            CourseSelectCategory.Optional -> CourseSearchParam.Optional(pageIndex = page, pageSize = 20)
-            CourseSelectCategory.General -> CourseSearchParam.General(campus = filters.campus, query = query.trim(), teacher = filters.teacher.trim(), dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) }, section = filters.section, filterFull = filters.filterFull, filterConflicts = filters.filterConflicts, pageIndex = page, pageSize = 20)
-            CourseSelectCategory.Professional -> CourseSearchParam.Professional(query = query.trim(), teacher = filters.teacher.trim(), dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) }, section = filters.section, filterFull = filters.filterFull, filterConflicts = filters.filterConflicts, pageIndex = page, pageSize = 20)
-            CourseSelectCategory.CrossGrade -> CourseSearchParam.CrossGrade(query = query.trim(), teacher = filters.teacher.trim(), dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) }, section = filters.section, filterFull = filters.filterFull, filterConflicts = filters.filterConflicts, pageIndex = page, pageSize = 20)
-            CourseSelectCategory.Interprofessional -> CourseSearchParam.Interprofessional(query = query.trim(), teacher = filters.teacher.trim(), dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) }, section = filters.section, filterFull = filters.filterFull, filterConflicts = filters.filterConflicts, pageIndex = page, pageSize = 20)
+            CourseSelectCategory.Optional -> CourseSearchParam.Optional(
+                pageIndex = page,
+                pageSize = 20
+            )
+
+            CourseSelectCategory.General -> CourseSearchParam.General(
+                campus = filters.campus,
+                query = query.trim(),
+                teacher = filters.teacher.trim(),
+                dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) },
+                section = filters.section,
+                filterFull = filters.filterFull,
+                filterConflicts = filters.filterConflicts,
+                pageIndex = page,
+                pageSize = 20
+            )
+
+            CourseSelectCategory.Professional -> CourseSearchParam.Professional(
+                query = query.trim(),
+                teacher = filters.teacher.trim(),
+                dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) },
+                section = filters.section,
+                filterFull = filters.filterFull,
+                filterConflicts = filters.filterConflicts,
+                pageIndex = page,
+                pageSize = 20
+            )
+
+            CourseSelectCategory.CrossGrade -> CourseSearchParam.CrossGrade(
+                query = query.trim(),
+                teacher = filters.teacher.trim(),
+                dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) },
+                section = filters.section,
+                filterFull = filters.filterFull,
+                filterConflicts = filters.filterConflicts,
+                pageIndex = page,
+                pageSize = 20
+            )
+
+            CourseSelectCategory.Interprofessional -> CourseSearchParam.Interprofessional(
+                query = query.trim(),
+                teacher = filters.teacher.trim(),
+                dayOfWeek = filters.weekday?.let { DayOfWeek.entries.getOrNull(it - 1) },
+                section = filters.section,
+                filterFull = filters.filterFull,
+                filterConflicts = filters.filterConflicts,
+                pageIndex = page,
+                pageSize = 20
+            )
         }
         return academicAffairs.courseSystem.searchCourses(params)
     }
 
-    suspend fun select(id: String, category: CourseSelectCategory = CourseSelectCategory.General, priority: CourseSelectPriority? = null): CourseOperateResult =
+    suspend fun select(
+        id: String,
+        category: CourseSelectCategory = CourseSelectCategory.General,
+        priority: CourseSelectPriority? = null
+    ): CourseOperateResult =
         academicAffairs.courseSystem.selectCourse(id, category, priority)
 
     /** 退课。 */

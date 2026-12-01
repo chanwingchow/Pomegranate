@@ -67,7 +67,12 @@ internal enum class UpdateTarget(val packageSuffixes: List<String>) {
 }
 
 @Serializable
-internal data class UpdatePackage(val name: String, val url: String, val bytes: Long, val sha256: String) {
+internal data class UpdatePackage(
+    val name: String,
+    val url: String,
+    val bytes: Long,
+    val sha256: String
+) {
     val portable: Boolean get() = name.endsWith("-portable.zip")
 }
 
@@ -152,12 +157,20 @@ internal class AppUpdates(
             }
             json.decodeFromString<List<GitHubRelease>>(response.bodyAsText())
                 .filterNot { it.draft || it.tag.isBlank() }
-                .mapTo(releases) { it.toAppRelease(downloadUrl = it.compatibleAssets(target).firstOrNull()?.url) }
+                .mapTo(releases) {
+                    it.toAppRelease(
+                        downloadUrl = it.compatibleAssets(target).firstOrNull()?.url
+                    )
+                }
         } while (response.headers[HttpHeaders.Link]?.contains("rel=\"next\"") == true)
         return releases.distinctBy(AppRelease::tag).sortedByDescending(AppRelease::publishedAt)
     }
 
-    suspend fun download(asset: UpdatePackage, directory: Path, onProgress: (UpdateDownloadProgress) -> Unit): Path =
+    suspend fun download(
+        asset: UpdatePackage,
+        directory: Path,
+        onProgress: (UpdateDownloadProgress) -> Unit
+    ): Path =
         downloadLock.withLock {
             withContext(Dispatchers.IO) {
                 files.createDirectories(directory)
@@ -232,11 +245,25 @@ internal class AppUpdates(
         coroutineScope {
             val progress = DownloadProgress(saved + savedSuffix, onProgress)
             val tail = async {
-                if (!fetch(secondClient, asset, DownloadRange(suffix, split, asset.bytes), savedSuffix, progress)) {
+                if (!fetch(
+                        secondClient,
+                        asset,
+                        DownloadRange(suffix, split, asset.bytes),
+                        savedSuffix,
+                        progress
+                    )
+                ) {
                     throw RangesUnavailable()
                 }
             }
-            if (!fetch(client, asset, DownloadRange(partial, 0, split), saved, progress)) throw RangesUnavailable()
+            if (!fetch(
+                    client,
+                    asset,
+                    DownloadRange(partial, 0, split),
+                    saved,
+                    progress
+                )
+            ) throw RangesUnavailable()
             tail.await()
             true
         }
@@ -275,10 +302,13 @@ internal class AppUpdates(
         return client.prepareGet(asset.url) {
             timeout { requestTimeoutMillis = Long.MAX_VALUE }
             header(HttpHeaders.AcceptEncoding, "identity")
-            if (wantsRange) header(HttpHeaders.Range, if (bounded) "bytes=$start-${part.end - 1}" else "bytes=$start-")
+            if (wantsRange) header(
+                HttpHeaders.Range,
+                if (bounded) "bytes=$start-${part.end - 1}" else "bytes=$start-"
+            )
         }.execute { response ->
             val partialResponse = wantsRange && response.status == HttpStatusCode.PartialContent &&
-                response.headers[HttpHeaders.ContentRange] == "bytes $start-${part.end - 1}/${asset.bytes}"
+                    response.headers[HttpHeaders.ContentRange] == "bytes $start-${part.end - 1}/${asset.bytes}"
             val fullResponse = !bounded && response.status == HttpStatusCode.OK
             if (!partialResponse && !fullResponse && wantsRange && response.status in RANGE_FALLBACK_STATUSES) {
                 return@execute false
@@ -310,55 +340,67 @@ internal class AppUpdates(
         }
     }
 
-    suspend fun rememberDownload(directory: Path, download: PendingUpdateDownload) = withContext(Dispatchers.IO) {
-        val previous = readDownload(directory)
-        if (previous == download) return@withContext
-        if (previous != null && previous.asset != download.asset) deletePackage(directory, previous.asset)
-        files.createDirectories(directory)
-        val temporary = Path(directory, "pending.tmp")
-        files.sink(temporary).buffered().use { it.writeString(json.encodeToString(download)) }
-        files.atomicMove(temporary, Path(directory, "pending.json"))
-    }
-
-    suspend fun savedDownload(directory: Path): PendingUpdateDownload? = withContext(Dispatchers.IO) { readDownload(directory) }
-
-    suspend fun savedProgress(directory: Path, asset: UpdatePackage): Long = withContext(Dispatchers.IO) {
-        val prefix = partBytes(partialPath(directory, asset), asset.bytes)
-        val split = asset.bytes / 2
-        val suffix = partBytes(suffixPath(directory, asset), asset.bytes - split)
-        maxOf(prefix, minOf(prefix, split) + suffix)
-    }
-
-    suspend fun savedPackage(directory: Path, asset: UpdatePackage): Path? = withContext(Dispatchers.IO) {
-        val target = Path(directory, asset.name)
-        target.takeIf { matches(it, asset) }
-    }
-
-    suspend fun discardDownload(directory: Path, download: PendingUpdateDownload) = withContext(Dispatchers.IO) {
-        if (readDownload(directory)?.asset == download.asset) {
-            deletePackage(directory, download.asset)
-            files.delete(Path(directory, "pending.json"), mustExist = false)
+    suspend fun rememberDownload(directory: Path, download: PendingUpdateDownload) =
+        withContext(Dispatchers.IO) {
+            val previous = readDownload(directory)
+            if (previous == download) return@withContext
+            if (previous != null && previous.asset != download.asset) deletePackage(
+                directory,
+                previous.asset
+            )
+            files.createDirectories(directory)
+            val temporary = Path(directory, "pending.tmp")
+            files.sink(temporary).buffered().use { it.writeString(json.encodeToString(download)) }
+            files.atomicMove(temporary, Path(directory, "pending.json"))
         }
-    }
+
+    suspend fun savedDownload(directory: Path): PendingUpdateDownload? =
+        withContext(Dispatchers.IO) { readDownload(directory) }
+
+    suspend fun savedProgress(directory: Path, asset: UpdatePackage): Long =
+        withContext(Dispatchers.IO) {
+            val prefix = partBytes(partialPath(directory, asset), asset.bytes)
+            val split = asset.bytes / 2
+            val suffix = partBytes(suffixPath(directory, asset), asset.bytes - split)
+            maxOf(prefix, minOf(prefix, split) + suffix)
+        }
+
+    suspend fun savedPackage(directory: Path, asset: UpdatePackage): Path? =
+        withContext(Dispatchers.IO) {
+            val target = Path(directory, asset.name)
+            target.takeIf { matches(it, asset) }
+        }
+
+    suspend fun discardDownload(directory: Path, download: PendingUpdateDownload) =
+        withContext(Dispatchers.IO) {
+            if (readDownload(directory)?.asset == download.asset) {
+                deletePackage(directory, download.asset)
+                files.delete(Path(directory, "pending.json"), mustExist = false)
+            }
+        }
 
     private fun readDownload(directory: Path): PendingUpdateDownload? {
         val record = Path(directory, "pending.json")
         if (!files.exists(record)) return null
         val encoded = files.source(record).buffered().use { it.readString() }
-        return runCatching { json.decodeFromString<PendingUpdateDownload>(encoded) }.getOrNull()?.takeIf { download ->
-            val asset = download.asset
-            asset in download.update.packages && PACKAGE_FILE.matches(asset.name) && asset.bytes in 1..MAX_PACKAGE_SIZE &&
-                SHA256_DIGEST.matches("sha256:${asset.sha256}") &&
-                asset.url == "$PROJECT_URL/releases/download/${download.update.release.tag}/${asset.name}"
-        }
+        return runCatching { json.decodeFromString<PendingUpdateDownload>(encoded) }.getOrNull()
+            ?.takeIf { download ->
+                val asset = download.asset
+                asset in download.update.packages && PACKAGE_FILE.matches(asset.name) && asset.bytes in 1..MAX_PACKAGE_SIZE &&
+                        SHA256_DIGEST.matches("sha256:${asset.sha256}") &&
+                        asset.url == "$PROJECT_URL/releases/download/${download.update.release.tag}/${asset.name}"
+            }
     }
 
-    private fun partialPath(directory: Path, asset: UpdatePackage) = Path(directory, "${asset.name}.part")
+    private fun partialPath(directory: Path, asset: UpdatePackage) =
+        Path(directory, "${asset.name}.part")
 
-    private fun suffixPath(directory: Path, asset: UpdatePackage) = Path(directory, "${asset.name}.part.tail")
+    private fun suffixPath(directory: Path, asset: UpdatePackage) =
+        Path(directory, "${asset.name}.part.tail")
 
     private fun partBytes(path: Path, expectedSize: Long): Long =
-        files.metadataOrNull(path)?.takeIf { it.isRegularFile && it.size in 1..expectedSize }?.size ?: 0L
+        files.metadataOrNull(path)?.takeIf { it.isRegularFile && it.size in 1..expectedSize }?.size
+            ?: 0L
 
     private fun deletePackage(directory: Path, asset: UpdatePackage) {
         files.delete(partialPath(directory, asset), mustExist = false)
@@ -397,14 +439,19 @@ private data class DownloadRange(val file: Path, val start: Long, val end: Long)
     val length: Long get() = end - start
 }
 
-private class DownloadProgress(initial: Long, private val onProgress: (UpdateDownloadProgress) -> Unit) {
+private class DownloadProgress(
+    initial: Long,
+    private val onProgress: (UpdateDownloadProgress) -> Unit
+) {
     private val mutex = Mutex()
     private var total = initial
     private var sampledBytes = initial
     private var sampledAt = TimeSource.Monotonic.markNow()
     private var transferring = false
 
-    init { onProgress(UpdateDownloadProgress(initial)) }
+    init {
+        onProgress(UpdateDownloadProgress(initial))
+    }
 
     suspend fun received(bytes: Long, started: Boolean = false) = mutex.withLock {
         total += bytes
@@ -423,9 +470,15 @@ private class DownloadProgress(initial: Long, private val onProgress: (UpdateDow
     }
 }
 
-private val VERSION_PATTERN = Regex("""v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?""")
+private val VERSION_PATTERN =
+    Regex("""v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?""")
 
-private data class AppVersion(val major: Int, val minor: Int, val patch: Int, val prerelease: Boolean) :
+private data class AppVersion(
+    val major: Int,
+    val minor: Int,
+    val patch: Int,
+    val prerelease: Boolean
+) :
     Comparable<AppVersion> {
     override fun compareTo(other: AppVersion): Int = compareValuesBy(
         this, other, AppVersion::major, AppVersion::minor, AppVersion::patch, { !it.prerelease },
@@ -454,7 +507,10 @@ private data class GitHubRelease(
     val assets: List<GitHubAsset> = emptyList(),
 ) {
     fun toAppRelease(downloadUrl: String? = null) = AppRelease(
-        tag, notes.orEmpty().trim(), publishedAt, prerelease || AppVersion.parse(tag)?.prerelease == true,
+        tag,
+        notes.orEmpty().trim(),
+        publishedAt,
+        prerelease || AppVersion.parse(tag)?.prerelease == true,
         downloadUrl,
     )
 

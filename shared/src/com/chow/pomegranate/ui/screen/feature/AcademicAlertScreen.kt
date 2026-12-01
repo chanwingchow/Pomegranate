@@ -137,7 +137,11 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
             AcademicAlertLoad.Refresh -> language.text(Res.string.academic_alert_refresh_failed)
             AcademicAlertLoad.NextPage -> language.text(Res.string.load_failed)
         }
-        if (snackbar.showSnackbar(message, actionLabel = language.text(Res.string.retry)) == SnackbarResult.ActionPerformed) {
+        if (snackbar.showSnackbar(
+                message,
+                actionLabel = language.text(Res.string.retry)
+            ) == SnackbarResult.ActionPerformed
+        ) {
             if (load == AcademicAlertLoad.Refresh) viewModel.refresh() else viewModel.retryLoadMore()
         }
     }
@@ -151,23 +155,44 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
             onRetry = viewModel::retryLoadMore,
         )
     }, actions = {
-        IconButton(onClick = viewModel::refresh, enabled = loading != AcademicAlertLoad.Initial && loading != AcademicAlertLoad.Refresh) {
+        IconButton(
+            onClick = viewModel::refresh,
+            enabled = loading != AcademicAlertLoad.Initial && loading != AcademicAlertLoad.Refresh
+        ) {
             Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh))
         }
     }, floatingActionButton = { BackToTopButton(gridState) }) {
-        PomPullToRefreshBox(loading == AcademicAlertLoad.Refresh, viewModel::refresh, enabled = page != null) {
+        PomPullToRefreshBox(
+            loading == AcademicAlertLoad.Refresh,
+            viewModel::refresh,
+            enabled = page != null
+        ) {
             when {
                 state.notLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
-                page == null && error != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                page == null && error != null -> Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     ErrorContent(error.cause, Modifier.weight(1f))
                     TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
                 }
+
                 page == null -> LoadingContent()
                 filteredItems.isEmpty() && !state.hasMorePages ->
-                    EmptyContent(message = if (state.filter.isActive) stringResource(Res.string.no_matching_academic_alerts) else stringResource(Res.string.no_academic_alerts))
+                    EmptyContent(
+                        message = if (state.filter.isActive) stringResource(Res.string.no_matching_academic_alerts) else stringResource(
+                            Res.string.no_academic_alerts
+                        )
+                    )
+
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize(),
+                    columns = GridCells.Adaptive(
+                        300.dp * LocalDensity.current.fontScale.coerceAtLeast(
+                            1f
+                        )
+                    ),
+                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp)
+                        .fillMaxSize(),
                     state = gridState,
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -175,22 +200,35 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
                 ) {
                     items(filteredItems) { AcademicAlertCard(it) }
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             when {
                                 loading == AcademicAlertLoad.NextPage -> Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     PomLoadingIndicator(size = InlineLoadingIndicatorSize)
-                                    if (state.filter.isActive && filteredItems.isEmpty()) Text(stringResource(Res.string.searching_matching_alerts))
+                                    if (state.filter.isActive && filteredItems.isEmpty()) Text(
+                                        stringResource(Res.string.searching_matching_alerts)
+                                    )
                                 }
+
                                 error?.load == AcademicAlertLoad.NextPage -> TextButton(onClick = viewModel::retryLoadMore) {
                                     Text(stringResource(Res.string.load_failed_retry))
                                 }
+
                                 else -> Text(
                                     if (state.hasMorePages) stringResource(Res.string.pull_up_to_load_more)
-                                    else if (state.filter.isActive) stringResource(Res.string.all_matching_alerts_shown, filteredItems.size)
-                                    else stringResource(Res.string.all_alerts_shown, filteredItems.size),
+                                    else if (state.filter.isActive) stringResource(
+                                        Res.string.all_matching_alerts_shown,
+                                        filteredItems.size
+                                    )
+                                    else stringResource(
+                                        Res.string.all_alerts_shown,
+                                        filteredItems.size
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -220,25 +258,53 @@ private fun AcademicAlertFilters(
             Box {
                 AssistChip(
                     onClick = { onSemesterMenuExpandedChange(true) },
-                    label = { Text(state.filter.semester?.toString() ?: stringResource(Res.string.all_semesters)) },
-                    trailingIcon = { Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.filter_by_semester)) },
+                    label = {
+                        Text(
+                            state.filter.semester?.toString()
+                                ?: stringResource(Res.string.all_semesters)
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Rounded.ExpandMore,
+                            stringResource(Res.string.filter_by_semester)
+                        )
+                    },
                 )
-                DropdownMenu(semesterMenuExpanded, onDismissRequest = { onSemesterMenuExpandedChange(false) }) {
+                DropdownMenu(
+                    semesterMenuExpanded,
+                    onDismissRequest = { onSemesterMenuExpandedChange(false) }) {
                     for (semester in listOf(null) + semesters) {
                         DropdownMenuItem(
-                            text = { Text(semester?.toString() ?: stringResource(Res.string.all_semesters)) },
+                            text = {
+                                Text(
+                                    semester?.toString() ?: stringResource(Res.string.all_semesters)
+                                )
+                            },
                             onClick = {
                                 onSemesterMenuExpandedChange(false)
                                 onFilterChange(state.filter.copy(semester = semester))
                             },
-                            trailingIcon = if (state.filter.semester == semester) ({ Icon(Icons.Rounded.Check, null) }) else null,
+                            trailingIcon = if (state.filter.semester == semester) ({
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    null
+                                )
+                            }) else null,
                         )
                     }
                     if (state.hasMorePages) {
                         if (state.error?.load == AcademicAlertLoad.NextPage) {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.semester_load_failed)) }, onClick = onRetry)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.semester_load_failed)) },
+                                onClick = onRetry
+                            )
                         } else {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.searching_more_semesters)) }, onClick = {}, enabled = false)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.searching_more_semesters)) },
+                                onClick = {},
+                                enabled = false
+                            )
                         }
                     }
                 }
@@ -281,14 +347,33 @@ private fun AcademicAlertCard(item: AcademicAlertItem) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(shape = MaterialTheme.shapes.small, color = container, contentColor = foreground) {
-                    Text(stringResource(item.level.label), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = container,
+                    contentColor = foreground
+                ) {
+                    Text(
+                        stringResource(item.level.label),
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
-                Text("${item.semester}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(
+                    "${item.semester}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
             }
-            Text(item.description.ifBlank { stringResource(Res.string.academic_alert) }, style = MaterialTheme.typography.titleMedium)
+            Text(
+                item.description.ifBlank { stringResource(Res.string.academic_alert) },
+                style = MaterialTheme.typography.titleMedium
+            )
             if (item.actualValue.isNotBlank()) {
-                Text(stringResource(Res.string.actual_value, item.actualValue), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(
+                    stringResource(Res.string.actual_value, item.actualValue),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
             }
         }
     }

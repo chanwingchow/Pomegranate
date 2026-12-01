@@ -56,13 +56,17 @@ fun PomSearchBar(
     placeholder: String? = null,
     onSearch: (String) -> Unit = {},
 ) {
-    PomTextField(query, onQueryChange, modifier.fillMaxWidth(),
+    PomTextField(
+        query, onQueryChange, modifier.fillMaxWidth(),
         placeholder = placeholder ?: stringResource(Res.string.notice_search),
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
-            Icon(Icons.Rounded.Close, stringResource(Res.string.search_clear))
-        } }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }))
+        trailingIcon = {
+            if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
+                Icon(Icons.Rounded.Close, stringResource(Res.string.search_clear))
+            }
+        }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch(query) })
+    )
 }
 
 @Preview

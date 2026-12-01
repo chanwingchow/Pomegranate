@@ -34,9 +34,9 @@ class TotpGenerator(
         val hash = hmacSha1(secretBytes, message)
         val offset = hash.last().toInt() and 0x0f
         val binary = ((hash[offset].toInt() and 0x7f) shl 24) or
-            ((hash[offset + 1].toInt() and 0xff) shl 16) or
-            ((hash[offset + 2].toInt() and 0xff) shl 8) or
-            (hash[offset + 3].toInt() and 0xff)
+                ((hash[offset + 1].toInt() and 0xff) shl 16) or
+                ((hash[offset + 2].toInt() and 0xff) shl 8) or
+                (hash[offset + 3].toInt() and 0xff)
         val divisor = powersOfTen[digits]
 
         return (binary % divisor).toString().padStart(digits, '0')
@@ -48,7 +48,8 @@ class TotpGenerator(
     }
 
     private companion object {
-        val powersOfTen = intArrayOf(1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000)
+        val powersOfTen =
+            intArrayOf(1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000)
     }
 }
 
@@ -109,12 +110,15 @@ private fun sha1(input: ByteArray): ByteArray {
         repeat(16) { index ->
             val offset = index * 4
             words[index] = ((chunk[offset].toInt() and 0xff) shl 24) or
-                ((chunk[offset + 1].toInt() and 0xff) shl 16) or
-                ((chunk[offset + 2].toInt() and 0xff) shl 8) or
-                (chunk[offset + 3].toInt() and 0xff)
+                    ((chunk[offset + 1].toInt() and 0xff) shl 16) or
+                    ((chunk[offset + 2].toInt() and 0xff) shl 8) or
+                    (chunk[offset + 3].toInt() and 0xff)
         }
         for (index in 16 until 80) {
-            words[index] = (words[index - 3] xor words[index - 8] xor words[index - 14] xor words[index - 16]).rotateLeft(1)
+            words[index] =
+                (words[index - 3] xor words[index - 8] xor words[index - 14] xor words[index - 16]).rotateLeft(
+                    1
+                )
         }
 
         var a = h0

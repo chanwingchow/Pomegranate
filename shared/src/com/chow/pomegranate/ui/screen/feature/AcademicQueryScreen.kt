@@ -119,7 +119,8 @@ internal fun <T : Any> AcademicQueryContent(
             var handledRefresh by remember { mutableIntStateOf(refreshToken) }
             var refreshing by remember { mutableStateOf(false) }
             var refreshFailure by remember { mutableStateOf<Throwable?>(null) }
-            val initial = cachedResults[request]?.let { QueryResult.Success(it) } ?: QueryResult.Loading
+            val initial =
+                cachedResults[request]?.let { QueryResult.Success(it) } ?: QueryResult.Loading
             val result by produceState<QueryResult<T>>(initial, retry, refreshToken) {
                 val cached = cachedResults[request]
                 val requestedRefresh = handledRefresh != refreshToken
@@ -130,7 +131,8 @@ internal fun <T : Any> AcademicQueryContent(
                 if (cached == null) value = QueryResult.Loading
                 try {
                     val response = runSuspendCatching {
-                        val active = if (secondClassroom) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
+                        val active =
+                            if (secondClassroom) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
                         if (!active) throw SessionExpiredException()
                         load()
                     }
@@ -145,6 +147,7 @@ internal fun <T : Any> AcademicQueryContent(
                                     cachedResults.clear()
                                     value = QueryResult.NotLoggedIn
                                 }
+
                                 cached != null -> refreshFailure = error
                                 else -> value = QueryResult.Failure(error)
                             }
@@ -155,20 +158,32 @@ internal fun <T : Any> AcademicQueryContent(
                 }
             }
             LaunchedEffect(refreshFailure) {
-                refreshFailure?.let { snackbar.showSnackbar(it.message ?: language.text(Res.string.refresh_failed)) }
+                refreshFailure?.let {
+                    snackbar.showSnackbar(
+                        it.message ?: language.text(Res.string.refresh_failed)
+                    )
+                }
             }
             when (val current = result) {
                 QueryResult.Loading -> LoadingContent()
                 QueryResult.NotLoggedIn -> NotLoggedInContent(
                     onLogin = { backStack.add(if (secondClassroom) SecondClassLoginRoute else LoginRoute) },
                 )
-                is QueryResult.Failure -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+
+                is QueryResult.Failure -> Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     ErrorContent(current.error, Modifier.weight(1f))
                     TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.retry)) }
                 }
+
                 is QueryResult.Success -> if (onRefresh == null) content(current.data) else {
                     PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { content(current.data) }
+                        Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter
+                        ) { content(current.data) }
                     }
                 }
             }
@@ -178,7 +193,12 @@ internal fun <T : Any> AcademicQueryContent(
 
 @Composable
 internal fun AcademicRefreshAction(onRefresh: () -> Unit) {
-    IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) }
+    IconButton(onClick = onRefresh) {
+        Icon(
+            Icons.Rounded.Refresh,
+            stringResource(Res.string.refresh)
+        )
+    }
 }
 
 @Composable
@@ -188,7 +208,12 @@ internal fun AcademicSemesterChip(semester: Semester, onSelect: (Semester) -> Un
     AssistChip(
         onClick = { backStack.add(SchoolSemesterRoute(semester.toString())) },
         label = { Text(semester.toString()) },
-        trailingIcon = { Icon(Icons.Rounded.ExpandMore, stringResource(Res.string.switch_semester)) },
+        trailingIcon = {
+            Icon(
+                Icons.Rounded.ExpandMore,
+                stringResource(Res.string.switch_semester)
+            )
+        },
     )
 }
 

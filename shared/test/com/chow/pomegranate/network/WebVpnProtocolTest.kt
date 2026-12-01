@@ -8,7 +8,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class WebVpnProtocolTest {
-    @Test fun automaticFallbackRejectsABusinessAccountDifferentFromTheGatewayAccount() = runTest {
+    @Test
+    fun automaticFallbackRejectsABusinessAccountDifferentFromTheGatewayAccount() = runTest {
         val fixture = GatewayFixture()
         val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
         try {
@@ -20,15 +21,27 @@ class WebVpnProtocolTest {
             assertFailsWith<IllegalStateException> { session.connection() }
             session.requireAccount("demo-user")
             assertEquals(ConnectionMode.WebVpn, session.connection().mode)
-        } finally { session.close() }
-    }
-    @Test fun cipherMatchesPythonCompatibleCbcVectorIncludingUtf8AndPadding() = runTest {
-        // OpenSSL AES-128-CBC，固定的虚构密码/前缀/IV；绝不包含用户凭据。
-        assertEquals("RuHmQqcli5IsBN/z4mo6CrT8bhzylJ7J/01nBxQkV9ZEdo4dJQv0cW7UZRKtDxLl9ErEig0WJdQ76ovWOdTZKCfBJpF1YoOeiT/EPL/29XU=",
-            CasPasswordCipher.encrypt("测试Pass+123", "0123456789abcdef", "A".repeat(64), "abcdef0123456789"))
+        } finally {
+            session.close()
+        }
     }
 
-    @Test fun handlesHtmlJumpPostRedirectOtpAndGatewayValidationInOneSession() = runTest {
+    @Test
+    fun cipherMatchesPythonCompatibleCbcVectorIncludingUtf8AndPadding() = runTest {
+        // OpenSSL AES-128-CBC，固定的虚构密码/前缀/IV；绝不包含用户凭据。
+        assertEquals(
+            "RuHmQqcli5IsBN/z4mo6CrT8bhzylJ7J/01nBxQkV9ZEdo4dJQv0cW7UZRKtDxLl9ErEig0WJdQ76ovWOdTZKCfBJpF1YoOeiT/EPL/29XU=",
+            CasPasswordCipher.encrypt(
+                "测试Pass+123",
+                "0123456789abcdef",
+                "A".repeat(64),
+                "abcdef0123456789"
+            )
+        )
+    }
+
+    @Test
+    fun handlesHtmlJumpPostRedirectOtpAndGatewayValidationInOneSession() = runTest {
         val persistence = MemoryVpnPersistence()
         val fixture = GatewayFixture()
         val session = WebVpnSession(persistence, fixture.router, fixture.engine())
@@ -44,11 +57,19 @@ class WebVpnProtocolTest {
             assertTrue(fixture.formServices.all { it == fixture.router.callback })
             assertFalse(persistence.cookies.orEmpty().contains("not-a-real-password"))
             assertFalse(persistence.cookies.orEmpty().contains("123456"))
-            assertEquals(ConnectionMode.Direct, session.connection().mode, "自动模式预先连接 WebVPN 后仍优先直连")
+            assertEquals(
+                ConnectionMode.Direct,
+                session.connection().mode,
+                "自动模式预先连接 WebVPN 后仍优先直连"
+            )
             session.setPolicy(ConnectionPolicy.Proxy)
             session.requireAccount("demo-user")
             assertFailsWith<IllegalStateException> { session.requireAccount("other-user") }
-            assertEquals(ConnectionMode.WebVpn, session.connection().mode, "错误账号不应覆盖当前绑定")
+            assertEquals(
+                ConnectionMode.WebVpn,
+                session.connection().mode,
+                "错误账号不应覆盖当前绑定"
+            )
             session.requireAccount("demo-user")
             session.setPolicy(ConnectionPolicy.Automatic)
             assertEquals(ConnectionMode.Direct, session.connection().mode)
@@ -56,7 +77,9 @@ class WebVpnProtocolTest {
             val identity = session.identity
             session.fallback()
             assertEquals(identity, session.identity, "并发的直连失败不应反复作废代理请求")
-        } finally { session.close() }
+        } finally {
+            session.close()
+        }
         val restoredFixture = GatewayFixture()
         val restored = WebVpnSession(persistence, restoredFixture.router, restoredFixture.engine())
         try {
@@ -66,10 +89,13 @@ class WebVpnProtocolTest {
             assertFalse(restoredFixture.passwordSubmitted)
             restored.forgetAccount("demo-user")
             assertFailsWith<WebVpnLoginRequiredException> { restored.connection() }
-        } finally { restored.close() }
+        } finally {
+            restored.close()
+        }
     }
 
-    @Test fun supportsCaptchaBeforeOtpAndClearsCancelledChallenges() = runTest {
+    @Test
+    fun supportsCaptchaBeforeOtpAndClearsCancelledChallenges() = runTest {
         val fixture = GatewayFixture(captcha = true)
         val persistence = MemoryVpnPersistence()
         val session = WebVpnSession(persistence, fixture.router, fixture.engine())
@@ -89,10 +115,13 @@ class WebVpnProtocolTest {
             session.setPolicy(ConnectionPolicy.Direct)
             assertEquals(WebVpnStage.Disconnected, session.state.value.stage)
             assertFailsWith<IllegalStateException> { session.submitCaptcha("abcd") }
-        } finally { session.close() }
+        } finally {
+            session.close()
+        }
     }
 
-    @Test fun forcedDirectDoesNotFallbackAndExpiredGatewayRequiresUserAuthentication() = runTest {
+    @Test
+    fun forcedDirectDoesNotFallbackAndExpiredGatewayRequiresUserAuthentication() = runTest {
         val persistence = MemoryVpnPersistence()
         val fixture = GatewayFixture()
         val session = WebVpnSession(persistence, fixture.router, fixture.engine())
@@ -102,7 +131,9 @@ class WebVpnProtocolTest {
             session.setPolicy(ConnectionPolicy.Proxy)
             assertFailsWith<WebVpnLoginRequiredException> { session.connection() }
             assertFalse(fixture.passwordSubmitted)
-        } finally { session.close() }
+        } finally {
+            session.close()
+        }
     }
 }
 
@@ -111,9 +142,19 @@ internal class MemoryVpnPersistence : WebVpnPersistence {
     var account: String? = null
     var cookies: String? = null
     override suspend fun load() = SavedWebVpnConnection(selectedPolicy, account, cookies)
-    override suspend fun policy(value: ConnectionPolicy) { selectedPolicy = value }
-    override suspend fun save(account: String, cookies: String) { this.account = account; this.cookies = cookies }
-    override suspend fun forget(account: String?) { if (account == this.account) { this.account = null; cookies = null } }
+    override suspend fun policy(value: ConnectionPolicy) {
+        selectedPolicy = value
+    }
+
+    override suspend fun save(account: String, cookies: String) {
+        this.account = account; this.cookies = cookies
+    }
+
+    override suspend fun forget(account: String?) {
+        if (account == this.account) {
+            this.account = null; cookies = null
+        }
+    }
 }
 
 private class GatewayFixture(private val captcha: Boolean = false) {
@@ -128,38 +169,85 @@ private class GatewayFixture(private val captcha: Boolean = false) {
         val html = headersOf(HttpHeaders.ContentType, "text/html;charset=UTF-8")
         val json = headersOf(HttpHeaders.ContentType, "application/json")
         when {
-            path == "/rump_frontend/login/" -> respond("""<html><a id="url" href="http://authserver.gdufe.edu.cn/authserver/login?service=${router.callback}">登录</a></html>""",
-                headers = headersOf(HttpHeaders.ContentType to listOf("text/html"), HttpHeaders.SetCookie to listOf("my_vpn_ticket=preauth; Domain=.gdufe.edu.cn; Path=/; Secure; HttpOnly")))
-            path == "/authserver/login" && request.method == HttpMethod.Get && !otpAccepted -> respond("""
+            path == "/rump_frontend/login/" -> respond(
+                """<html><a id="url" href="http://authserver.gdufe.edu.cn/authserver/login?service=${router.callback}">登录</a></html>""",
+                headers = headersOf(
+                    HttpHeaders.ContentType to listOf("text/html"),
+                    HttpHeaders.SetCookie to listOf("my_vpn_ticket=preauth; Domain=.gdufe.edu.cn; Path=/; Secure; HttpOnly")
+                )
+            )
+
+            path == "/authserver/login" && request.method == HttpMethod.Get && !otpAccepted -> respond(
+                """
                 <form id="pwdFromId" action="/authserver/login">
                 <input type="hidden" name="execution" id="execution" value="e1s1">
                 <input type="hidden" id="pwdEncryptSalt" value="0123456789abcdef">
                 <input type="hidden" name="_eventId" value="submit"></form>
-            """, headers = html)
-            path == "/authserver/checkNeedCaptcha.htl" -> respond("""{"isNeed":$captcha}""", headers = json)
-            path == "/authserver/getCaptcha.htl" -> respond(byteArrayOf(1, 2, 3), headers = headersOf(HttpHeaders.ContentType, "image/png"))
+            """, headers = html
+            )
+
+            path == "/authserver/checkNeedCaptcha.htl" -> respond(
+                """{"isNeed":$captcha}""",
+                headers = json
+            )
+
+            path == "/authserver/getCaptcha.htl" -> respond(
+                byteArrayOf(1, 2, 3),
+                headers = headersOf(HttpHeaders.ContentType, "image/png")
+            )
+
             path == "/authserver/login" && request.method == HttpMethod.Post -> {
                 passwordSubmitted = true
-                val fields = parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+                val fields = parseQueryString(
+                    (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                )
                 assertEquals("demo-user", fields["username"])
                 assertTrue(fields["password"].orEmpty().length > 80)
                 if (captcha) assertEquals("abcd", fields["captcha"])
                 formServices += request.url.parameters["service"]
-                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "/authserver/reAuthCheck/reAuth"))
+                respond(
+                    "",
+                    HttpStatusCode.Found,
+                    headersOf(HttpHeaders.Location, "/authserver/reAuthCheck/reAuth")
+                )
             }
-            path == "/authserver/reAuthCheck/reAuth" -> respond("<html><input name=otpCode>reAuthSubmit</html>", headers = html)
+
+            path == "/authserver/reAuthCheck/reAuth" -> respond(
+                "<html><input name=otpCode>reAuthSubmit</html>",
+                headers = html
+            )
+
             path == "/authserver/reAuthCheck/reAuthSubmit.do" -> {
-                val fields = parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+                val fields = parseQueryString(
+                    (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                )
                 formServices += fields["service"]
                 otpAccepted = fields["otpCode"] == "123456"
-                respond(if (otpAccepted) """{"code":"reAuth_success","msg":"ok"}""" else """{"code":"failed","msg":"invalid"}""", headers = json)
+                respond(
+                    if (otpAccepted) """{"code":"reAuth_success","msg":"ok"}""" else """{"code":"failed","msg":"invalid"}""",
+                    headers = json
+                )
             }
-            path == "/authserver/login" && otpAccepted -> respond("", HttpStatusCode.Found,
-                headersOf(HttpHeaders.Location, "${router.callback}?ticket=FAKE-TICKET"))
-            path == "/rump_frontend/loginFromCas/" -> respond("<html>ok</html>", headers = headersOf(
-                HttpHeaders.ContentType to listOf("text/html"), HttpHeaders.SetCookie to listOf("my_vpn_ticket=authenticated; Domain=.gdufe.edu.cn; Path=/; Secure; HttpOnly")))
-            path == "/rump_frontend/getHomeParam/" -> respond(if (request.headers[HttpHeaders.Cookie].orEmpty().contains("my_vpn_ticket=authenticated"))
-                """{"code":0}""" else """{"code":11}""", headers = json)
+
+            path == "/authserver/login" && otpAccepted -> respond(
+                "", HttpStatusCode.Found,
+                headersOf(HttpHeaders.Location, "${router.callback}?ticket=FAKE-TICKET")
+            )
+
+            path == "/rump_frontend/loginFromCas/" -> respond(
+                "<html>ok</html>", headers = headersOf(
+                    HttpHeaders.ContentType to listOf("text/html"),
+                    HttpHeaders.SetCookie to listOf("my_vpn_ticket=authenticated; Domain=.gdufe.edu.cn; Path=/; Secure; HttpOnly")
+                )
+            )
+
+            path == "/rump_frontend/getHomeParam/" -> respond(
+                if (request.headers[HttpHeaders.Cookie].orEmpty()
+                        .contains("my_vpn_ticket=authenticated")
+                )
+                    """{"code":0}""" else """{"code":11}""", headers = json
+            )
+
             else -> error("Unexpected fixture route: $path")
         }
     }

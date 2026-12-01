@@ -12,24 +12,37 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class PlainTextClipboardTest {
-    @Test fun otpUriAndUnicodeTextSurviveNativeClipConversion() = runTest {
+    @Test
+    fun otpUriAndUnicodeTextSurviveNativeClipConversion() = runTest {
         val clipboard = MemoryClipboard()
-        for (text in listOf("123456", "otpauth://totp/校园:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=校园", "第一行\n第二行 🔐", "")) {
+        for (text in listOf(
+            "123456",
+            "otpauth://totp/校园:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=校园",
+            "第一行\n第二行 🔐",
+            ""
+        )) {
             clipboard.writePlainText(text)
             assertEquals(text, clipboard.readPlainText())
         }
     }
 
-    @Test fun emptyClipboardDoesNotInventText() = runTest {
+    @Test
+    fun emptyClipboardDoesNotInventText() = runTest {
         assertNull(MemoryClipboard().readPlainText())
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    @Test fun nonTextClipboardEntryIsIgnored() = runTest {
+    @Test
+    fun nonTextClipboardEntryIsIgnored() = runTest {
         val nonText = object : Transferable {
-            override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-            override fun isDataFlavorSupported(flavor: DataFlavor): Boolean = flavor == DataFlavor.imageFlavor
-            override fun getTransferData(flavor: DataFlavor): Any = throw UnsupportedFlavorException(flavor)
+            override fun getTransferDataFlavors(): Array<DataFlavor> =
+                arrayOf(DataFlavor.imageFlavor)
+
+            override fun isDataFlavorSupported(flavor: DataFlavor): Boolean =
+                flavor == DataFlavor.imageFlavor
+
+            override fun getTransferData(flavor: DataFlavor): Any =
+                throw UnsupportedFlavorException(flavor)
         }
         assertNull(MemoryClipboard(ClipEntry(nonText)).readPlainText())
     }
@@ -37,5 +50,7 @@ class PlainTextClipboardTest {
 
 private class MemoryClipboard(private var entry: ClipEntry? = null) : Clipboard {
     override suspend fun getClipEntry(): ClipEntry? = entry
-    override suspend fun setClipEntry(clipEntry: ClipEntry?) { entry = clipEntry }
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        entry = clipEntry
+    }
 }

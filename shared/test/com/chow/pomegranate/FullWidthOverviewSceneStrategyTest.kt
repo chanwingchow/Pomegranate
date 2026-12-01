@@ -13,10 +13,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class FullWidthOverviewSceneStrategyTest {
-    @Test fun overviewRetainsItsEntryAndBackTargetAndDelegatesDetailsToAdaptiveScene() {
+    @Test
+    fun overviewRetainsItsEntryAndBackTargetAndDelegatesDetailsToAdaptiveScene() {
         val scope = SceneStrategyScope<NavKey>()
         val main = NavEntry<NavKey>(MainRoute) {}
-        val overview = NavEntry<NavKey>(CourseSelectionRoute, metadata = FullWidthOverviewSceneStrategy.metadata()) {}
+        val overview = NavEntry<NavKey>(
+            CourseSelectionRoute,
+            metadata = FullWidthOverviewSceneStrategy.metadata()
+        ) {}
         val detail = NavEntry<NavKey>(StudyDetailRoute("course", "课程")) {}
         with(FullWidthOverviewSceneStrategy<NavKey>()) {
             val scene = scope.calculateScene(listOf(main, overview))!!

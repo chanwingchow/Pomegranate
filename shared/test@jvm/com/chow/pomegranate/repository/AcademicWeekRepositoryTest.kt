@@ -23,7 +23,8 @@ import kotlin.io.path.deleteIfExists
 import kotlin.test.*
 
 class AcademicWeekRepositoryTest {
-    @Test fun persistsTheMondayAnchorAndResetsItOnlyWhenTheUserRecalibrates() = runBlocking {
+    @Test
+    fun persistsTheMondayAnchorAndResetsItOnlyWhenTheUserRecalibrates() = runBlocking {
         withWeekDatabase { preferences ->
             val repository = AcademicWeekRepository(preferences)
             repository.set(8, LocalDate(2026, 11, 15))
@@ -39,7 +40,8 @@ class AcademicWeekRepositoryTest {
         }
     }
 
-    @Test fun legacyNumericWeekMigratesOnceWithoutChangingItsCurrentMeaning() = runBlocking {
+    @Test
+    fun legacyNumericWeekMigratesOnceWithoutChangingItsCurrentMeaning() = runBlocking {
         withWeekDatabase { preferences ->
             preferences.set(PreferenceKeys.WEEK, "6")
             val repository = AcademicWeekRepository(preferences)
@@ -48,7 +50,8 @@ class AcademicWeekRepositoryTest {
         }
     }
 
-    @Test fun automaticallyCalculatesEachSemesterAndOnlyAppliesItsOwnManualOverride() = runBlocking {
+    @Test
+    fun automaticallyCalculatesEachSemesterAndOnlyAppliesItsOwnManualOverride() = runBlocking {
         withWeekDatabase { preferences ->
             val mode = DemoModeRepository(preferences).also { it.setEnabled(true) }
             val session = CalendarWeekSession()
@@ -60,13 +63,25 @@ class AcademicWeekRepositoryTest {
             // Older automatic initialization wrote this anchor without a numeric override.
             preferences.set(PreferenceKeys.WEEK_ANCHOR, """{"week":0,"monday":"2026-08-31"}""")
 
-            assertEquals(AcademicWeekSelection(0), repository.observeSelection(MutableStateFlow(LocalDate(2026, 8, 31))).first())
-            assertEquals(AcademicWeekSelection(1), repository.observeSelection(MutableStateFlow(first)).first())
+            assertEquals(
+                AcademicWeekSelection(0),
+                repository.observeSelection(MutableStateFlow(LocalDate(2026, 8, 31))).first()
+            )
+            assertEquals(
+                AcademicWeekSelection(1),
+                repository.observeSelection(MutableStateFlow(first)).first()
+            )
             assertEquals(3, repository.get(later))
 
             repository.set(8, first)
-            assertEquals(AcademicWeekSelection(10, true), repository.observeSelection(MutableStateFlow(later)).first())
-            assertEquals(AcademicWeekSelection(2), repository.observeSelection(MutableStateFlow(nextTerm)).first())
+            assertEquals(
+                AcademicWeekSelection(10, true),
+                repository.observeSelection(MutableStateFlow(later)).first()
+            )
+            assertEquals(
+                AcademicWeekSelection(2),
+                repository.observeSelection(MutableStateFlow(nextTerm)).first()
+            )
 
             repository.set(5, nextTerm)
             assertEquals(5, repository.get(nextTerm))
@@ -79,7 +94,8 @@ class AcademicWeekRepositoryTest {
         }
     }
 
-    @Test fun anOpenScreenReceivesTheNewWeekAndManualRecalibration() = runBlocking {
+    @Test
+    fun anOpenScreenReceivesTheNewWeekAndManualRecalibration() = runBlocking {
         withWeekDatabase { preferences ->
             val repository = AcademicWeekRepository(preferences)
             repository.set(8, LocalDate(2026, 11, 15))
@@ -94,7 +110,9 @@ class AcademicWeekRepositoryTest {
                     repository.set(3, dates.value)
                     assertEquals(3, updates.receive())
                 }
-            } finally { job.cancelAndJoin(); updates.close() }
+            } finally {
+                job.cancelAndJoin(); updates.close()
+            }
         }
     }
 }
@@ -103,7 +121,11 @@ private suspend fun withWeekDatabase(block: suspend (AppPreferenceRepository) ->
     val file = Files.createTempFile("academic-week-", ".db")
     val db = Room.databaseBuilder<AppDatabase>(file.toString()).setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO).build()
-    try { block(AppPreferenceRepository(db)) } finally { db.close(); file.deleteIfExists() }
+    try {
+        block(AppPreferenceRepository(db))
+    } finally {
+        db.close(); file.deleteIfExists()
+    }
 }
 
 private class CalendarWeekSession : SessionManager {
@@ -111,7 +133,13 @@ private class CalendarWeekSession : SessionManager {
     override val state = MutableStateFlow<SessionState>(SessionState.Active)
     override val accounts = MutableStateFlow(emptyList<Account>())
     override suspend fun getCaptcha(): ByteArray = error("Unused in this test")
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun signIn(request: LoginRequest) = Unit
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit

@@ -13,9 +13,13 @@ actual fun unsafeSslHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClien
     val trustManager = @Suppress("CustomX509TrustManager")
     object : X509TrustManager {
         @Suppress("TrustAllX509TrustManager")
-        override fun checkClientTrusted(certs: Array<X509Certificate>, authType: String) {}
+        override fun checkClientTrusted(certs: Array<X509Certificate>, authType: String) {
+        }
+
         @Suppress("TrustAllX509TrustManager")
-        override fun checkServerTrusted(certs: Array<X509Certificate>, authType: String) {}
+        override fun checkServerTrusted(certs: Array<X509Certificate>, authType: String) {
+        }
+
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 

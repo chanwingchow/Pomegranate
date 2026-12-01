@@ -49,11 +49,13 @@ internal sealed interface AppUpdateState {
         val progress: UpdateDownloadProgress = UpdateDownloadProgress(),
         val stopping: Boolean = false,
     ) : AppUpdateState
+
     data class Paused(
         val download: PendingUpdateDownload,
         val received: Long,
         val error: StringResource? = null,
     ) : AppUpdateState
+
     data class Ready(
         val update: AppUpdate,
         val asset: UpdatePackage,
@@ -109,7 +111,10 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
     }
 
     fun openUpdate(installer: UpdateInstaller?) {
-        if (mutableState.value == null && latestRequest?.isActive != true) checkLatest(installer, startup = false)
+        if (mutableState.value == null && latestRequest?.isActive != true) checkLatest(
+            installer,
+            startup = false
+        )
     }
 
     private fun checkLatest(installer: UpdateInstaller?, startup: Boolean) {
@@ -153,8 +158,12 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 return
             }
             val file = updates.savedPackage(installer.directory, saved.asset)
-            mutableState.value = if (file != null) AppUpdateState.Ready(saved.update, saved.asset, file)
-            else AppUpdateState.Paused(saved, updates.savedProgress(installer.directory, saved.asset))
+            mutableState.value =
+                if (file != null) AppUpdateState.Ready(saved.update, saved.asset, file)
+                else AppUpdateState.Paused(
+                    saved,
+                    updates.savedProgress(installer.directory, saved.asset)
+                )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -162,7 +171,8 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
         }
     }
 
-    fun takeInstallPrompt(): Boolean = mutableInstallPromptPending.compareAndSet(expect = true, update = false)
+    fun takeInstallPrompt(): Boolean =
+        mutableInstallPromptPending.compareAndSet(expect = true, update = false)
 
     fun takeStartupPrompt(): Boolean {
         val pending = mutableStartupPromptPending.value
@@ -199,7 +209,10 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                     )
                 } else {
                     val until = Clock.System.now() + 1.days
-                    preferences.set(PreferenceKeys.DEFERRED_UPDATE, "$version:${until.toEpochMilliseconds()}")
+                    preferences.set(
+                        PreferenceKeys.DEFERRED_UPDATE,
+                        "$version:${until.toEpochMilliseconds()}"
+                    )
                 }
                 onSaved()
             } catch (cancelled: CancellationException) {
@@ -232,10 +245,18 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
 
     fun resumeDownload(installer: UpdateInstaller) {
         val current = mutableState.value as? AppUpdateState.Paused ?: return
-        if (operation?.isActive != true) startTransfer(current.download, installer, current.received)
+        if (operation?.isActive != true) startTransfer(
+            current.download,
+            installer,
+            current.received
+        )
     }
 
-    private fun startTransfer(download: PendingUpdateDownload, installer: UpdateInstaller, received: Long = 0) {
+    private fun startTransfer(
+        download: PendingUpdateDownload,
+        installer: UpdateInstaller,
+        received: Long = 0
+    ) {
         mutableState.value = AppUpdateState.Downloading(download, UpdateDownloadProgress(received))
         operation = viewModelScope.launch {
             mutableState.value = try {
@@ -274,10 +295,12 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 mutableState.value = current.copy(stopping = true)
                 current.download
             }
+
             is AppUpdateState.Paused -> {
                 if (!discard || operation?.isActive == true) return
                 current.download
             }
+
             else -> return
         }
         val transfer = operation
@@ -287,10 +310,15 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
                 installer.pauseDownload()
                 if (discard) {
                     updates.discardDownload(installer.directory, download)
-                    mutableState.value = AppUpdateState.Available(mutableLatest.value ?: download.update)
+                    mutableState.value =
+                        AppUpdateState.Available(mutableLatest.value ?: download.update)
                 } else {
                     val file = updates.savedPackage(installer.directory, download.asset)
-                    mutableState.value = if (file != null) AppUpdateState.Ready(download.update, download.asset, file)
+                    mutableState.value = if (file != null) AppUpdateState.Ready(
+                        download.update,
+                        download.asset,
+                        file
+                    )
                     else paused(download, installer)
                 }
             } catch (cancelled: CancellationException) {
@@ -301,7 +329,11 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
         }
     }
 
-    private suspend fun paused(download: PendingUpdateDownload, installer: UpdateInstaller, error: StringResource? = null): AppUpdateState.Paused {
+    private suspend fun paused(
+        download: PendingUpdateDownload,
+        installer: UpdateInstaller,
+        error: StringResource? = null
+    ): AppUpdateState.Paused {
         val received = try {
             updates.savedProgress(installer.directory, download.asset)
         } catch (cancelled: CancellationException) {
@@ -332,7 +364,10 @@ internal class AppUpdateViewModel(private val preferences: AppPreferenceReposito
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                current.copy(message = null, error = error.updateMessage(Res.string.system_installer_open_failed))
+                current.copy(
+                    message = null,
+                    error = error.updateMessage(Res.string.system_installer_open_failed)
+                )
             }
         }
     }

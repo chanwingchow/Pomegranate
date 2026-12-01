@@ -23,7 +23,13 @@ class AppLanguageTest {
 
     @Test
     fun EnglishDateFormatCanReorderArguments() = runTest {
-        assertEquals("2026年11月29日", AppLanguage.SimplifiedChinese.text(Res.string.numeric_full_date, 2026, 11, 29))
-        assertEquals("11/29/2026", AppLanguage.English.text(Res.string.numeric_full_date, 2026, 11, 29))
+        assertEquals(
+            "2026年11月29日",
+            AppLanguage.SimplifiedChinese.text(Res.string.numeric_full_date, 2026, 11, 29)
+        )
+        assertEquals(
+            "11/29/2026",
+            AppLanguage.English.text(Res.string.numeric_full_date, 2026, 11, 29)
+        )
     }
 }

@@ -27,7 +27,8 @@ internal object NoticeParser {
     ): Notice = withContext(Dispatchers.Default) {
         val document = Ksoup.parse(html, baseUri = lazyRequestUrl().toString())
 
-        val div = document.getElementById("d-container") ?: error("未找到通知正文，请在浏览器中查看。")
+        val div =
+            document.getElementById("d-container") ?: error("未找到通知正文，请在浏览器中查看。")
 
         // 这里其实是一个 div，有一个 pdfsrc 属性包含 PDF 链接
         val iframe = div.selectFirst(Evaluator.Class("wp_pdf_player"))

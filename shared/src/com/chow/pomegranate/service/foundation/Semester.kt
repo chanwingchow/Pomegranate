@@ -39,7 +39,8 @@ data class Semester(
         /**
          * 返回当前学期。
          */
-        fun now(): Semester = at(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
+        fun now(): Semester =
+            at(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
 
         internal fun at(date: LocalDate): Semester {
             val year = date.year
@@ -73,7 +74,7 @@ data class Semester(
                 else -> error("Invalid semester input: $input.")
             }
 
-              return Semester(startYear, term)
+            return Semester(startYear, term)
         }
 
         private fun fromIndex(index: Int): Semester {

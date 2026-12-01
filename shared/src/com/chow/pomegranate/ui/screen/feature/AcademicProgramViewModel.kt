@@ -52,7 +52,8 @@ class AcademicProgramViewModel(
         if (isRefreshing.value) return
         isRefreshing.value = true
         viewModelScope.launch {
-            if (uiState.value !is AcademicProgramUiState.Success) uiState.value = AcademicProgramUiState.Loading
+            if (uiState.value !is AcademicProgramUiState.Success) uiState.value =
+                AcademicProgramUiState.Loading
             try {
                 if (!sessionManager.isLoggedInWithWait()) {
                     uiState.value = AcademicProgramUiState.NotLoggedIn

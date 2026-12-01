@@ -11,10 +11,19 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun teardown() { Dispatchers.resetMain() }
 
-    @Test fun connectionChangesRespectSecondClassroomOnlyAndRefreshAcademicCaptcha() = runTest {
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterTest
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun connectionChangesRespectSecondClassroomOnlyAndRefreshAcademicCaptcha() = runTest {
         val session = FakeLoginSession()
         val model = LoginViewModel(session)
         model.connectionChanged(LoginTarget.SecondClassroom)
@@ -28,7 +37,8 @@ class LoginViewModelTest {
         assertEquals(2, session.captchaRequests)
     }
 
-    @Test fun secondClassroomRequiresNoAcademicPasswordOrCaptchaAndForwardsSaveChoice() = runTest {
+    @Test
+    fun secondClassroomRequiresNoAcademicPasswordOrCaptchaAndForwardsSaveChoice() = runTest {
         val session = FakeLoginSession()
         val model = LoginViewModel(session)
         model.selectTarget(LoginTarget.SecondClassroom)
@@ -42,8 +52,10 @@ class LoginViewModelTest {
         assertFalse(model.isLoggingIn.value)
     }
 
-    @Test fun savedAccountCanSubmitWithoutReenteringAcademicPassword() = runTest {
-        val session = FakeLoginSession().apply { accounts.value = listOf(Account("20240000001", true)) }
+    @Test
+    fun savedAccountCanSubmitWithoutReenteringAcademicPassword() = runTest {
+        val session =
+            FakeLoginSession().apply { accounts.value = listOf(Account("20240000001", true)) }
         val model = LoginViewModel(session)
         model.selectTarget(LoginTarget.Academic)
         dispatcher.scheduler.advanceUntilIdle()
@@ -53,7 +65,8 @@ class LoginViewModelTest {
         assertEquals("", session.request!!.password)
     }
 
-    @Test fun secondClassroomFailureDoesNotStartAcademicCaptchaRequests() = runTest {
+    @Test
+    fun secondClassroomFailureDoesNotStartAcademicCaptchaRequests() = runTest {
         val session = FakeLoginSession().apply { fail = true }
         val model = LoginViewModel(session)
         model.selectTarget(LoginTarget.SecondClassroom)
@@ -63,7 +76,9 @@ class LoginViewModelTest {
         assertEquals("登录失败", model.errors.first().detail)
         assertFalse(model.isLoggingIn.value)
     }
-    @Test fun repeatedValidationFailuresAreDeliveredAsSeparateSnackbarEvents() = runTest {
+
+    @Test
+    fun repeatedValidationFailuresAreDeliveredAsSeparateSnackbarEvents() = runTest {
         val model = LoginViewModel(FakeLoginSession())
         repeat(2) {
             model.login("", "", "", "") { error("Should not succeed") }
@@ -79,12 +94,22 @@ private class FakeLoginSession : SessionManager {
     var request: LoginRequest? = null
     var captchaRequests = 0
     var fail = false
-    override suspend fun getCaptcha(): ByteArray { captchaRequests++; return byteArrayOf() }
+    override suspend fun getCaptcha(): ByteArray {
+        captchaRequests++; return byteArrayOf()
+    }
+
     override suspend fun signIn(request: LoginRequest) {
         this.request = request
         if (fail) error("登录失败")
     }
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = error("Legacy login should not be used")
+
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = error("Legacy login should not be used")
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

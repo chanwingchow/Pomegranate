@@ -86,7 +86,9 @@ class LoginViewModel(
                             errorEvents.trySend(LoginError(Res.string.captcha, throwable.message))
                         }
                     }
-            } finally { if (version == captchaVersion) isLoadingCaptcha.value = false }
+            } finally {
+                if (version == captchaVersion) isLoadingCaptcha.value = false
+            }
         }
     }
 
@@ -128,14 +130,16 @@ class LoginViewModel(
         viewModelScope.launch {
             try {
                 runSuspendCatching {
-                    sessionManager.signIn(LoginRequest(
-                        userId = userId.trim(),
-                        password = password,
-                        secondClassroomPassword = secondClassroomPassword,
-                        captcha = captcha,
-                        target = target,
-                        saveAccount = saveAccount,
-                    ))
+                    sessionManager.signIn(
+                        LoginRequest(
+                            userId = userId.trim(),
+                            password = password,
+                            secondClassroomPassword = secondClassroomPassword,
+                            captcha = captcha,
+                            target = target,
+                            saveAccount = saveAccount,
+                        )
+                    )
                 }.onSuccess {
                     onSuccess()
                 }.onFailure { throwable ->

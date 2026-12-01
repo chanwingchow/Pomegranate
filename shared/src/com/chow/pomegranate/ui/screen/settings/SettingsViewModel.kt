@@ -51,11 +51,14 @@ class SettingsViewModel(
 
     /** 周次。 */
     private val date = MutableStateFlow(currentLocalDate())
-    internal val week = academicWeeks.observeSelection(date).stateIn(viewModelScope, SharingStarted.Eagerly, AcademicWeekSelection())
+    internal val week = academicWeeks.observeSelection(date)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AcademicWeekSelection())
     private val mutableWeekSaveErrors = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     internal val weekSaveErrors = mutableWeekSaveErrors.asSharedFlow()
 
-    fun updateDate(value: LocalDate) { date.value = value }
+    fun updateDate(value: LocalDate) {
+        date.value = value
+    }
 
     init {
         viewModelScope.launch {
@@ -77,7 +80,10 @@ class SettingsViewModel(
         viewModelScope.launch {
             val targetDate = calibrationDate ?: date.value
             try {
-                if (value == null) academicWeeks.reset(targetDate) else academicWeeks.set(value, targetDate)
+                if (value == null) academicWeeks.reset(targetDate) else academicWeeks.set(
+                    value,
+                    targetDate
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -106,7 +106,12 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
         listOf(Module.Teachers),
         listOf(Module.Extracurricular),
         listOf(Module.AcademicPlan),
-        listOf(Module.AcademicProgress, Module.AcademicProgram, Module.AcademicAlert, Module.GraduationAudit),
+        listOf(
+            Module.AcademicProgress,
+            Module.AcademicProgram,
+            Module.AcademicAlert,
+            Module.GraduationAudit
+        ),
     )
     val open: (Module) -> Unit = { module -> onModuleOpened(module); backStack.add(module.route()) }
     Scaffold { innerPadding ->
@@ -114,30 +119,48 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minTileWidth),
                 modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
-                contentPadding = innerPadding + PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
+                contentPadding = innerPadding + PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = 104.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(Res.string.modules_tools), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                    Text(
+                        stringResource(Res.string.modules_tools),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    )
                 }
                 items(tools, key = { it.name }) { module ->
                     ModuleItem(module, onClick = { open(module) })
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(Res.string.modules_academic), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp))
+                    Text(
+                        stringResource(Res.string.modules_academic),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
+                    )
                 }
                 items(academic, key = { group -> group.joinToString { it.name } }, span = { group ->
-                    GridItemSpan(when {
-                        group.size >= 3 -> group.size.coerceAtMost(maxLineSpan)
-                        group.singleOrNull() == Module.CourseSelection -> 2.coerceAtMost(maxLineSpan)
-                        else -> group.size.coerceAtMost(maxLineSpan)
-                    })
+                    GridItemSpan(
+                        when {
+                            group.size >= 3 -> group.size.coerceAtMost(maxLineSpan)
+                            group.singleOrNull() == Module.CourseSelection -> 2.coerceAtMost(
+                                maxLineSpan
+                            )
+
+                            else -> group.size.coerceAtMost(maxLineSpan)
+                        }
+                    )
                 }) { group ->
-                    if (group.size == 1) ModuleItem(group.single(), onClick = { open(group.single()) },
-                        wide = group.single() == Module.CourseSelection)
+                    if (group.size == 1) ModuleItem(
+                        group.single(), onClick = { open(group.single()) },
+                        wide = group.single() == Module.CourseSelection
+                    )
                     else ConnectedModules(group, minTileWidth, open)
                 }
             }
@@ -191,26 +214,39 @@ private fun ModuleItem(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .97f else 1f,
-        MaterialTheme.motionScheme.fastSpatialSpec(), label = "Module press")
+    val scale by animateFloatAsState(
+        if (pressed) .97f else 1f,
+        MaterialTheme.motionScheme.fastSpatialSpec(), label = "Module press"
+    )
     val colors = MaterialTheme.colorScheme
     // 组外轮廓和普通入口使用同一主题圆角；仅内侧连接角更小。
     val outer = MaterialTheme.shapes.large
     val inner = MaterialTheme.shapes.extraSmall
     val connectedShape = when (connection) {
         ModuleConnection.Leading -> outer.copy(topEnd = inner.topEnd, bottomEnd = inner.bottomEnd)
-        ModuleConnection.Trailing -> outer.copy(topStart = inner.topStart, bottomStart = inner.bottomStart)
+        ModuleConnection.Trailing -> outer.copy(
+            topStart = inner.topStart,
+            bottomStart = inner.bottomStart
+        )
+
         ModuleConnection.Middle -> inner
         ModuleConnection.Single -> outer
     }
     val badge: @Composable () -> Unit = {
-        ExpressiveIconBadge(module.icon, module.ordinal, pressed, Modifier.size(44.dp), iconSize = 24.dp)
+        ExpressiveIconBadge(
+            module.icon,
+            module.ordinal,
+            pressed,
+            Modifier.size(44.dp),
+            iconSize = 24.dp
+        )
     }
     FilledTonalButton(
         onClick = onClick,
         interactionSource = interactions,
         shapes = ButtonDefaults.shapes(connectedShape, connectedShape),
-        modifier = modifier.fillMaxWidth().heightIn(min = 90.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier.fillMaxWidth().heightIn(min = 90.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale },
         contentPadding = PaddingValues(horizontal = if (wide) 12.dp else 4.dp, vertical = 10.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = colors.surfaceContainerLow,
@@ -218,8 +254,10 @@ private fun ModuleItem(
         ),
     ) {
         if (wide) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 badge()
                 Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge)
             }
@@ -230,8 +268,10 @@ private fun ModuleItem(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 badge()
-                Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center)
+                Text(
+                    stringResource(module.label), style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

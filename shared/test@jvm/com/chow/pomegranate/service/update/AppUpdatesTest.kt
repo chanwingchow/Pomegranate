@@ -45,7 +45,11 @@ class AppUpdatesTest {
                     assertEquals("100", request.url.parameters["per_page"])
                     val body = when (page) {
                         "1" -> listOf(release(), release(tag = "v1.11.0-beta.1", prerelease = true))
-                        "2" -> listOf(release(tag = "v1.9.0"), release(tag = "v1.12.0", draft = true))
+                        "2" -> listOf(
+                            release(tag = "v1.9.0"),
+                            release(tag = "v1.12.0", draft = true)
+                        )
+
                         else -> error("Unexpected page $page")
                     }.joinToString(",", "[", "]")
                     val headers = if (page == "1") {
@@ -58,7 +62,10 @@ class AppUpdatesTest {
         try {
             val releases = service.releases()
             assertEquals(listOf("1", "2"), requestedPages)
-            assertEquals(listOf("v1.10.0", "v1.11.0-beta.1", "v1.9.0"), releases.map(AppRelease::tag))
+            assertEquals(
+                listOf("v1.10.0", "v1.11.0-beta.1", "v1.9.0"),
+                releases.map(AppRelease::tag)
+            )
             assertEquals("测试发布", releases.first().notes)
             assertEquals("2026-11-16T14:32:00Z", releases.first().publishedAt)
             assertTrue(releases[1].prerelease)
@@ -71,19 +78,32 @@ class AppUpdatesTest {
 
     @Test
     fun onlyOffersMatchingAssetsWithTrustedUrlAndChecksum() = runTest {
-        val service = mockUpdates(release(
-            asset("android-arm64-v8a-release.apk"),
-            asset("android-release.apk"),
-            asset("windows-x64.msi"),
-            asset("windows-x64-portable.zip"),
-            asset("macos-arm64.dmg", root = "https://example.org"),
-            asset("linux-x64.deb", digest = ""),
-        ))
+        val service = mockUpdates(
+            release(
+                asset("android-arm64-v8a-release.apk"),
+                asset("android-release.apk"),
+                asset("windows-x64.msi"),
+                asset("windows-x64-portable.zip"),
+                asset("macos-arm64.dmg", root = "https://example.org"),
+                asset("linux-x64.deb", digest = ""),
+            )
+        )
         try {
             suspend fun names(target: UpdateTarget?) =
-                assertNotNull(service.latestUpdate("1.9.0", target)).packages.map(UpdatePackage::name)
-            assertEquals(listOf("Pomegranate-1.10.0-android-arm64-v8a-release.apk"), names(UpdateTarget.AndroidArm64))
-            assertEquals(listOf("Pomegranate-1.10.0-android-release.apk"), names(UpdateTarget.AndroidOther))
+                assertNotNull(
+                    service.latestUpdate(
+                        "1.9.0",
+                        target
+                    )
+                ).packages.map(UpdatePackage::name)
+            assertEquals(
+                listOf("Pomegranate-1.10.0-android-arm64-v8a-release.apk"),
+                names(UpdateTarget.AndroidArm64)
+            )
+            assertEquals(
+                listOf("Pomegranate-1.10.0-android-release.apk"),
+                names(UpdateTarget.AndroidOther)
+            )
             assertEquals(2, names(UpdateTarget.WindowsX64).size)
             assertTrue(names(UpdateTarget.MacArm64).isEmpty())
             assertTrue(names(UpdateTarget.LinuxX64).isEmpty())
@@ -108,10 +128,16 @@ class AppUpdatesTest {
     fun verifiesContentAndNeverPromotesCorruptOrIncompleteDownloads() = runTest {
         val bytes = "test update".encodeToByteArray()
         val file = "Pomegranate-1.10.0-android-arm64-v8a-release.apk"
-        val asset = UpdatePackage(file, "$PROJECT_URL/releases/download/v1.10.0/$file", bytes.size.toLong(), sha256(bytes))
+        val asset = UpdatePackage(
+            file,
+            "$PROJECT_URL/releases/download/v1.10.0/$file",
+            bytes.size.toLong(),
+            sha256(bytes)
+        )
         val temp = Files.createTempDirectory("pomegranate-test-update").toFile()
         var responseBytes = bytes.dropLast(1).toByteArray()
-        val service = AppUpdates(HttpClient(MockEngine) { engine { addHandler { respond(responseBytes) } } })
+        val service =
+            AppUpdates(HttpClient(MockEngine) { engine { addHandler { respond(responseBytes) } } })
         try {
             val directory = Path(temp.absolutePath)
             val target = temp.resolve(file)
@@ -145,20 +171,35 @@ class AppUpdatesTest {
         val offset = 5
         val tag = "v1.10.0"
         val name = "Pomegranate-1.10.0-android-arm64-v8a-release.apk"
-        val asset = UpdatePackage(name, "$PROJECT_URL/releases/download/$tag/$name", bytes.size.toLong(), sha256(bytes))
-        val pending = PendingUpdateDownload(AppUpdate(AppRelease(tag, "说明", null, false), listOf(asset)), asset)
+        val asset = UpdatePackage(
+            name,
+            "$PROJECT_URL/releases/download/$tag/$name",
+            bytes.size.toLong(),
+            sha256(bytes)
+        )
+        val pending = PendingUpdateDownload(
+            AppUpdate(AppRelease(tag, "说明", null, false), listOf(asset)),
+            asset
+        )
         val temp = Files.createTempDirectory("pomegranate-resume-update").toFile()
         val directory = Path(temp.absolutePath)
         val firstClient = AppUpdates(HttpClient(MockEngine) {
             engine { addHandler { respond(bytes.copyOfRange(0, offset)) } }
         })
         val secondClient = AppUpdates(HttpClient(MockEngine) {
-            engine { addHandler { request ->
-                assertEquals("bytes=$offset-", request.headers[HttpHeaders.Range])
-                assertEquals("identity", request.headers[HttpHeaders.AcceptEncoding])
-                respond(bytes.copyOfRange(offset, bytes.size), HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentRange, "bytes $offset-${bytes.lastIndex}/${bytes.size}"))
-            } }
+            engine {
+                addHandler { request ->
+                    assertEquals("bytes=$offset-", request.headers[HttpHeaders.Range])
+                    assertEquals("identity", request.headers[HttpHeaders.AcceptEncoding])
+                    respond(
+                        bytes.copyOfRange(offset, bytes.size), HttpStatusCode.PartialContent,
+                        headersOf(
+                            HttpHeaders.ContentRange,
+                            "bytes $offset-${bytes.lastIndex}/${bytes.size}"
+                        )
+                    )
+                }
+            }
         })
         try {
             firstClient.rememberDownload(directory, pending)
@@ -186,18 +227,30 @@ class AppUpdatesTest {
     fun incompatibleRangeStartsFreshBeforePromotingPackage() = runTest {
         val bytes = "replacement".encodeToByteArray()
         val name = "Pomegranate-1.10.0-macos-arm64.dmg"
-        val asset = UpdatePackage(name, "$PROJECT_URL/releases/download/v1.10.0/$name", bytes.size.toLong(), sha256(bytes))
+        val asset = UpdatePackage(
+            name,
+            "$PROJECT_URL/releases/download/v1.10.0/$name",
+            bytes.size.toLong(),
+            sha256(bytes)
+        )
         val temp = Files.createTempDirectory("pomegranate-range-update").toFile()
         temp.resolve("$name.part").writeText("old")
         val requests = mutableListOf<String?>()
         val service = AppUpdates(HttpClient(MockEngine) {
-            engine { addHandler { request ->
-                val range = request.headers[HttpHeaders.Range]
-                requests += range
-                if (range != null) respond(bytes, HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentRange, "bytes 0-${bytes.lastIndex}/${bytes.size}"))
-                else respond(bytes)
-            } }
+            engine {
+                addHandler { request ->
+                    val range = request.headers[HttpHeaders.Range]
+                    requests += range
+                    if (range != null) respond(
+                        bytes, HttpStatusCode.PartialContent,
+                        headersOf(
+                            HttpHeaders.ContentRange,
+                            "bytes 0-${bytes.lastIndex}/${bytes.size}"
+                        )
+                    )
+                    else respond(bytes)
+                }
+            }
         })
         try {
             service.download(asset, Path(temp.absolutePath)) {}
@@ -214,7 +267,12 @@ class AppUpdatesTest {
         val bytes = ByteArray(8 * 1024 * 1024) { (it % 251).toByte() }
         val split = bytes.size / 2
         val file = "Pomegranate-1.10.0-android-arm64-v8a-release.apk"
-        val asset = UpdatePackage(file, "$PROJECT_URL/releases/download/v1.10.0/$file", bytes.size.toLong(), sha256(bytes))
+        val asset = UpdatePackage(
+            file,
+            "$PROJECT_URL/releases/download/v1.10.0/$file",
+            bytes.size.toLong(),
+            sha256(bytes)
+        )
         val temp = Files.createTempDirectory("pomegranate-parallel-update").toFile()
         val directory = Path(temp.absolutePath)
         val prefixStarted = CompletableDeferred<Unit>()
@@ -224,22 +282,42 @@ class AppUpdatesTest {
         temp.resolve("$file.part").writeBytes(bytes.copyOfRange(0, prefixOffset))
         temp.resolve("$file.part.tail").writeBytes(bytes.copyOfRange(split, suffixOffset))
         val prefixClient = HttpClient(MockEngine) {
-            engine { addHandler { request ->
-                assertEquals("bytes=$prefixOffset-${split - 1}", request.headers[HttpHeaders.Range])
-                prefixStarted.complete(Unit)
-                withTimeout(5_000) { suffixStarted.await() }
-                respond(bytes.copyOfRange(prefixOffset, split), HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentRange, "bytes $prefixOffset-${split - 1}/${bytes.size}"))
-            } }
+            engine {
+                addHandler { request ->
+                    assertEquals(
+                        "bytes=$prefixOffset-${split - 1}",
+                        request.headers[HttpHeaders.Range]
+                    )
+                    prefixStarted.complete(Unit)
+                    withTimeout(5_000) { suffixStarted.await() }
+                    respond(
+                        bytes.copyOfRange(prefixOffset, split), HttpStatusCode.PartialContent,
+                        headersOf(
+                            HttpHeaders.ContentRange,
+                            "bytes $prefixOffset-${split - 1}/${bytes.size}"
+                        )
+                    )
+                }
+            }
         }
         val suffixClient = HttpClient(MockEngine) {
-            engine { addHandler { request ->
-                assertEquals("bytes=$suffixOffset-${bytes.lastIndex}", request.headers[HttpHeaders.Range])
-                suffixStarted.complete(Unit)
-                withTimeout(5_000) { prefixStarted.await() }
-                respond(bytes.copyOfRange(suffixOffset, bytes.size), HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentRange, "bytes $suffixOffset-${bytes.lastIndex}/${bytes.size}"))
-            } }
+            engine {
+                addHandler { request ->
+                    assertEquals(
+                        "bytes=$suffixOffset-${bytes.lastIndex}",
+                        request.headers[HttpHeaders.Range]
+                    )
+                    suffixStarted.complete(Unit)
+                    withTimeout(5_000) { prefixStarted.await() }
+                    respond(
+                        bytes.copyOfRange(suffixOffset, bytes.size), HttpStatusCode.PartialContent,
+                        headersOf(
+                            HttpHeaders.ContentRange,
+                            "bytes $suffixOffset-${bytes.lastIndex}/${bytes.size}"
+                        )
+                    )
+                }
+            }
         }
         val service = AppUpdates(prefixClient, suffixClient)
         try {
@@ -260,17 +338,24 @@ class AppUpdatesTest {
     fun fallsBackToAFullRequestWhenTheServerIgnoresBoundedRanges() = runTest {
         val bytes = ByteArray(8 * 1024 * 1024) { (it % 251).toByte() }
         val file = "Pomegranate-1.10.0-android-release.apk"
-        val asset = UpdatePackage(file, "$PROJECT_URL/releases/download/v1.10.0/$file", bytes.size.toLong(), sha256(bytes))
+        val asset = UpdatePackage(
+            file,
+            "$PROJECT_URL/releases/download/v1.10.0/$file",
+            bytes.size.toLong(),
+            sha256(bytes)
+        )
         val temp = Files.createTempDirectory("pomegranate-no-ranges").toFile()
         val directory = Path(temp.absolutePath)
         var fullRequests = 0
         val primary = HttpClient(MockEngine) {
-            engine { addHandler { request ->
-                if (request.headers[HttpHeaders.Range] == null) {
-                    fullRequests++
-                    respond(bytes)
-                } else respond("")
-            } }
+            engine {
+                addHandler { request ->
+                    if (request.headers[HttpHeaders.Range] == null) {
+                        fullRequests++
+                        respond(bytes)
+                    } else respond("")
+                }
+            }
         }
         val secondary = HttpClient(MockEngine) { engine { addHandler { respond("") } } }
         val service = AppUpdates(primary, secondary)
@@ -287,15 +372,27 @@ class AppUpdatesTest {
 
     @Test
     fun historyOffersTheMatchingOfficialAssetEvenWithoutAnUpdateChecksum() = runTest {
-        val service = AppUpdates(HttpClient(MockEngine) { engine { addHandler {
-            respond(listOf(
-                release(asset("android-release.apk", digest = ""), asset("macos-arm64.dmg", root = "https://example.org")),
-                release(asset("windows-x64.msi"), tag = "v1.9.0"),
-            ).joinToString(",", "[", "]"))
-        } } })
+        val service = AppUpdates(HttpClient(MockEngine) {
+            engine {
+                addHandler {
+                    respond(
+                        listOf(
+                            release(
+                                asset("android-release.apk", digest = ""),
+                                asset("macos-arm64.dmg", root = "https://example.org")
+                            ),
+                            release(asset("windows-x64.msi"), tag = "v1.9.0"),
+                        ).joinToString(",", "[", "]")
+                    )
+                }
+            }
+        })
         try {
             val releases = service.releases(UpdateTarget.AndroidArm64)
-            assertEquals("$PROJECT_URL/releases/download/v1.10.0/Pomegranate-1.10.0-android-release.apk", releases[0].downloadUrl)
+            assertEquals(
+                "$PROJECT_URL/releases/download/v1.10.0/Pomegranate-1.10.0-android-release.apk",
+                releases[0].downloadUrl
+            )
             assertNull(releases[1].downloadUrl)
             assertNull(service.releases(UpdateTarget.MacArm64).first().downloadUrl)
         } finally {
@@ -312,8 +409,17 @@ class AppUpdatesTest {
         }
     })
 
-    private fun release(vararg assets: String, tag: String = "v1.10.0", prerelease: Boolean = false, draft: Boolean = false) =
-        """{"tag_name":"$tag","body":"测试发布","published_at":"2026-11-16T14:32:00Z","prerelease":$prerelease,"draft":$draft,"assets":[${assets.joinToString(",")}]}"""
+    private fun release(
+        vararg assets: String,
+        tag: String = "v1.10.0",
+        prerelease: Boolean = false,
+        draft: Boolean = false
+    ) =
+        """{"tag_name":"$tag","body":"测试发布","published_at":"2026-11-16T14:32:00Z","prerelease":$prerelease,"draft":$draft,"assets":[${
+            assets.joinToString(
+                ","
+            )
+        }]}"""
 
     private fun asset(
         suffix: String,

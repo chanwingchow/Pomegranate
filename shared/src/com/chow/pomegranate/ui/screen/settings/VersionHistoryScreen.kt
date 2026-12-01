@@ -87,7 +87,12 @@ internal fun VersionHistoryScreen(target: UpdateTarget?) {
     VersionPage(stringResource(Res.string.version_history)) {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) { viewModel.loadHistory(target) }
+            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) {
+                viewModel.loadHistory(
+                    target
+                )
+            }
+
             is ReleaseHistoryState.Loaded -> LazyColumn(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
@@ -135,7 +140,10 @@ private fun VersionRow(release: AppRelease, canUpdate: Boolean, onClick: () -> U
                 ) {
                     Text(release.tag, style = MaterialTheme.typography.titleMedium)
                     val label = when {
-                        release.version == BuildConfig.versionName.removePrefix("v") -> stringResource(Res.string.currently_installed)
+                        release.version == BuildConfig.versionName.removePrefix("v") -> stringResource(
+                            Res.string.currently_installed
+                        )
+
                         canUpdate -> stringResource(Res.string.can_update)
                         release.prerelease -> stringResource(Res.string.prerelease)
                         else -> null
@@ -167,13 +175,21 @@ internal fun VersionDetailsScreen(tag: String, target: UpdateTarget?) {
     VersionPage(stringResource(Res.string.version_details)) {
         when (val history = state) {
             ReleaseHistoryState.Loading -> HistoryLoading()
-            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) { viewModel.loadHistory(target) }
+            is ReleaseHistoryState.Failed -> HistoryError(stringResource(history.message)) {
+                viewModel.loadHistory(
+                    target
+                )
+            }
+
             is ReleaseHistoryState.Loaded -> {
                 val release = history.releases.firstOrNull { it.tag == tag }
                 if (release != null) VersionDetails(release, updateLabel) {
                     if (backStack.lastOrNull() !is AppUpdateRoute) backStack.add(AppUpdateRoute())
                 }
-                else Text(stringResource(Res.string.release_notes_unavailable), Modifier.padding(16.dp))
+                else Text(
+                    stringResource(Res.string.release_notes_unavailable),
+                    Modifier.padding(16.dp)
+                )
             }
         }
     }
@@ -186,7 +202,13 @@ private fun VersionDetails(release: AppRelease, updateLabel: String?, onUpdate: 
     val scope = rememberCoroutineScope()
     val browserError = stringResource(Res.string.browser_open_failed)
     val openRelease: (String) -> Unit = { url ->
-        runCatching { uriHandler.openUri(url) }.onFailure { scope.launch { snackbar.showSnackbar(browserError) } }
+        runCatching { uriHandler.openUri(url) }.onFailure {
+            scope.launch {
+                snackbar.showSnackbar(
+                    browserError
+                )
+            }
+        }
     }
     Column(
         modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()
@@ -195,10 +217,19 @@ private fun VersionDetails(release: AppRelease, updateLabel: String?, onUpdate: 
     ) {
         Text(release.tag, style = MaterialTheme.typography.headlineMedium)
         release.publishedDate()?.let { date ->
-            Text(stringResource(Res.string.published_date, date), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(Res.string.published_date, date),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         if (updateLabel != null) Button(onClick = onUpdate) { Text(updateLabel) }
-        else release.downloadUrl?.let { url -> Button(onClick = { openRelease(url) }) { Text(stringResource(Res.string.download_installer_in_browser)) } }
+        else release.downloadUrl?.let { url ->
+            Button(onClick = { openRelease(url) }) {
+                Text(
+                    stringResource(Res.string.download_installer_in_browser)
+                )
+            }
+        }
         ReleaseNotes(release.notes, openRelease)
         TextButton(onClick = { openRelease(release.page) }) { Text(stringResource(Res.string.view_release_page)) }
     }
@@ -216,8 +247,13 @@ private fun versionUpdateAction(viewModel: AppUpdateViewModel): VersionUpdateAct
         is AppUpdateState.Downloading -> stringResource(Res.string.view_download)
         is AppUpdateState.Paused -> stringResource(Res.string.resume_download)
         is AppUpdateState.Ready -> stringResource(Res.string.install_update)
-        is AppUpdateState.Available -> if (current.update.packages.isEmpty()) stringResource(Res.string.view_update) else stringResource(Res.string.download_update)
-        null -> if (latest?.packages.orEmpty().isEmpty()) stringResource(Res.string.view_update) else stringResource(Res.string.download_update)
+        is AppUpdateState.Available -> if (current.update.packages.isEmpty()) stringResource(Res.string.view_update) else stringResource(
+            Res.string.download_update
+        )
+
+        null -> if (latest?.packages.orEmpty()
+                .isEmpty()
+        ) stringResource(Res.string.view_update) else stringResource(Res.string.download_update)
     }
     return VersionUpdateAction(tag, label)
 }
@@ -252,7 +288,11 @@ private fun HistoryError(message: String, retry: () -> Unit) {
         Text(message)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = retry) { Text(stringResource(Res.string.retry)) }
-            TextButton(onClick = { runCatching { uriHandler.openUri(RELEASES_URL) } }) { Text(stringResource(Res.string.view_github_releases)) }
+            TextButton(onClick = { runCatching { uriHandler.openUri(RELEASES_URL) } }) {
+                Text(
+                    stringResource(Res.string.view_github_releases)
+                )
+            }
         }
     }
 }

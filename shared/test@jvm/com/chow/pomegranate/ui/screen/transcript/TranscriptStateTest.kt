@@ -12,9 +12,13 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TranscriptStateTest {
-    @Test fun refreshKeepsExplicitAllSemestersQueriesAndFailedFilter() = runTest {
+    @Test
+    fun refreshKeepsExplicitAllSemestersQueriesAndFailedFilter() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val model = TranscriptViewModel(TranscriptRepository(MockAcademicAffairs(0, 0)), TranscriptSession())
+        val model = TranscriptViewModel(
+            TranscriptRepository(MockAcademicAffairs(0, 0)),
+            TranscriptSession()
+        )
         try {
             advanceUntilIdle()
             assertTrue(model.uiState.value is TranscriptUiState.Success)
@@ -41,7 +45,13 @@ private class TranscriptSession : SessionManager {
     override suspend fun awaitLogin(): Boolean = false
     override suspend fun getCaptcha(): ByteArray = error("Unused")
     override suspend fun signIn(request: LoginRequest) = Unit
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

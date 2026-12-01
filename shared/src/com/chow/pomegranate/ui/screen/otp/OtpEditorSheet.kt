@@ -125,7 +125,8 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
     val secretValid = remember(secret) { runCatching { TotpGenerator(secret) }.isSuccess }
     val digitsValid = digits.toIntOrNull() in 6..8
     val periodValid = (period.toLongOrNull() ?: 0) > 0
-    val valid = issuer.isNotBlank() && accountName.isNotBlank() && secretValid && digitsValid && periodValid
+    val valid =
+        issuer.isNotBlank() && accountName.isNotBlank() && secretValid && digitsValid && periodValid
     val rotation by animateFloatAsState(
         if (advanced) 180f else 0f,
         MaterialTheme.motionScheme.defaultSpatialSpec(), label = "OTP advanced options",
@@ -134,12 +135,14 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
         if (backStack.lastOrNull() == OtpEditorRoute(accountId)) backStack.removeLastOrNull()
         Unit
     }
+
     fun showImportFeedback(feedback: String) {
         scope.launch {
             importSnackbar.currentSnackbarData?.dismiss()
             importSnackbar.showSnackbar(feedback)
         }
     }
+
     fun applyImportedAccount(account: OtpAuthAccount) {
         issuer = account.issuer
         accountName = account.accountName
@@ -150,6 +153,7 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
         message = null
         importSnackbar.currentSnackbarData?.dismiss()
     }
+
     fun importFromClipboard(text: String) {
         val account = parseOtpAuthUri(text)
         when {
@@ -180,10 +184,15 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(if (accountId == null) Res.string.otp_add_account else Res.string.otp_edit_account),
-                    style = MaterialTheme.typography.headlineSmall)
-                if (accountId == null) Text(stringResource(Res.string.otp_editor_hint),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(if (accountId == null) Res.string.otp_add_account else Res.string.otp_edit_account),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                if (accountId == null) Text(
+                    stringResource(Res.string.otp_editor_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         Column(
@@ -191,7 +200,10 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!loaded) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (message == null) LoadingIndicator(Modifier.size(40.dp))
                     else Text(message.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
@@ -202,26 +214,49 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
                         message = null
                         importSnackbar.currentSnackbarData?.dismiss()
                         keyboard?.hide()
-                        if (backStack.lastOrNull() == OtpEditorRoute(accountId)) backStack.add(OtpScanRoute)
+                        if (backStack.lastOrNull() == OtpEditorRoute(accountId)) backStack.add(
+                            OtpScanRoute
+                        )
                     },
                     onPaste = {
                         scope.launch {
-                            try { importFromClipboard(clipboard.readPlainText().orEmpty()) }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { showImportFeedback(clipboardReadFailed) }
+                            try {
+                                importFromClipboard(clipboard.readPlainText().orEmpty())
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                showImportFeedback(clipboardReadFailed)
+                            }
                         }
                     },
                 )
-                EditorField(issuer, { issuer = it }, stringResource(Res.string.otp_issuer), enabled = !saving,
-                    error = if (submitted && issuer.isBlank()) requiredMessage else null)
-                EditorField(accountName, { accountName = it }, stringResource(Res.string.otp_account), enabled = !saving,
-                    error = if (submitted && accountName.isBlank()) requiredMessage else null)
                 EditorField(
-                    secret, { secret = it }, stringResource(Res.string.otp_secret), enabled = !saving,
+                    issuer,
+                    { issuer = it },
+                    stringResource(Res.string.otp_issuer),
+                    enabled = !saving,
+                    error = if (submitted && issuer.isBlank()) requiredMessage else null
+                )
+                EditorField(
+                    accountName,
+                    { accountName = it },
+                    stringResource(Res.string.otp_account),
+                    enabled = !saving,
+                    error = if (submitted && accountName.isBlank()) requiredMessage else null
+                )
+                EditorField(
+                    secret,
+                    { secret = it },
+                    stringResource(Res.string.otp_secret),
+                    enabled = !saving,
                     error = if (submitted && !secretValid) stringResource(Res.string.otp_secret_invalid) else null,
                     hint = stringResource(Res.string.otp_secret_hint),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters,
-                        autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
                     visualTransformation = if (secretVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = { VisibilityIconButton(secretVisible, { secretVisible = it }) },
                 )
@@ -231,11 +266,23 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(stringResource(Res.string.otp_advanced), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(Res.string.otp_defaults, digits, period), style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    stringResource(Res.string.otp_advanced),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    stringResource(Res.string.otp_defaults, digits, period),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(rotation))
                         }
@@ -245,27 +292,55 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
                             val largeFont = LocalDensity.current.fontScale > 1.3f
                             if (maxWidth < 260.dp || largeFont) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    EditorField(digits, { digits = it.filter(Char::isDigit) }, stringResource(Res.string.otp_digits),
-                                        enabled = !saving, error = if (submitted && !digitsValid) stringResource(Res.string.otp_digits_invalid) else null,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                    EditorField(period, { period = it.filter(Char::isDigit) }, stringResource(Res.string.otp_period),
-                                        enabled = !saving, error = if (submitted && !periodValid) stringResource(Res.string.otp_period_invalid) else null,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    EditorField(
+                                        digits,
+                                        { digits = it.filter(Char::isDigit) },
+                                        stringResource(Res.string.otp_digits),
+                                        enabled = !saving,
+                                        error = if (submitted && !digitsValid) stringResource(Res.string.otp_digits_invalid) else null,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+                                    EditorField(
+                                        period,
+                                        { period = it.filter(Char::isDigit) },
+                                        stringResource(Res.string.otp_period),
+                                        enabled = !saving,
+                                        error = if (submitted && !periodValid) stringResource(Res.string.otp_period_invalid) else null,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
                                 }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    EditorField(digits, { digits = it.filter(Char::isDigit) }, stringResource(Res.string.otp_digits), Modifier.weight(1f),
-                                        enabled = !saving, error = if (submitted && !digitsValid) stringResource(Res.string.otp_digits_invalid) else null,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                    EditorField(period, { period = it.filter(Char::isDigit) }, stringResource(Res.string.otp_period), Modifier.weight(1f),
-                                        enabled = !saving, error = if (submitted && !periodValid) stringResource(Res.string.otp_period_invalid) else null,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    EditorField(
+                                        digits,
+                                        { digits = it.filter(Char::isDigit) },
+                                        stringResource(Res.string.otp_digits),
+                                        Modifier.weight(1f),
+                                        enabled = !saving,
+                                        error = if (submitted && !digitsValid) stringResource(Res.string.otp_digits_invalid) else null,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+                                    EditorField(
+                                        period,
+                                        { period = it.filter(Char::isDigit) },
+                                        stringResource(Res.string.otp_period),
+                                        Modifier.weight(1f),
+                                        enabled = !saving,
+                                        error = if (submitted && !periodValid) stringResource(Res.string.otp_period_invalid) else null,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
                                 }
                             }
                         }
                     }
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                message?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
         Column {
@@ -283,9 +358,14 @@ internal fun OtpEditorSheet(accountId: Long?, repository: OtpAccountRepository =
                         keyboard?.hide()
                         scope.launch {
                             runCatching {
-                                repository.save(OtpAccountEntity(accountId ?: 0, issuer, accountName, secret,
-                                    digits.toInt(), period.toLong()))
-                            }.onSuccess { dismiss() }.onFailure { message = it.message ?: saveFailedMessage }
+                                repository.save(
+                                    OtpAccountEntity(
+                                        accountId ?: 0, issuer, accountName, secret,
+                                        digits.toInt(), period.toLong()
+                                    )
+                                )
+                            }.onSuccess { dismiss() }
+                                .onFailure { message = it.message ?: saveFailedMessage }
                             saving = false
                         }
                     }
@@ -301,22 +381,48 @@ private fun OtpImportActions(enabled: Boolean, onScan: () -> Unit, onPaste: () -
         if (LocalDensity.current.fontScale > 1.3f || maxWidth < 260.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onScan, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.TwoTone.QrCodeScanner, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.TwoTone.QrCodeScanner,
+                        null,
+                        Modifier.size(20.dp)
+                    ); Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.otp_scan))
                 }
                 FilledTonalButton(onPaste, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.TwoTone.ContentPaste, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.TwoTone.ContentPaste,
+                        null,
+                        Modifier.size(20.dp)
+                    ); Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.otp_paste))
                 }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onScan, enabled = enabled, modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
-                    Icon(Icons.TwoTone.QrCodeScanner, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                FilledTonalButton(
+                    onScan,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Icon(
+                        Icons.TwoTone.QrCodeScanner,
+                        null,
+                        Modifier.size(20.dp)
+                    ); Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.otp_scan))
                 }
-                FilledTonalButton(onPaste, enabled = enabled, modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
-                    Icon(Icons.TwoTone.ContentPaste, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                FilledTonalButton(
+                    onPaste,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Icon(
+                        Icons.TwoTone.ContentPaste,
+                        null,
+                        Modifier.size(20.dp)
+                    ); Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.otp_paste))
                 }
             }
@@ -338,10 +444,16 @@ private fun EditorField(
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     PomTextField(
-        value = value, onValueChange = onValueChange, label = label,
-        singleLine = true, modifier = modifier.fillMaxWidth(), enabled = enabled,
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        singleLine = true,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
         isError = error != null,
         supportingText = error ?: hint,
-        keyboardOptions = keyboardOptions, visualTransformation = visualTransformation, trailingIcon = trailingIcon,
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
     )
 }

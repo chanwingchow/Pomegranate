@@ -19,6 +19,7 @@ sealed interface TranscriptUiState {
     data class Success(
         val transcripts: Transcripts,
     ) : TranscriptUiState
+
     data class Error(val throwable: Throwable) : TranscriptUiState
 }
 
@@ -55,7 +56,8 @@ class TranscriptViewModel(
         if (isRefreshing.value) return
         isRefreshing.value = true
         viewModelScope.launch {
-            if (uiState.value !is TranscriptUiState.Success) uiState.value = TranscriptUiState.Loading
+            if (uiState.value !is TranscriptUiState.Success) uiState.value =
+                TranscriptUiState.Loading
             try {
                 if (!sessionManager.isLoggedInWithWait()) {
                     uiState.value = TranscriptUiState.NotLoggedIn
@@ -64,7 +66,8 @@ class TranscriptViewModel(
                 uiState.value = runSuspendCatching { repository.getTranscripts() }.fold(
                     onSuccess = { transcripts ->
                         if (filtersOwner != transcripts.course.userId) {
-                            filters.value = TranscriptFilters(semester = transcripts.course.items.defaultTranscriptSemester())
+                            filters.value =
+                                TranscriptFilters(semester = transcripts.course.items.defaultTranscriptSemester())
                             filtersOwner = transcripts.course.userId
                         }
                         TranscriptUiState.Success(transcripts)
@@ -77,8 +80,19 @@ class TranscriptViewModel(
         }
     }
 
-    fun submitCourseKeyword(keyword: String) { filters.value = filters.value.copy(courseKeyword = keyword) }
-    fun submitLevelKeyword(keyword: String) { filters.value = filters.value.copy(levelKeyword = keyword) }
-    fun selectSemester(semester: String?) { filters.value = filters.value.copy(semester = semester) }
-    fun showFailedOnly(value: Boolean) { filters.value = filters.value.copy(failedOnly = value) }
+    fun submitCourseKeyword(keyword: String) {
+        filters.value = filters.value.copy(courseKeyword = keyword)
+    }
+
+    fun submitLevelKeyword(keyword: String) {
+        filters.value = filters.value.copy(levelKeyword = keyword)
+    }
+
+    fun selectSemester(semester: String?) {
+        filters.value = filters.value.copy(semester = semester)
+    }
+
+    fun showFailedOnly(value: Boolean) {
+        filters.value = filters.value.copy(failedOnly = value)
+    }
 }

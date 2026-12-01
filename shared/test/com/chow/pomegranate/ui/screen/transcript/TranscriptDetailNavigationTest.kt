@@ -21,8 +21,12 @@ class TranscriptDetailNavigationTest {
 
         val courseMetadata = provider(course).metadata
         val levelMetadata = provider(level).metadata
-        assertTrue(BottomSheetSceneStrategy.adaptiveDetail().all { (key, value) -> courseMetadata[key] == value })
-        assertTrue(DialogListDetailSceneStrategy.metadata().all { (key, value) -> levelMetadata[key] == value })
+        assertTrue(
+            BottomSheetSceneStrategy.adaptiveDetail()
+                .all { (key, value) -> courseMetadata[key] == value })
+        assertTrue(
+            DialogListDetailSceneStrategy.metadata()
+                .all { (key, value) -> levelMetadata[key] == value })
         assertTrue(BottomSheetSceneStrategy.adaptiveDetail().keys.none(levelMetadata::containsKey))
     }
 
@@ -30,7 +34,8 @@ class TranscriptDetailNavigationTest {
     fun selectingAnotherGradeReplacesTheSavedDetailDestination() {
         val backStack = mutableListOf<NavKey>(TranscriptRoute)
         val first = TranscriptDetailRoute(StudyDetailRoute("grade:1", "数据结构"), "93")
-        val second = TranscriptDetailRoute(StudyDetailRoute("grade:2", "离散数学"), "59", failed = true)
+        val second =
+            TranscriptDetailRoute(StudyDetailRoute("grade:2", "离散数学"), "59", failed = true)
 
         backStack.openTranscriptDetail(first)
         backStack.openTranscriptDetail(second)
@@ -38,6 +43,9 @@ class TranscriptDetailNavigationTest {
 
         val json = Json { serializersModule = savedStateConfiguration.serializersModule }
         val serializer = PolymorphicSerializer(NavKey::class)
-        assertEquals(second, json.decodeFromString(serializer, json.encodeToString(serializer, second)))
+        assertEquals(
+            second,
+            json.decodeFromString(serializer, json.encodeToString(serializer, second))
+        )
     }
 }

@@ -8,7 +8,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
  */
 class PasswordOutputTransformation(
     private val mask: Char = '\u2022', // •
-): OutputTransformation {
+) : OutputTransformation {
     override fun TextFieldBuffer.transformOutput() {
         for (i in 0 until length) {
             replace(i, i + 1, mask.toString())

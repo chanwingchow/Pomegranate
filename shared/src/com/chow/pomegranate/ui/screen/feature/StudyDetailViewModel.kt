@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
-data class StudyDetailState(val route: StudyDetailRoute? = null, val sections: List<StudySection>? = null, val error: Throwable? = null)
+data class StudyDetailState(
+    val route: StudyDetailRoute? = null,
+    val sections: List<StudySection>? = null,
+    val error: Throwable? = null
+)
 
 @KoinViewModel
 class StudyDetailViewModel(private val repository: StudyCatalogRepository) : ViewModel() {
@@ -36,8 +40,11 @@ class StudyDetailViewModel(private val repository: StudyCatalogRepository) : Vie
                     else -> route.sections
                 }
                 state.value = StudyDetailState(route, sections)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { state.value = StudyDetailState(route, error = error) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                state.value = StudyDetailState(route, error = error)
+            }
         }
     }
 }

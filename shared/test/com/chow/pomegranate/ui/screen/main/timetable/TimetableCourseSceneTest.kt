@@ -9,11 +9,15 @@ import kotlin.test.*
 
 class TimetableCourseSceneTest {
     private val scope = SceneStrategyScope<NavKey>()
-    private val main = NavEntry<NavKey>(MainRoute, metadata = mapOf(TIMETABLE_MAIN_METADATA to true)) {}
-    private val detail = NavEntry<NavKey>(TimetableCourseRoute(StudyDetailRoute("test", "课程", "")),
-        metadata = mapOf(TIMETABLE_DETAIL_METADATA to true)) {}
+    private val main =
+        NavEntry<NavKey>(MainRoute, metadata = mapOf(TIMETABLE_MAIN_METADATA to true)) {}
+    private val detail = NavEntry<NavKey>(
+        TimetableCourseRoute(StudyDetailRoute("test", "课程", "")),
+        metadata = mapOf(TIMETABLE_DETAIL_METADATA to true)
+    ) {}
 
-    @Test fun openingAndClosingThePaneKeepsTheMainSceneAndItsBackTarget() {
+    @Test
+    fun openingAndClosingThePaneKeepsTheMainSceneAndItsBackTarget() {
         with(TimetableCourseSceneStrategy(true)) {
             val before = scope.calculateScene(listOf(main))!!
             val expanded = scope.calculateScene(listOf(main, detail))!!
@@ -26,7 +30,8 @@ class TimetableCourseSceneTest {
         }
     }
 
-    @Test fun resizingUsesTheSameMainSceneWhileNarrowDetailsGoToTheBottomSheet() {
+    @Test
+    fun resizingUsesTheSameMainSceneWhileNarrowDetailsGoToTheBottomSheet() {
         val wide = with(TimetableCourseSceneStrategy(true)) { scope.calculateScene(listOf(main))!! }
         with(TimetableCourseSceneStrategy(false)) {
             assertEquals(wide.key, scope.calculateScene(listOf(main))!!.key)

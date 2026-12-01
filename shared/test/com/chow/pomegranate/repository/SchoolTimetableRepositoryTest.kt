@@ -9,12 +9,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class SchoolTimetableRepositoryTest {
-    @Test fun refreshesOncePerAccountAndSemesterAndDeletesOnlyConfirmedLocalData() = runTest {
+    @Test
+    fun refreshesOncePerAccountAndSemesterAndDeletesOnlyConfirmedLocalData() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         var calls = 0
         val service = object : AcademicAffairs by demo {
             override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
-                override suspend fun getCourseTimetable(semester: Semester) = demo.enrollment.getCourseTimetable(semester).also { calls++ }
+                override suspend fun getCourseTimetable(semester: Semester) =
+                    demo.enrollment.getCourseTimetable(semester).also { calls++ }
             }
         }
         val session = CacheTestSession()
@@ -46,7 +48,8 @@ class SchoolTimetableRepositoryTest {
         assertEquals(listOf(term), restarted.readSaved().map { it.timetable.semester })
     }
 
-    @Test fun anOfflineRefreshRetainsThePreviouslySavedSnapshot() = runTest {
+    @Test
+    fun anOfflineRefreshRetainsThePreviouslySavedSnapshot() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         var offline = false
         val service = object : AcademicAffairs by demo {
@@ -63,7 +66,10 @@ class SchoolTimetableRepositoryTest {
         val expected = SchoolTimetableRepository(service, storage, session).get(term)
         offline = true
         assertEquals(expected, SchoolTimetableRepository(service, storage, session).get(term))
-        assertEquals(1, storage.read(SchoolTimetableRepository(service, storage, session).owner()).size)
+        assertEquals(
+            1,
+            storage.read(SchoolTimetableRepository(service, storage, session).owner()).size
+        )
     }
 }
 
@@ -74,7 +80,13 @@ private class CacheTestSession : SessionManager {
     override suspend fun awaitLogin(): Boolean = false
     override suspend fun getCaptcha(): ByteArray = error("unused")
     override suspend fun signIn(request: LoginRequest) = Unit
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

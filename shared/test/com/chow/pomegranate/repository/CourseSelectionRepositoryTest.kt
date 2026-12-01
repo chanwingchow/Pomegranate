@@ -22,11 +22,13 @@ class CourseSelectionRepositoryTest {
         var received: CourseSearchParam? = null
         val service = object : AcademicAffairs by demo {
             override val courseSystem = object : AcademicAffairs.CourseSystem by demo.courseSystem {
-                override suspend fun searchCourses(params: CourseSearchParam) = demo.courseSystem.searchCourses(params).also { received = params }
+                override suspend fun searchCourses(params: CourseSearchParam) =
+                    demo.courseSystem.searchCourses(params).also { received = params }
             }
         }
         val repository = CourseSelectionRepository(service)
-        val filters = CourseSearchFilters(" 张老师 ", 3, Section.Second, Campus.Foshan, false, false)
+        val filters =
+            CourseSearchFilters(" 张老师 ", 3, Section.Second, Campus.Foshan, false, false)
         CourseSelectCategory.entries.forEach { category ->
             repository.searchPage(" 课程 ", category, page = 2, filters = filters)
             val param = received!!
@@ -54,14 +56,21 @@ class CourseSelectionRepositoryTest {
             assertTrue(page.items.isNotEmpty())
             val course = page.items.first { !it.isSelected }
             assertTrue(repository.select(course.id, category).isSuccess)
-            assertTrue(repository.searchPage("", category).items.first { it.id == course.id }.isSelected)
+            assertTrue(
+                repository.searchPage(
+                    "",
+                    category
+                ).items.first { it.id == course.id }.isSelected
+            )
             assertTrue(repository.drop(course.id).isSuccess)
         }
         val first = repository.searchPage("", CourseSelectCategory.General)
         val next = repository.searchPage("", CourseSelectCategory.General, page = 1)
         assertEquals(first.filteredCount, next.filteredCount)
         assertTrue(next.items.isNotEmpty())
-        assertTrue(first.items.map { it.id }.toSet().intersect(next.items.map { it.id }.toSet()).isEmpty())
+        assertTrue(
+            first.items.map { it.id }.toSet().intersect(next.items.map { it.id }.toSet()).isEmpty()
+        )
     }
 
     @Test

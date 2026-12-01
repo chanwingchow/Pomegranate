@@ -23,21 +23,26 @@ actual fun rememberAvatarPicker(onResult: (AvatarPickResult) -> Unit): () -> Uni
     val scope = rememberCoroutineScope()
     val unreadable = stringResource(Res.string.selected_image_unreadable)
     val saveFailed = stringResource(Res.string.avatar_save_failed)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching {
-                val directory = File(context.filesDir, "avatars").apply { mkdirs() }
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error(unreadable)
-                // 保留原始格式（PNG/JPEG/WebP），不重编码，避免有损压缩和透明通道丢失
-                val target = File(directory, newLocalAvatarFileName(detectImageExtension(bytes)))
-                target.writeBytes(bytes)
-                AvatarPickResult.Selected(target.toURI().toString())
-            }.getOrElse { AvatarPickResult.Failed(saveFailed) } }
-            onResult(result)
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val directory = File(context.filesDir, "avatars").apply { mkdirs() }
+                        val bytes =
+                            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error(unreadable)
+                        // 保留原始格式（PNG/JPEG/WebP），不重编码，避免有损压缩和透明通道丢失
+                        val target =
+                            File(directory, newLocalAvatarFileName(detectImageExtension(bytes)))
+                        target.writeBytes(bytes)
+                        AvatarPickResult.Selected(target.toURI().toString())
+                    }.getOrElse { AvatarPickResult.Failed(saveFailed) }
+                }
+                onResult(result)
+            }
         }
-    }
     return remember(launcher) {
         { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }

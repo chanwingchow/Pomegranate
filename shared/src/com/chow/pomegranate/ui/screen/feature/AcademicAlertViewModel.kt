@@ -25,7 +25,10 @@ internal enum class AcademicAlertLoad { Initial, Refresh, NextPage }
 
 internal data class AcademicAlertLoadError(val load: AcademicAlertLoad, val cause: Throwable)
 
-internal data class AcademicAlertFilter(val level: AcademicAlertLevel? = null, val semester: Semester? = null) {
+internal data class AcademicAlertFilter(
+    val level: AcademicAlertLevel? = null,
+    val semester: Semester? = null
+) {
     val isActive: Boolean get() = level != null || semester != null
 }
 
@@ -37,9 +40,10 @@ internal data class AcademicAlertUiState(
     val successfulRefreshes: Int = 0,
     val filter: AcademicAlertFilter = AcademicAlertFilter(),
 ) {
-    val filteredItems get() = page?.items.orEmpty().filter { item ->
-        (filter.level == null || item.level == filter.level) && (filter.semester == null || item.semester == filter.semester)
-    }
+    val filteredItems
+        get() = page?.items.orEmpty().filter { item ->
+            (filter.level == null || item.level == filter.level) && (filter.semester == null || item.semester == filter.semester)
+        }
     val hasMorePages: Boolean get() = page?.let { it.pageIndex < it.pageCount } == true
     val canLoadMore: Boolean
         get() = loading == null && hasMorePages && error?.load != AcademicAlertLoad.NextPage
@@ -58,7 +62,8 @@ internal class AcademicAlertViewModel(
     init {
         viewModelScope.launch {
             session.userId.combine(session.state, ::Pair).collect {
-                uiState.value = AcademicAlertUiState(successfulRefreshes = uiState.value.successfulRefreshes)
+                uiState.value =
+                    AcademicAlertUiState(successfulRefreshes = uiState.value.successfulRefreshes)
                 loadPage(1, AcademicAlertLoad.Initial)
             }
         }
@@ -78,7 +83,10 @@ internal class AcademicAlertViewModel(
     fun refresh() {
         val current = uiState.value
         if (current.loading == AcademicAlertLoad.Initial || current.loading == AcademicAlertLoad.Refresh) return
-        loadPage(1, if (current.page == null) AcademicAlertLoad.Initial else AcademicAlertLoad.Refresh)
+        loadPage(
+            1,
+            if (current.page == null) AcademicAlertLoad.Initial else AcademicAlertLoad.Refresh
+        )
     }
 
     fun loadMore() {
@@ -108,7 +116,8 @@ internal class AcademicAlertViewModel(
             val current = uiState.value
             uiState.value = result.fold(
                 onSuccess = { page ->
-                    val items = if (load == AcademicAlertLoad.NextPage) previous.page!!.items + page.items else page.items
+                    val items =
+                        if (load == AcademicAlertLoad.NextPage) previous.page!!.items + page.items else page.items
                     current.copy(
                         page = page.copy(items = items),
                         loading = null,
@@ -119,7 +128,11 @@ internal class AcademicAlertViewModel(
                 },
                 onFailure = { cause ->
                     if (cause is SessionExpiredException) {
-                        AcademicAlertUiState(loading = null, notLoggedIn = true, successfulRefreshes = previous.successfulRefreshes)
+                        AcademicAlertUiState(
+                            loading = null,
+                            notLoggedIn = true,
+                            successfulRefreshes = previous.successfulRefreshes
+                        )
                     } else current.copy(loading = null, error = AcademicAlertLoadError(load, cause))
                 },
             )

@@ -34,7 +34,8 @@ actual fun rememberAvatarPicker(onResult: (AvatarPickResult) -> Unit): () -> Uni
                     onResult(withContext(Dispatchers.IO) {
                         runCatching {
                             require(source.length() <= MAX_AVATAR_BYTES) { sizeLimit }
-                            val directory = File(System.getProperty("user.home"), ".pomegranate/avatars")
+                            val directory =
+                                File(System.getProperty("user.home"), ".pomegranate/avatars")
                             directory.mkdirs()
                             // 保留原始格式（PNG/JPEG/WebP），只复制不重编码
                             val extension = source.inputStream().use(::detectImageExtension)

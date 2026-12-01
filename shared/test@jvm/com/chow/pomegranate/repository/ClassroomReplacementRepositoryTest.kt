@@ -13,7 +13,8 @@ import kotlin.io.path.deleteIfExists
 import kotlin.test.*
 
 class ClassroomReplacementRepositoryTest {
-    @Test fun userRulesMayOverrideTheSameBuiltinSourceInEachTarget() = runBlocking {
+    @Test
+    fun userRulesMayOverrideTheSameBuiltinSourceInEachTarget() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             val repository = ClassroomReplacementRepository(preferences)
@@ -22,15 +23,32 @@ class ClassroomReplacementRepositoryTest {
             val reopened = ClassroomReplacementRepository(preferences)
             val rules = reopened.get()
             assertEquals("我的教学楼503", ClassroomReplacements(rules).format("乐学楼503"))
-            assertEquals("数学自定义A", ClassroomReplacements(rules, NameReplacementTarget.Course).format("高等数学A"))
+            assertEquals(
+                "数学自定义A",
+                ClassroomReplacements(rules, NameReplacementTarget.Course).format("高等数学A")
+            )
             assertEquals("乐学楼701", ClassroomReplacements(rules).format("乐学楼503", "乐学楼701"))
-            assertEquals("高等数学自选课", ClassroomReplacements(rules, NameReplacementTarget.Course).format("高等数学A", "高等数学自选课"))
+            assertEquals(
+                "高等数学自选课",
+                ClassroomReplacements(rules, NameReplacementTarget.Course).format(
+                    "高等数学A",
+                    "高等数学自选课"
+                )
+            )
             reopened.delete(rules.filterNot { it.isBuiltin }.map { it.id }.toSet())
             assertEquals("北五503", ClassroomReplacements(reopened.get()).format("乐学楼503"))
-            assertEquals("高数A", ClassroomReplacements(reopened.get(), NameReplacementTarget.Course).format("高等数学A"))
+            assertEquals(
+                "高数A",
+                ClassroomReplacements(
+                    reopened.get(),
+                    NameReplacementTarget.Course
+                ).format("高等数学A")
+            )
         }
     }
-    @Test fun malformedPreferenceKeepsBuiltinsAvailableButDisabled() = runBlocking {
+
+    @Test
+    fun malformedPreferenceKeepsBuiltinsAvailableButDisabled() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             preferences.set("classroom_replacement_rules", "invalid-json")
@@ -40,7 +58,9 @@ class ClassroomReplacementRepositoryTest {
             assertTrue(rules.all { it.isBuiltin && !it.enabled })
         }
     }
-    @Test fun rulesPersistGloballyWhileServerDataAndPerAccountOverridesStayIndependent() = runBlocking {
+
+    @Test
+    fun rulesPersistGloballyWhileServerDataAndPerAccountOverridesStayIndependent() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             val repository = ClassroomReplacementRepository(preferences)
@@ -50,17 +70,30 @@ class ClassroomReplacementRepositoryTest {
             assertEquals(repository.get(), reopened.rules.first())
             val data = MockAcademicAffairs(0, 0).enrollment.getTimetable(Semester.now())
             val first = data.courses.first().lesson(data.ownerKey())
-            val other = data.copy(userId = "other-user", semester = data.semester.next()).let { it.courses.first().lesson(it.ownerKey()) }
+            val other = data.copy(userId = "other-user", semester = data.semester.next())
+                .let { it.courses.first().lesson(it.ownerKey()) }
             val customizations = TimetableCustomizationRepository(preferences)
             customizations.save(first, "教学楼 C221", "第一位用户的备注")
             customizations.save(other, "教学楼 C305", "第二位用户的备注")
             val mapping = ClassroomReplacements(reopened.get())
-            assertEquals("笃行楼 C221", mapping.format(customizations.get(first.owner).getValue(first.key).classroom!!))
-            assertEquals("笃行楼 C305", mapping.format(customizations.get(other.owner).getValue(other.key).classroom!!))
-            assertEquals("教学楼 C221", customizations.get(first.owner).getValue(first.key).classroom)
+            assertEquals(
+                "笃行楼 C221",
+                mapping.format(customizations.get(first.owner).getValue(first.key).classroom!!)
+            )
+            assertEquals(
+                "笃行楼 C305",
+                mapping.format(customizations.get(other.owner).getValue(other.key).classroom!!)
+            )
+            assertEquals(
+                "教学楼 C221",
+                customizations.get(first.owner).getValue(first.key).classroom
+            )
             assertEquals("实验楼 A301", data.courses.first().classroom)
             repository.enabled(rule.id, false)
-            assertEquals("教学楼 C221", ClassroomReplacements(repository.get()).format("教学楼 C221"))
+            assertEquals(
+                "教学楼 C221",
+                ClassroomReplacements(repository.get()).format("教学楼 C221")
+            )
             repository.enabled(rule.id, true)
             repository.save(rule.id, "教学楼 C", "知行楼 C")
             assertEquals("知行楼 C221", ClassroomReplacements(reopened.get()).format("教学楼 C221"))
@@ -70,19 +103,33 @@ class ClassroomReplacementRepositoryTest {
         }
     }
 
-    @Test fun rejectsDuplicateEmptyAndStaleRulesWithoutLosingExistingSettings() = runBlocking {
+    @Test
+    fun rejectsDuplicateEmptyAndStaleRulesWithoutLosingExistingSettings() = runBlocking {
         withClassroomDatabase { db ->
             val repository = ClassroomReplacementRepository(AppPreferenceRepository(db))
             repository.save(null, "教学楼", "笃行楼")
-            assertFailsWith<IllegalArgumentException> { repository.save(null, " 教学楼 ", "知行楼") }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(
+                    null,
+                    " 教学楼 ",
+                    "知行楼"
+                )
+            }
             assertFailsWith<IllegalArgumentException> { repository.save(null, "", "知行楼") }
             assertFailsWith<IllegalArgumentException> { repository.save(null, "实验楼", "实验楼") }
-            assertFailsWith<IllegalArgumentException> { repository.save("deleted-id", "实验楼", "科技楼") }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(
+                    "deleted-id",
+                    "实验楼",
+                    "科技楼"
+                )
+            }
             assertEquals("笃行楼", repository.get().single { it.source == "教学楼" }.replacement)
         }
     }
 
-    @Test fun builtinsSupportIndividualAndGroupSwitchesButCannotBeEditedOrDeleted() = runBlocking {
+    @Test
+    fun builtinsSupportIndividualAndGroupSwitchesButCannotBeEditedOrDeleted() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             val repository = ClassroomReplacementRepository(preferences)
@@ -91,7 +138,13 @@ class ClassroomReplacementRepositoryTest {
             val rule = initial.single { it.source == "乐学楼" }
             repository.enabled(rule.id, false)
             assertEquals("乐学楼701", ClassroomReplacements(repository.get()).format("乐学楼701"))
-            assertFailsWith<IllegalArgumentException> { repository.save(rule.id, rule.source, "自定义楼名") }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(
+                    rule.id,
+                    rule.source,
+                    "自定义楼名"
+                )
+            }
             val ids = initial.map { it.id }.toSet()
             repository.delete(ids)
             assertEquals(initial.size, repository.get().size)
@@ -103,7 +156,8 @@ class ClassroomReplacementRepositoryTest {
         }
     }
 
-    @Test fun batchDeletionPreservesUnselectedRulesAndProtectsBuiltins() = runBlocking {
+    @Test
+    fun batchDeletionPreservesUnselectedRulesAndProtectsBuiltins() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             val repository = ClassroomReplacementRepository(preferences)
@@ -119,13 +173,18 @@ class ClassroomReplacementRepositoryTest {
         }
     }
 
-    @Test fun previouslyDeletedBuiltinsReturnSwitchedOffWithoutLosingCustomRules() = runBlocking {
+    @Test
+    fun previouslyDeletedBuiltinsReturnSwitchedOffWithoutLosingCustomRules() = runBlocking {
         withClassroomDatabase { db ->
             val preferences = AppPreferenceRepository(db)
             val custom = ClassroomReplacementRule("custom", "A", "B")
-            preferences.set("classroom_replacement_rules", kotlinx.serialization.json.Json.encodeToString(listOf(custom)))
+            preferences.set(
+                "classroom_replacement_rules",
+                kotlinx.serialization.json.Json.encodeToString(listOf(custom))
+            )
             val rules = ClassroomReplacementRepository(preferences).get()
-            assertEquals(builtinNameRules.map { it.copy(enabled = it.target == NameReplacementTarget.Course) } + custom, rules)
+            assertEquals(builtinNameRules.map { it.copy(enabled = it.target == NameReplacementTarget.Course) } + custom,
+                rules)
         }
     }
 }
@@ -134,5 +193,9 @@ private suspend fun withClassroomDatabase(block: suspend (AppDatabase) -> Unit) 
     val file = Files.createTempFile("classroom-replacements-", ".db")
     val db = Room.databaseBuilder<AppDatabase>(file.toString()).setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO).build()
-    try { block(db) } finally { db.close(); file.deleteIfExists() }
+    try {
+        block(db)
+    } finally {
+        db.close(); file.deleteIfExists()
+    }
 }

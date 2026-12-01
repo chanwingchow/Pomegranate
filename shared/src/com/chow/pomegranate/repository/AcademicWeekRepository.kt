@@ -25,7 +25,8 @@ import org.koin.core.annotation.Single
 import kotlin.time.Clock
 
 internal const val MAX_ACADEMIC_WEEK = 20
-internal fun currentLocalDate(): LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+internal fun currentLocalDate(): LocalDate =
+    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 private fun LocalDate.monday(): LocalDate = minus(DatePeriod(days = dayOfWeek.ordinal))
 
@@ -55,7 +56,10 @@ class AcademicWeekRepository(
         // proves that the user actually calibrated it.
         val savedWeek = preferences.get(PreferenceKeys.WEEK)?.toIntOrNull() ?: return@withLock
         val savedAnchor = decode(preferences.get(PreferenceKeys.WEEK_ANCHOR))
-        val anchor = savedAnchor ?: AcademicWeekAnchor(savedWeek.coerceIn(0, MAX_ACADEMIC_WEEK), date.monday())
+        val anchor = savedAnchor ?: AcademicWeekAnchor(
+            savedWeek.coerceIn(0, MAX_ACADEMIC_WEEK),
+            date.monday()
+        )
         val key = manualKey(Semester.at(savedAnchor?.monday ?: date))
         if (preferences.get(key) == null) preferences.set(key, Json.encodeToString(anchor))
         preferences.remove(PreferenceKeys.WEEK)
@@ -80,20 +84,28 @@ class AcademicWeekRepository(
         observeSelection(dates).map { it.week ?: 0 }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    internal fun observeSelection(dates: Flow<LocalDate>): Flow<AcademicWeekSelection> = dates.flatMapLatest { date ->
-        val semester = Semester.at(date)
-        flow {
-            migrateLegacy(date)
-            emitAll(preferences.observe(manualKey(semester)).flatMapLatest { value ->
-                val manual = decode(value)
-                if (manual != null) flowOf(AcademicWeekSelection(manual.weekOn(date), manual = true))
-                else (calendars?.observe(semester) ?: flowOf(null)).map { calendar ->
-                    val week = calendar?.start?.let { start ->
-                        if (date < start) 0 else AcademicWeekAnchor(1, start.monday()).weekOn(date)
+    internal fun observeSelection(dates: Flow<LocalDate>): Flow<AcademicWeekSelection> =
+        dates.flatMapLatest { date ->
+            val semester = Semester.at(date)
+            flow {
+                migrateLegacy(date)
+                emitAll(preferences.observe(manualKey(semester)).flatMapLatest { value ->
+                    val manual = decode(value)
+                    if (manual != null) flowOf(
+                        AcademicWeekSelection(
+                            manual.weekOn(date),
+                            manual = true
+                        )
+                    )
+                    else (calendars?.observe(semester) ?: flowOf(null)).map { calendar ->
+                        val week = calendar?.start?.let { start ->
+                            if (date < start) 0 else AcademicWeekAnchor(1, start.monday()).weekOn(
+                                date
+                            )
+                        }
+                        AcademicWeekSelection(week)
                     }
-                    AcademicWeekSelection(week)
-                }
-            })
-        }
-    }.distinctUntilChanged()
+                })
+            }
+        }.distinctUntilChanged()
 }

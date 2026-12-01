@@ -78,7 +78,12 @@ data object ContactRoute : NavKey
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ContactContentPreview() {
-    DynamicMaterialExpressiveTheme(state = rememberDynamicMaterialThemeState(primary = DEFAULT_PRIMARY_COLOR, isDark = false)) {
+    DynamicMaterialExpressiveTheme(
+        state = rememberDynamicMaterialThemeState(
+            primary = DEFAULT_PRIMARY_COLOR,
+            isDark = false
+        )
+    ) {
         CompositionLocalProvider(LocalSnackbarHostState provides remember { SnackbarHostState() }) { ContactContent() }
     }
 }
@@ -106,14 +111,19 @@ private fun ContactContent(modifier: Modifier = Modifier) {
                     navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
                 )
                 com.chow.pomegranate.ui.component.StudyTabs(
-                    campuses.map { stringResource(if (it == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan) }, pager.currentPage,
+                    campuses.map { stringResource(if (it == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan) },
+                    pager.currentPage,
                 ) { index -> scope.launch { pager.animateScrollToPage(index) } }
 
             }
         },
         floatingActionButton = { BackToTopButton(grids[pager.currentPage]) },
     ) { innerPadding ->
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(innerPadding.withoutBottom()), verticalAlignment = Alignment.Top) { page ->
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize().padding(innerPadding.withoutBottom()),
+            verticalAlignment = Alignment.Top
+        ) { page ->
             val contacts: List<EmergencyContact> = when (campuses[page]) {
                 Campus.Canton -> EmergencyContact.Canton.entries
                 Campus.Foshan -> EmergencyContact.Foshan.entries
@@ -122,11 +132,18 @@ private fun ContactContent(modifier: Modifier = Modifier) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(320.dp * fontScale), state = grids[page],
                     modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + innerPadding.calculateBottomPadding()),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 16.dp + innerPadding.calculateBottomPadding()
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(contacts, key = { _, contact -> contact.phoneNumber }) { index, contact ->
+                    itemsIndexed(
+                        contacts,
+                        key = { _, contact -> contact.phoneNumber }) { index, contact ->
                         ContactCard(contact, index) {
                             runCatching { uriHandler.openUri("tel:${contact.phoneNumber}") }
                                 .onFailure { scope.launch { snackbar.showSnackbar(dialFailed) } }
@@ -142,15 +159,31 @@ private fun ContactContent(modifier: Modifier = Modifier) {
 private fun ContactCard(contact: EmergencyContact, index: Int, onDial: () -> Unit) {
     val department = stringResource(contact.department)
     val dialLabel = stringResource(Res.string.contact_dial, department)
-    ExpressiveActionCard(onClick = onDial, modifier = Modifier.semantics { onClick(label = dialLabel, action = null) }) { pressed ->
+    ExpressiveActionCard(
+        onClick = onDial,
+        modifier = Modifier.semantics { onClick(label = dialLabel, action = null) }) { pressed ->
         BoxWithConstraints(Modifier.padding(14.dp)) {
             val stackNumber = LocalDensity.current.fontScale > 1.3f || maxWidth < 280.dp
             val hours: @Composable () -> Unit = {
                 contact.businessHours?.let { hours ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.Schedule, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(Res.string.contact_hours, "${hours.start}–${hours.endInclusive}"),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Schedule,
+                            null,
+                            Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            stringResource(
+                                Res.string.contact_hours,
+                                "${hours.start}–${hours.endInclusive}"
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -162,8 +195,17 @@ private fun ContactCard(contact: EmergencyContact, index: Int, onDial: () -> Uni
                 ) {
                     ExpressiveIconBadge(contact.icon, index, pressed)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(department, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (!stackNumber) Text(contact.phoneNumber, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                        Text(
+                            department,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!stackNumber) Text(
+                            contact.phoneNumber,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 2
+                        )
                         if (!stackNumber) hours()
                     }
                     FilledTonalIconButton(onClick = onDial, modifier = Modifier.size(40.dp)) {
@@ -171,7 +213,11 @@ private fun ContactCard(contact: EmergencyContact, index: Int, onDial: () -> Uni
                     }
                 }
                 if (stackNumber) {
-                    Text(contact.phoneNumber, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                    Text(
+                        contact.phoneNumber,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2
+                    )
                     hours()
                 }
             }

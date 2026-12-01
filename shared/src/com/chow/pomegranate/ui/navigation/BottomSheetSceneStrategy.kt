@@ -15,7 +15,8 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 
 /** 将标记的导航目的地呈现为 Material3 底部弹层，保留下面的列表场景。 */
-class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>? = null) : SceneStrategy<T> {
+class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>? = null) :
+    SceneStrategy<T> {
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
         val entry = entries.lastOrNull() ?: return null
         val presentation = entry.metadata[BottomSheetMetadata] as? Presentation ?: return null
@@ -34,7 +35,8 @@ class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>
 
         fun bottomSheet(): Map<String, Any> = mapOf(BottomSheetMetadata to Presentation.Sheet)
 
-        fun adaptiveDetail(): Map<String, Any> = mapOf(BottomSheetMetadata to Presentation.ListDetail)
+        fun adaptiveDetail(): Map<String, Any> =
+            mapOf(BottomSheetMetadata to Presentation.ListDetail)
     }
 }
 
@@ -52,7 +54,10 @@ private data class BottomSheetScene<T : Any>(
         val lifecycleOwner = rememberLifecycleOwner()
         ModalBottomSheet(
             onDismissRequest = onBack,
-            sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+            sheetState = rememberBottomSheetState(
+                SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            ),
         ) {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
                 entry.Content()

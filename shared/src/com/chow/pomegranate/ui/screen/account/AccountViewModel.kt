@@ -23,6 +23,7 @@ class AccountViewModel(
         field = MutableStateFlow<String?>(null)
     val switchError: StateFlow<Throwable?>
         field = MutableStateFlow<Throwable?>(null)
+
     /**
      * 退出登录。
      *
@@ -53,7 +54,9 @@ class AccountViewModel(
                 val failure = runCatching { sessionManager.switchAccount(userId) }.exceptionOrNull()
                 switchError.value = failure
                 onResult(failure)
-            } finally { switchingUserId.value = null }
+            } finally {
+                switchingUserId.value = null
+            }
         }
     }
 

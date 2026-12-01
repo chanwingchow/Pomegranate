@@ -102,7 +102,8 @@ class TeacherQueryTest {
 
         override suspend fun getTimetable(semester: Semester): Timetable = error("not used")
 
-        override suspend fun getCourseTimetable(semester: Semester): CourseTimetable = error("not used")
+        override suspend fun getCourseTimetable(semester: Semester): CourseTimetable =
+            error("not used")
 
         override suspend fun getExamSchedule(semester: Semester): ExamSchedule = error("not used")
 
@@ -112,7 +113,8 @@ class TeacherQueryTest {
 
         override suspend fun getExemption(semester: Semester): Exemption = error("not used")
 
-        override suspend fun getCampusCalendar(semester: Semester): CampusCalendar = error("not used")
+        override suspend fun getCampusCalendar(semester: Semester): CampusCalendar =
+            error("not used")
 
         override suspend fun getTeacher(id: String): Teacher = error("not used")
     }
@@ -142,7 +144,8 @@ private val FakeExtracurricular: ExtracurricularActivity by lazy {
         // 一次全量返回的功能需要能正常取到数据（这里给空成绩）
         override val achievement: ExtracurricularActivity.Achievement =
             object : ExtracurricularActivity.Achievement {
-                override suspend fun getTranscript() = Transcript(userId = "test", items = emptyList())
+                override suspend fun getTranscript() =
+                    Transcript(userId = "test", items = emptyList())
 
                 override suspend fun getTranscriptLogs() = error("not used")
             }

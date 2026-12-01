@@ -58,9 +58,9 @@ data class NoticeUiState(
      */
     val isSearchExhausted: Boolean
         get() = hasActiveSearch &&
-            filteredNotices.isEmpty() &&
-            !isInitialLoading &&
-            (isRangeExhausted || (!isLoadingMore && !canLoadMore))
+                filteredNotices.isEmpty() &&
+                !isInitialLoading &&
+                (isRangeExhausted || (!isLoadingMore && !canLoadMore))
 }
 
 /**

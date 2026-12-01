@@ -78,7 +78,8 @@ class AcademicFeatureViewModel(
                 }
 
                 nextPageIndex = FIRST_PAGE_INDEX
-                uiState.value = fetch(feature = feature, pageIndex = FIRST_PAGE_INDEX, append = false)
+                uiState.value =
+                    fetch(feature = feature, pageIndex = FIRST_PAGE_INDEX, append = false)
             } finally {
                 isLoading = false
             }

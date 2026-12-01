@@ -49,11 +49,19 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-@Serializable data object CetRoute : NavKey
-@Serializable internal data class CetNoteRoute(val note: String) : NavKey
+@Serializable
+data object CetRoute : NavKey
+
+@Serializable
+internal data class CetNoteRoute(val note: String) : NavKey
+
 fun EntryProviderScope<NavKey>.cetEntry() {
     entry<CetRoute> { CetScreen() }
-    entry<CetNoteRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { route -> CetNoteSheet(route.note) }
+    entry<CetNoteRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { route ->
+        CetNoteSheet(
+            route.note
+        )
+    }
 }
 
 @Composable
@@ -70,54 +78,140 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
     LaunchedEffect(pager.currentPage, (state as? CetUiState.Success)?.pdfUiState) {
         if (pager.currentPage == 1 && (state as? CetUiState.Success)?.pdfUiState == CetUiState.CetPdfUiState.Idle) viewModel.getCetExamPdf()
     }
-    Scaffold(topBar = { StudyTopBar {
-        PomTopAppBar(title = { Text(stringResource(Res.string.cet)) }, shadowElevation = 0.dp, navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-            actions = {
-                (state as? CetUiState.Success)?.exam?.note?.takeIf { it.isNotBlank() }?.let { note ->
-                    IconButton(onClick = { backStack.add(CetNoteRoute(note)) }) { Icon(Icons.Outlined.Info, stringResource(Res.string.exam_reminders)) }
-                }
-                IconButton(onClick = viewModel::getCetExam) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) }
-            })
-        StudyTabs(listOf(stringResource(Res.string.exam_schedule), stringResource(Res.string.original_notice)), pager.currentPage) { index -> scope.launch { pager.animateScrollToPage(index) } }
-    } }, floatingActionButton = {
+    Scaffold(topBar = {
+        StudyTopBar {
+            PomTopAppBar(
+                title = { Text(stringResource(Res.string.cet)) },
+                shadowElevation = 0.dp,
+                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+                actions = {
+                    (state as? CetUiState.Success)?.exam?.note?.takeIf { it.isNotBlank() }
+                        ?.let { note ->
+                            IconButton(onClick = { backStack.add(CetNoteRoute(note)) }) {
+                                Icon(
+                                    Icons.Outlined.Info,
+                                    stringResource(Res.string.exam_reminders)
+                                )
+                            }
+                        }
+                    IconButton(onClick = viewModel::getCetExam) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            stringResource(Res.string.refresh)
+                        )
+                    }
+                })
+            StudyTabs(
+                listOf(
+                    stringResource(Res.string.exam_schedule),
+                    stringResource(Res.string.original_notice)
+                ), pager.currentPage
+            ) { index -> scope.launch { pager.animateScrollToPage(index) } }
+        }
+    }, floatingActionButton = {
         if (pager.currentPage == 0) BackToTopButton(gridState)
         else (state as? CetUiState.Success)?.let { current ->
             (current.pdfUiState as? CetUiState.CetPdfUiState.Success)?.let { pdf ->
-                val fileName = current.exam.name.replace(stringResource(Res.string.exam_time), stringResource(Res.string.cet_exam_time)) + ".pdf"
+                val fileName = current.exam.name.replace(
+                    stringResource(Res.string.exam_time),
+                    stringResource(Res.string.cet_exam_time)
+                ) + ".pdf"
                 SmallFloatingActionButton(onClick = { sharePdf(pdf.pdfBytes, fileName) }) {
                     Icon(Icons.Rounded.Share, stringResource(Res.string.share_pdf))
                 }
             }
         }
     }) { padding ->
-        PomPullToRefreshBox(refreshing && state is CetUiState.Success, viewModel::getCetExam, contentPadding = padding,
-            enabled = state is CetUiState.Success) {
+        PomPullToRefreshBox(
+            refreshing && state is CetUiState.Success,
+            viewModel::getCetExam,
+            contentPadding = padding,
+            enabled = state is CetUiState.Success
+        ) {
             when (val current = state) {
                 CetUiState.Loading -> LoadingContent(contentPadding = padding)
-                is CetUiState.Error -> Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ErrorContent(current.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::getCetExam) { Text(stringResource(Res.string.retry)) }
+                is CetUiState.Error -> Column(
+                    Modifier.fillMaxSize().padding(padding),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ErrorContent(
+                        current.throwable,
+                        Modifier.weight(1f)
+                    ); TextButton(onClick = viewModel::getCetExam) { Text(stringResource(Res.string.retry)) }
                 }
-                is CetUiState.Success -> HorizontalPager(pager, Modifier.fillMaxSize().padding(padding.withoutBottom()), verticalAlignment = Alignment.Top,
-                    pageNestedScrollConnection = pageScrollConnection) { page ->
-                    if (page == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        val items = listOf(stringResource(Res.string.cet4_written) to current.exam.cet4Written, stringResource(Res.string.cet6_written) to current.exam.cet6Written,
-                            stringResource(Res.string.cet4_speaking) to current.exam.cet4Speaking, stringResource(Res.string.cet6_speaking) to current.exam.cet6Speaking)
-                        LazyVerticalGrid(GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-                            Modifier.widthIn(max = 1100.dp).fillMaxSize(), state = gridState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                is CetUiState.Success -> HorizontalPager(
+                    pager,
+                    Modifier.fillMaxSize().padding(padding.withoutBottom()),
+                    verticalAlignment = Alignment.Top,
+                    pageNestedScrollConnection = pageScrollConnection
+                ) { page ->
+                    if (page == 0) Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        val items = listOf(
+                            stringResource(Res.string.cet4_written) to current.exam.cet4Written,
+                            stringResource(Res.string.cet6_written) to current.exam.cet6Written,
+                            stringResource(Res.string.cet4_speaking) to current.exam.cet4Speaking,
+                            stringResource(Res.string.cet6_speaking) to current.exam.cet6Speaking
+                        )
+                        LazyVerticalGrid(
+                            GridCells.Adaptive(
+                                300.dp * LocalDensity.current.fontScale.coerceAtLeast(
+                                    1f
+                                )
+                            ),
+                            Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                            state = gridState,
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 16.dp,
+                                bottom = 16.dp + padding.calculateBottomPadding()
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    current.exam.name,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                             }
-                            itemsIndexed(items) { index, (label, exam) -> CetCard(label, exam, index) }
+                            itemsIndexed(items) { index, (label, exam) ->
+                                CetCard(
+                                    label,
+                                    exam,
+                                    index
+                                )
+                            }
                         }
                     } else when (val pdf = current.pdfUiState) {
                         CetUiState.CetPdfUiState.Idle, CetUiState.CetPdfUiState.Loading -> LoadingContent()
-                        is CetUiState.CetPdfUiState.Error -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ErrorContent(pdf.throwable, Modifier.weight(1f)); TextButton(onClick = viewModel::getCetExamPdf) { Text(stringResource(Res.string.reload_original_notice)) }
+                        is CetUiState.CetPdfUiState.Error -> Column(
+                            Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            ErrorContent(
+                                pdf.throwable,
+                                Modifier.weight(1f)
+                            ); TextButton(onClick = viewModel::getCetExamPdf) {
+                            Text(
+                                stringResource(
+                                    Res.string.reload_original_notice
+                                )
+                            )
                         }
+                        }
+
                         is CetUiState.CetPdfUiState.Success -> {
                             val source = remember(pdf.pdfBytes) { PdfSource.of(pdf.pdfBytes) }
-                            PdfViewer(source, showShareButton = false, backgroundColor = MaterialTheme.colorScheme.background)
+                            PdfViewer(
+                                source,
+                                showShareButton = false,
+                                backgroundColor = MaterialTheme.colorScheme.background
+                            )
                         }
                     }
                 }
@@ -129,29 +223,75 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
 @Composable
 private fun CetNoteSheet(note: String) {
     val backStack = LocalBackStack.current
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         Text(stringResource(Res.string.exam_reminders), style = MaterialTheme.typography.titleLarge)
-        SelectionContainer { Text(note, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        SelectionContainer {
+            Text(
+                note,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
 private fun CetCard(label: String, exam: CetExamItem, index: Int) {
-    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = androidx.compose.foundation.BorderStroke(.5.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ExpressiveIconBadge(if (index < 2) Icons.Rounded.Edit else Icons.Rounded.Mic, index, false, Modifier.size(36.dp), iconSize = 20.dp)
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(
+            .5.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExpressiveIconBadge(
+                if (index < 2) Icons.Rounded.Edit else Icons.Rounded.Mic,
+                index,
+                false,
+                Modifier.size(36.dp),
+                iconSize = 20.dp
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val name = exam.languages.ifBlank { label }
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 if (name != label) {
-                    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                val period = exam.amPmMarker?.let { if (it == AmPmMarker.AM) stringResource(Res.string.morning) else stringResource(Res.string.afternoon) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(exam.date.toString(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    period?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val period = exam.amPmMarker?.let {
+                    if (it == AmPmMarker.AM) stringResource(Res.string.morning) else stringResource(
+                        Res.string.afternoon
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        exam.date.toString(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    period?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

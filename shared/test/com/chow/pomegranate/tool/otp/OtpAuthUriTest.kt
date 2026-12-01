@@ -37,7 +37,7 @@ class OtpAuthUriTest {
     fun parseEncodedChineseIssuer() {
         val account = parseOtpAuthUri(
             "otpauth://totp/%E5%B9%BF%E8%B4%A2:202600000001" +
-                "?secret=JBSWY3DPEHPK3PXP&issuer=%E5%B9%BF%E8%B4%A2",
+                    "?secret=JBSWY3DPEHPK3PXP&issuer=%E5%B9%BF%E8%B4%A2",
         )
 
         assertEquals("广财", account?.issuer)
@@ -102,7 +102,13 @@ class OtpAuthUriTest {
     /** 非法周期回落到默认值。 */
     @Test
     fun fallbackInvalidPeriod() {
-        assertEquals(30L, parseOtpAuthUri("otpauth://totp/a?secret=ABCDEFGH&period=0")?.periodSeconds)
-        assertEquals(30L, parseOtpAuthUri("otpauth://totp/a?secret=ABCDEFGH&period=x")?.periodSeconds)
+        assertEquals(
+            30L,
+            parseOtpAuthUri("otpauth://totp/a?secret=ABCDEFGH&period=0")?.periodSeconds
+        )
+        assertEquals(
+            30L,
+            parseOtpAuthUri("otpauth://totp/a?secret=ABCDEFGH&period=x")?.periodSeconds
+        )
     }
 }

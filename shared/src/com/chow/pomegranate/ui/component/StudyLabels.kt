@@ -243,5 +243,8 @@ internal fun studyLabel(value: String): String {
     val resource = studyLabels[value]
     if (resource != null) return stringResource(resource)
     val sessionIndex = value.takeIf { it.startsWith("课次 ") }?.removePrefix("课次 ")?.toIntOrNull()
-    return if (sessionIndex != null) stringResource(Res.string.class_session_index, sessionIndex) else value
+    return if (sessionIndex != null) stringResource(
+        Res.string.class_session_index,
+        sessionIndex
+    ) else value
 }

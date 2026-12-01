@@ -18,7 +18,8 @@ import com.chow.pomegranate.ui.screen.main.timetable.TimetableDisplay
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MockAcademicAffairsTest {
-    @Test fun includesACompletedExamForTheEndedFilter() = runTest {
+    @Test
+    fun includesACompletedExamForTheEndedFilter() = runTest {
         val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
         val exams = MockAcademicAffairs(0, 0).enrollment.getExamSchedule(Semester.now()).exams
         val completed = exams.single { it.courseId == "DEMO-FINISHED" }
@@ -58,7 +59,8 @@ class MockAcademicAffairsTest {
         assertTrue(request.await().courses.any { "毛泽东思想" in it.name })
     }
 
-    @Test fun timetableIncludesStandaloneOddWeekAndAlternatingCoursesInTheSameSlot() = runTest {
+    @Test
+    fun timetableIncludesStandaloneOddWeekAndAlternatingCoursesInTheSameSlot() = runTest {
         val courses = MockAcademicAffairs(0, 0).enrollment.getTimetable(Semester.now()).courses
         val odd = TimetableDisplay.of(courses, week = 1)
         val even = TimetableDisplay.of(courses, week = 2)
@@ -66,8 +68,11 @@ class MockAcademicAffairsTest {
         assertTrue(even.coursesAt(2, DayOfWeek.MONDAY).isEmpty())
         assertEquals("数据库原理", odd.coursesAt(0, DayOfWeek.WEDNESDAY).single().name)
         assertEquals("计算机网络", even.coursesAt(0, DayOfWeek.WEDNESDAY).single().name)
-        assertEquals(setOf("数据库原理", "计算机网络"),
-            TimetableDisplay.of(courses, week = 2, includeOtherWeeks = true).coursesAt(0, DayOfWeek.WEDNESDAY).map { it.name }.toSet())
+        assertEquals(
+            setOf("数据库原理", "计算机网络"),
+            TimetableDisplay.of(courses, week = 2, includeOtherWeeks = true)
+                .coursesAt(0, DayOfWeek.WEDNESDAY).map { it.name }.toSet()
+        )
     }
 
     @Test
@@ -76,25 +81,35 @@ class MockAcademicAffairsTest {
         val system = api.courseSystem
         system.enterCourseSystem(system.getEntrances().single().id)
         val originalLogs = system.getCourseDropLogs()
-        val initialCredits = system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble()
-        val course = system.searchCourses(CourseSearchParam.General(query = "人工智能")).items.single()
+        val initialCredits =
+            system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble()
+        val course =
+            system.searchCourses(CourseSearchParam.General(query = "人工智能")).items.single()
         assertFalse(system.getSelectedCourseTimetable().rows.any { row -> row.days.any { course.name in it } })
         assertTrue(system.selectCourse(course.id, CourseSelectCategory.General).isSuccess)
         assertTrue(system.getSelectedCourseTimetable().rows.any { row -> row.days.any { course.name in it } })
         assertFalse(system.selectCourse(course.id, CourseSelectCategory.General).isSuccess)
-        assertEquals(initialCredits + course.credits, system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble())
+        assertEquals(
+            initialCredits + course.credits,
+            system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble()
+        )
         assertTrue(system.getSelectedCourses().any { it.id == course.id })
-        val selected = system.searchCourses(CourseSearchParam.General(query = "人工智能")).items.single()
+        val selected =
+            system.searchCourses(CourseSearchParam.General(query = "人工智能")).items.single()
         assertTrue(selected.isSelected)
         assertEquals(course.remaining - 1, selected.remaining)
         assertTrue(system.dropCourse(course.id).isSuccess)
         assertFalse(system.getSelectedCourseTimetable().rows.any { row -> row.days.any { course.name in it } })
         assertFalse(system.dropCourse(course.id).isSuccess)
-        assertEquals(initialCredits, system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble())
+        assertEquals(
+            initialCredits,
+            system.getCreditSummary().progress.first { it.category == "本轮总学分" }.selected.toDouble()
+        )
         assertEquals(originalLogs.size + 1, system.getCourseDropLogs().size)
         assertEquals(course.name, system.getCourseDropLogs().first().courseName)
         assertTrue(system.selectCourse(course.id, CourseSelectCategory.General).isSuccess)
-        assertFalse(MockAcademicAffairs(0).courseSystem.getSelectedCourses().any { it.id == course.id })
+        assertFalse(
+            MockAcademicAffairs(0).courseSystem.getSelectedCourses().any { it.id == course.id })
     }
 
     @Test
@@ -117,21 +132,30 @@ class MockAcademicAffairsTest {
         val teacher = api.enrollment.getTeachers("林").items.single()
         assertEquals(teacher.name, api.enrollment.getTeacher(teacher.id).name)
         assertTrue(api.enrollment.getTeachers("不存在").items.isEmpty())
-        val page = api.courseSystem.searchCourses(CourseSearchParam.General(pageIndex = 1, pageSize = 1))
+        val page =
+            api.courseSystem.searchCourses(CourseSearchParam.General(pageIndex = 1, pageSize = 1))
         assertTrue(page.filteredCount >= 40)
         assertEquals(1, page.items.size)
         assertEquals("人工智能导论", page.items.single().name)
-        val filtered = api.courseSystem.searchCourses(CourseSearchParam.General(query = "林知远", pageSize = 1))
+        val filtered = api.courseSystem.searchCourses(
+            CourseSearchParam.General(
+                query = "林知远",
+                pageSize = 1
+            )
+        )
         assertTrue(filtered.filteredCount >= 2)
         assertEquals("人工智能导论", filtered.items.single().name)
-        val byTeacher = api.courseSystem.searchCourses(CourseSearchParam.General(teacher = "林知远"))
-        val byCourseName = api.courseSystem.searchCourses(CourseSearchParam.General(teacher = "人工智能"))
+        val byTeacher =
+            api.courseSystem.searchCourses(CourseSearchParam.General(teacher = "林知远"))
+        val byCourseName =
+            api.courseSystem.searchCourses(CourseSearchParam.General(teacher = "人工智能"))
         assertEquals(filtered.filteredCount, byTeacher.filteredCount)
         assertEquals(filtered.items.first(), byTeacher.items.first())
         assertEquals("人工智能导论", byCourseName.items.single().name)
     }
 
-    @Test fun previewListsAreLongAndFiltersMatchTheExpandedCatalog() = runTest {
+    @Test
+    fun previewListsAreLongAndFiltersMatchTheExpandedCatalog() = runTest {
         val api = MockAcademicAffairs(0, 0)
         assertTrue(api.courseSystem.getSelectedCourses().size >= 18)
         assertTrue(api.courseSystem.getCourseDropLogs().size >= 30)
@@ -142,12 +166,28 @@ class MockAcademicAffairsTest {
         assertTrue(all.any { it.isFull })
         assertTrue(all.any { it.conflictDescription.isNotBlank() })
         assertTrue(all.any { !it.isOpenForSelection })
-        val filtered = api.courseSystem.searchCourses(CourseSearchParam.General(filterFull = true, filterConflicts = true, pageSize = 100))
+        val filtered = api.courseSystem.searchCourses(
+            CourseSearchParam.General(
+                filterFull = true,
+                filterConflicts = true,
+                pageSize = 100
+            )
+        )
         assertTrue(filtered.items.all { !it.isFull && it.conflictDescription.isBlank() })
-        val foshan = api.courseSystem.searchCourses(CourseSearchParam.General(campus = com.chow.pomegranate.service.foundation.Campus.Foshan, pageSize = 100))
+        val foshan = api.courseSystem.searchCourses(
+            CourseSearchParam.General(
+                campus = com.chow.pomegranate.service.foundation.Campus.Foshan,
+                pageSize = 100
+            )
+        )
         assertTrue(foshan.items.isNotEmpty() && foshan.items.all { it.campusId == "1" })
         val closed = all.first { !it.isOpenForSelection }
-        assertFalse(api.courseSystem.selectCourse(closed.id, CourseSelectCategory.General).isSuccess)
+        assertFalse(
+            api.courseSystem.selectCourse(
+                closed.id,
+                CourseSelectCategory.General
+            ).isSuccess
+        )
     }
 
     @Test
@@ -168,6 +208,8 @@ class MockAcademicAffairsTest {
         assertTrue(api.academic.getAcademicAlert().items.isNotEmpty())
         assertTrue(api.academic.getAcademicProgram().html.contains("演示"))
         val report = api.academic.getGraduationAudit().items.single().reportUrlString
-        assertTrue(api.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-1.4"))
+        assertTrue(
+            api.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-1.4")
+        )
     }
 }

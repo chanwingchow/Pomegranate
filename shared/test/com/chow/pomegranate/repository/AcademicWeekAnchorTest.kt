@@ -5,7 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AcademicWeekAnchorTest {
-    @Test fun increasesOnMondayInsteadOfSevenDaysAfterTheSettingWasChanged() {
+    @Test
+    fun increasesOnMondayInsteadOfSevenDaysAfterTheSettingWasChanged() {
         val anchor = AcademicWeekAnchor(8, LocalDate(2026, 11, 9))
         assertEquals(8, anchor.weekOn(LocalDate(2026, 11, 9)))
         assertEquals(8, anchor.weekOn(LocalDate(2026, 11, 15)))
@@ -13,7 +14,8 @@ class AcademicWeekAnchorTest {
         assertEquals(11, anchor.weekOn(LocalDate(2026, 12, 6)))
     }
 
-    @Test fun crossesTheYearAndClampsToTheSupportedSchoolWeeks() {
+    @Test
+    fun crossesTheYearAndClampsToTheSupportedSchoolWeeks() {
         val anchor = AcademicWeekAnchor(1, LocalDate(2026, 12, 28))
         assertEquals(1, anchor.weekOn(LocalDate(2027, 1, 3)))
         assertEquals(2, anchor.weekOn(LocalDate(2027, 1, 4)))

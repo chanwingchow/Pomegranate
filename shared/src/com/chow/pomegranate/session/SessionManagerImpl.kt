@@ -76,7 +76,12 @@ class SessionManagerImpl(
 
     override suspend fun getCaptcha(): ByteArray = auth.getCaptcha()
 
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) =
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) =
         signIn(LoginRequest(userId, password, secondClassroomPassword, captcha))
 
     override suspend fun signIn(request: LoginRequest) {
@@ -86,13 +91,32 @@ class SessionManagerImpl(
             val previous = activeLogin?.takeIf { it.userId == request.userId }
             val saved = userDao.user(request.userId)
             val resolved = request.copy(
-                password = if (request.target.academic) request.password.ifBlank { secureStore.get(request.userId).orEmpty() } else "",
-                secondClassroomPassword = if (request.target.secondClassroom) request.secondClassroomPassword.ifBlank { secondClassroomPasswordFor(saved) }.ifBlank { request.userId } else "",
+                password = if (request.target.academic) request.password.ifBlank {
+                    secureStore.get(
+                        request.userId
+                    ).orEmpty()
+                } else "",
+                secondClassroomPassword = if (request.target.secondClassroom) request.secondClassroomPassword.ifBlank {
+                    secondClassroomPasswordFor(
+                        saved
+                    )
+                }.ifBlank { request.userId } else "",
             )
             if (resolved.target.academic) require(resolved.password.isNotBlank()) { "请输入教务系统密码。" }
-            establish(resolved.userId, resolved.password, resolved.secondClassroomPassword,
-                if (resolved.target.academic) cookiesFor(saved) else "", resolved.captcha, resolved.target)
-            if (resolved.saveAccount) persist(resolved.userId, resolved.password, resolved.secondClassroomPassword, resolved.target)
+            establish(
+                resolved.userId,
+                resolved.password,
+                resolved.secondClassroomPassword,
+                if (resolved.target.academic) cookiesFor(saved) else "",
+                resolved.captcha,
+                resolved.target
+            )
+            if (resolved.saveAccount) persist(
+                resolved.userId,
+                resolved.password,
+                resolved.secondClassroomPassword,
+                resolved.target
+            )
             else userDao.setActive("")
             activeLogin = resolved.copy(
                 captcha = "", target = mergeTargets(previous?.target, resolved.target),
@@ -106,23 +130,35 @@ class SessionManagerImpl(
     override suspend fun autoLogin() {
         val user = userDao.activeUser() ?: return
         mutex.withLock {
-            try { webVpn?.requireAccount(user.userId) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { return@withLock }
+            try {
+                webVpn?.requireAccount(user.userId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@withLock
+            }
             val credentials = credentialsFor(user)
             if (this.userId.value == user.userId &&
                 (!credentials.target.academic || state.value == SessionState.Active) &&
-                (!credentials.target.secondClassroom || secondClassroomState.value == SessionState.Active)) return@withLock
+                (!credentials.target.secondClassroom || secondClassroomState.value == SessionState.Active)
+            ) return@withLock
             if (credentials.target.academic && restoreAndValidate(user)) return@withLock
             if (credentials.target.academic && credentials.password.isBlank()) return@withLock
             try {
-                establish(user.userId, credentials.password, credentials.secondClassroomPassword,
-                    if (credentials.target.academic) cookiesFor(user) else "", target = credentials.target)
+                establish(
+                    user.userId,
+                    credentials.password,
+                    credentials.secondClassroomPassword,
+                    if (credentials.target.academic) cookiesFor(user) else "",
+                    target = credentials.target
+                )
                 activeLogin = credentials
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 if (credentials.target.academic) state.value = SessionState.Inactive
-                if (credentials.target.secondClassroom) secondClassroomState.value = SessionState.Inactive
+                if (credentials.target.secondClassroom) secondClassroomState.value =
+                    SessionState.Inactive
             }
         }
     }
@@ -161,14 +197,29 @@ class SessionManagerImpl(
 
     override suspend fun refresh() {
         mutex.withLock {
-            val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: throw SessionExpiredException()
+            val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) }
+            ?: throw SessionExpiredException()
             if (!credentials.target.academic || credentials.password.isBlank()) throw SessionExpiredException()
             try {
                 val saved = userDao.user(credentials.userId)
-                establish(credentials.userId, credentials.password, credentials.secondClassroomPassword, cookiesFor(saved), target = credentials.target)
-                if (credentials.saveAccount) persist(credentials.userId, credentials.password, credentials.secondClassroomPassword, credentials.target)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { state.value = SessionState.Expired; throw SessionExpiredException() }
+                establish(
+                    credentials.userId,
+                    credentials.password,
+                    credentials.secondClassroomPassword,
+                    cookiesFor(saved),
+                    target = credentials.target
+                )
+                if (credentials.saveAccount) persist(
+                    credentials.userId,
+                    credentials.password,
+                    credentials.secondClassroomPassword,
+                    credentials.target
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                state.value = SessionState.Expired; throw SessionExpiredException()
+            }
         }
     }
 
@@ -200,7 +251,9 @@ class SessionManagerImpl(
         // 没有任何可自动登录的账号，直接返回，由调用方提示手动登录
         if (activeLogin?.target == LoginTarget.SecondClassroom) return null
         val user = userDao.activeUser() ?: return null
-        if (!savedTarget(user.userId).academic || secureStore.get(user.userId).isNullOrBlank()) return null
+        if (!savedTarget(user.userId).academic || secureStore.get(user.userId)
+                .isNullOrBlank()
+        ) return null
 
         state.first { it == SessionState.Active }
 
@@ -209,7 +262,8 @@ class SessionManagerImpl(
 
     override suspend fun awaitSecondClassroomLogin(): Boolean? {
         if (secondClassroomState.value == SessionState.Active) return false
-        val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: return null
+        val credentials =
+            activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: return null
         if (!credentials.target.secondClassroom) return null
         secondClassroomState.first { it == SessionState.Active }
         return true
@@ -236,7 +290,9 @@ class SessionManagerImpl(
         if (target == LoginTarget.SecondClassroom) {
             // 第二课堂完全独立：不获取验证码、不校验教务 Cookie、不调用教务认证。
             loginSecondClassroom(userId, secondClassroomPassword)
-            if (!sameUser) { cookieStorage.clear(); state.value = SessionState.Inactive }
+            if (!sameUser) {
+                cookieStorage.clear(); state.value = SessionState.Inactive
+            }
             this.userId.value = userId
             secondClassroomState.value = SessionState.Active
             userDao.setActive(userId)
@@ -263,8 +319,11 @@ class SessionManagerImpl(
             try {
                 loginSecondClassroom(userId, secondClassroomPassword)
                 secondClassroomState.value = SessionState.Active
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { secondClassroomState.value = SessionState.Expired }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                secondClassroomState.value = SessionState.Expired
+            }
         }
     }
 
@@ -325,11 +384,17 @@ class SessionManagerImpl(
     ) {
         val saved = userDao.user(userId)
         if (target.academic) secureStore.put(userId, password)
-        secureStore.put(loginTargetKey(userId), mergeTargets(saved?.let { savedTarget(userId) }, target).name)
+        secureStore.put(
+            loginTargetKey(userId),
+            mergeTargets(saved?.let { savedTarget(userId) }, target).name
+        )
         if (secondClassroomPassword.isNotBlank()) {
             secureStore.put(secondClassroomPasswordKey(userId), secondClassroomPassword)
         }
-        if (target.academic) secureStore.put(cookieKey(userId), encodeCookies(cookieStorage.snapshot()))
+        if (target.academic) secureStore.put(
+            cookieKey(userId),
+            encodeCookies(cookieStorage.snapshot())
+        )
 
         userDao.save(
             UserEntity(
@@ -373,8 +438,11 @@ class SessionManagerImpl(
             try {
                 loginSecondClassroom(user.userId, credentials.secondClassroomPassword)
                 secondClassroomState.value = SessionState.Active
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { secondClassroomState.value = SessionState.Expired }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                secondClassroomState.value = SessionState.Expired
+            }
         }
         return true
     }
@@ -416,13 +484,17 @@ class SessionManagerImpl(
         val credentials = credentialsFor(user)
         if (credentials.target.academic && restoreAndValidate(user)) return
         if (credentials.target.academic && credentials.password.isBlank()) throw SessionExpiredException()
-        establish(user.userId, credentials.password, credentials.secondClassroomPassword,
-            if (credentials.target.academic) cookiesFor(user) else "", target = credentials.target)
+        establish(
+            user.userId, credentials.password, credentials.secondClassroomPassword,
+            if (credentials.target.academic) cookiesFor(user) else "", target = credentials.target
+        )
         activeLogin = credentials
     }
 
     private fun savedTarget(userId: String): LoginTarget =
-        secureStore.get(loginTargetKey(userId))?.let { value -> LoginTarget.entries.firstOrNull { it.name == value } } ?: LoginTarget.Both
+        secureStore.get(loginTargetKey(userId))
+            ?.let { value -> LoginTarget.entries.firstOrNull { it.name == value } }
+            ?: LoginTarget.Both
 
     private fun mergeTargets(previous: LoginTarget?, current: LoginTarget): LoginTarget = when {
         (previous?.academic == true || current.academic) && (previous?.secondClassroom == true || current.secondClassroom) -> LoginTarget.Both
@@ -432,12 +504,17 @@ class SessionManagerImpl(
 
     private suspend fun credentialsFor(user: UserEntity): LoginRequest {
         val target = savedTarget(user.userId)
-        return LoginRequest(user.userId, if (target.academic) secureStore.get(user.userId).orEmpty() else "",
-            if (target.secondClassroom) resolvedSecondClassroomPassword(user) else "", target = target)
+        return LoginRequest(
+            user.userId,
+            if (target.academic) secureStore.get(user.userId).orEmpty() else "",
+            if (target.secondClassroom) resolvedSecondClassroomPassword(user) else "",
+            target = target
+        )
     }
 
     /** 返回账号的第二课堂密码，缺省为学号，并迁移旧版 Room 字段。 */
-    private suspend fun resolvedSecondClassroomPassword(user: UserEntity): String = secondClassroomPasswordFor(user)
+    private suspend fun resolvedSecondClassroomPassword(user: UserEntity): String =
+        secondClassroomPasswordFor(user)
 
     private suspend fun secondClassroomPasswordFor(user: UserEntity?): String {
         val userId = user?.userId ?: return ""

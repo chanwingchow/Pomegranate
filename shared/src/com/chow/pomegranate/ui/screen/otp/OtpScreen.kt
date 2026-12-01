@@ -185,7 +185,12 @@ private fun OtpScanScreen() {
                 val account = parseOtpAuthUri(value)
                 when {
                     account == null -> scope.launch { snackbar.showSnackbar(invalidQrMessage) }
-                    account.algorithm != "SHA1" -> scope.launch { snackbar.showSnackbar(algorithmMessage) }
+                    account.algorithm != "SHA1" -> scope.launch {
+                        snackbar.showSnackbar(
+                            algorithmMessage
+                        )
+                    }
+
                     else -> {
                         results.sendResult(account)
                         backStack.removeLastOrNull()
@@ -246,7 +251,10 @@ private fun OtpGridPreview(isDark: Boolean = false, isSelecting: Boolean = false
                         digits = 8, periodSeconds = 60,
                     ),
                     OtpAccountEntity(
-                        3, "名称很长的服务 · Pomegranate", "long.account.name@example.com", "JBSWY3DPEHPK3PXP",
+                        3,
+                        "名称很长的服务 · Pomegranate",
+                        "long.account.name@example.com",
+                        "JBSWY3DPEHPK3PXP",
                     ),
                 ),
                 epochSeconds = 1_700_000_006,
@@ -262,10 +270,12 @@ private fun OtpGridPreview(isDark: Boolean = false, isSelecting: Boolean = false
 }
 
 @Serializable
-data class OtpDeleteRoute(val ids: List<Long>, val labels: List<String>, val all: Boolean = false) : NavKey
+data class OtpDeleteRoute(val ids: List<Long>, val labels: List<String>, val all: Boolean = false) :
+    NavKey
 
 private fun deletionRoute(accounts: List<OtpAccountEntity>, all: Boolean = false) = OtpDeleteRoute(
-    accounts.map { it.id }, accounts.map { "${it.issuer} · ${it.accountName}" }, all)
+    accounts.map { it.id }, accounts.map { "${it.issuer} · ${it.accountName}" }, all
+)
 
 /** OTP 页内容；普通操作与多选删除分别呈现。 */
 @Composable
@@ -317,7 +327,10 @@ private fun OtpContent(
             PomTopAppBar(
                 title = {
                     Text(
-                        if (isSelecting) stringResource(Res.string.otp_selected_count, selectedIds.size)
+                        if (isSelecting) stringResource(
+                            Res.string.otp_selected_count,
+                            selectedIds.size
+                        )
                         else stringResource(Res.string.otp),
                     )
                 },
@@ -326,32 +339,48 @@ private fun OtpContent(
                 },
                 actions = {
                     if (isSelecting) {
-                        TextButton(onClick = { selectedIds = if (allSelected) emptySet() else accountIds }) {
+                        TextButton(onClick = {
+                            selectedIds = if (allSelected) emptySet() else accountIds
+                        }) {
                             Text(stringResource(if (allSelected) Res.string.otp_deselect_all else Res.string.otp_select_all))
                         }
                         IconButton(
                             enabled = selectedIds.isNotEmpty(),
                             onClick = {
-                                backStack.add(deletionRoute(accounts.filter { it.id in selectedIds }, all = allSelected))
+                                backStack.add(
+                                    deletionRoute(
+                                        accounts.filter { it.id in selectedIds },
+                                        all = allSelected
+                                    )
+                                )
                             },
                         ) {
                             Icon(
                                 Icons.TwoTone.Delete,
                                 contentDescription = stringResource(Res.string.otp_delete_selected),
                                 tint = if (selectedIds.isNotEmpty()) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     } else {
-                        IconButton(onClick = { isSelecting = true }, enabled = accounts.isNotEmpty()) {
-                            Icon(Icons.Rounded.Checklist, contentDescription = stringResource(Res.string.otp_select_accounts))
+                        IconButton(
+                            onClick = { isSelecting = true },
+                            enabled = accounts.isNotEmpty()
+                        ) {
+                            Icon(
+                                Icons.Rounded.Checklist,
+                                contentDescription = stringResource(Res.string.otp_select_accounts)
+                            )
                         }
                     }
                 },
             )
         },
         floatingActionButton = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.End
+            ) {
                 BackToTopButton(gridState)
                 if (!isSelecting) SmallFloatingActionButton(onClick = { backStack.add(OtpEditorRoute()) }) {
                     Icon(Icons.Rounded.Add, contentDescription = stringResource(Res.string.add))
@@ -367,7 +396,8 @@ private fun OtpContent(
                 isSelecting = isSelecting,
                 selectedIds = selectedIds,
                 onToggleSelection = { account ->
-                    selectedIds = if (account.id in selectedIds) selectedIds - account.id else selectedIds + account.id
+                    selectedIds =
+                        if (account.id in selectedIds) selectedIds - account.id else selectedIds + account.id
                 },
                 onEdit = { backStack.add(OtpEditorRoute(it.id)) },
                 onDelete = { backStack.add(deletionRoute(listOf(it))) },
@@ -376,13 +406,21 @@ private fun OtpContent(
                         val feedback = try {
                             clipboard.writePlainText(code)
                             copiedMessage
-                        } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { copyFailedMessage }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            copyFailedMessage
+                        }
                         snackbarHostState.showSnackbar(feedback)
                     }
                 },
                 modifier = Modifier.widthIn(max = 1200.dp).fillMaxSize(),
-                contentPadding = innerPadding + PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
+                contentPadding = innerPadding + PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = 88.dp
+                ),
             )
         }
     }
@@ -401,33 +439,75 @@ private fun OtpDeleteDialog(route: OtpDeleteRoute, viewModel: OtpViewModel = koi
     val deleteFailure = stringResource(Res.string.otp_delete_failed)
     AlertDialog(
         onDismissRequest = { if (!deleting) backStack.removeLastOrNull() },
-        properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting),
+        properties = DialogProperties(
+            dismissOnBackPress = !deleting,
+            dismissOnClickOutside = !deleting
+        ),
         icon = { Icon(Icons.TwoTone.Delete, null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(stringResource(when {
-            route.all -> Res.string.otp_delete_all_title
-            route.ids.size == 1 -> Res.string.otp_delete_title
-            else -> Res.string.otp_delete_selected_title
-        })) },
+        title = {
+            Text(
+                stringResource(
+                    when {
+                        route.all -> Res.string.otp_delete_all_title
+                        route.ids.size == 1 -> Res.string.otp_delete_title
+                        else -> Res.string.otp_delete_selected_title
+                    }
+                )
+            )
+        },
         text = {
-            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(if (route.all) Res.string.otp_confirm_delete_all else Res.string.otp_confirm_delete_selected, route.ids.size))
-                route.labels.take(3).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                if (route.ids.size > 3) Text(stringResource(Res.string.otp_more_accounts, route.ids.size - 3))
-                Text(stringResource(Res.string.otp_delete_irreversible), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    stringResource(
+                        if (route.all) Res.string.otp_confirm_delete_all else Res.string.otp_confirm_delete_selected,
+                        route.ids.size
+                    )
+                )
+                route.labels.take(3)
+                    .forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (route.ids.size > 3) Text(
+                    stringResource(
+                        Res.string.otp_more_accounts,
+                        route.ids.size - 3
+                    )
+                )
+                Text(
+                    stringResource(Res.string.otp_delete_irreversible),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(enabled = !deleting, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), onClick = {
-            deleting = true
-            viewModel.deleteAccounts(route.ids) { result ->
-                deleting = false
-                result.onSuccess { count ->
-                    backStack.removeLastOrNull()
-                    scope.launch { snackbar.showSnackbar(language.text(Res.string.otp_deleted_count, count)) }
-                }.onFailure { error = it.message ?: deleteFailure }
-            }
-        }) { Text(stringResource(if (deleting) Res.string.otp_deleting else Res.string.delete)) } },
-        dismissButton = { TextButton(enabled = !deleting, onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) } },
+        confirmButton = {
+            TextButton(
+                enabled = !deleting,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                onClick = {
+                    deleting = true
+                    viewModel.deleteAccounts(route.ids) { result ->
+                        deleting = false
+                        result.onSuccess { count ->
+                            backStack.removeLastOrNull()
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    language.text(
+                                        Res.string.otp_deleted_count,
+                                        count
+                                    )
+                                )
+                            }
+                        }.onFailure { error = it.message ?: deleteFailure }
+                    }
+                }) { Text(stringResource(if (deleting) Res.string.otp_deleting else Res.string.delete)) }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !deleting,
+                onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) }
+        },
     )
 }
 
@@ -448,7 +528,11 @@ private fun OtpAccountGrid(
 ) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     if (accounts.isEmpty()) {
-        com.chow.pomegranate.ui.component.EmptyContent(modifier, contentPadding, stringResource(Res.string.no_otp_accounts))
+        com.chow.pomegranate.ui.component.EmptyContent(
+            modifier,
+            contentPadding,
+            stringResource(Res.string.no_otp_accounts)
+        )
         return
     }
     LazyVerticalGrid(
@@ -512,9 +596,12 @@ private fun OtpCard(
         MaterialTheme.motionScheme.defaultEffectsSpec(), label = "OTP code content",
     )
     val countdownDescription = stringResource(Res.string.otp_remaining_seconds, remaining)
-    val countdownColor = if (remaining <= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val countdownColor =
+        if (remaining <= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     LaunchedEffect(copiedCode) {
-        if (copiedCode != null) { delay(2_000); copiedCode = null }
+        if (copiedCode != null) {
+            delay(2_000); copiedCode = null
+        }
     }
     Card(
         onClick = {
@@ -524,19 +611,24 @@ private fun OtpCard(
                 copiedCode = currentCode
             }
         },
-        modifier = modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).semantics {
-            if (isSelecting) {
-                role = Role.Checkbox
-                toggleableState = if (isSelected) ToggleableState.On else ToggleableState.Off
-            } else onClick(label = copyLabel, action = null)
-        },
+        modifier = modifier.fillMaxWidth()
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).semantics {
+                if (isSelecting) {
+                    role = Role.Checkbox
+                    toggleableState = if (isSelected) ToggleableState.On else ToggleableState.Off
+                } else onClick(label = copyLabel, action = null)
+            },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container),
-        border = BorderStroke(0.5.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            0.5.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
     ) {
         BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             val fontScale = LocalDensity.current.fontScale
-            val stackCode = fontScale > 1.3f || maxWidth < 260.dp || (account.digits > 6 && maxWidth < 300.dp * fontScale)
+            val stackCode =
+                fontScale > 1.3f || maxWidth < 260.dp || (account.digits > 6 && maxWidth < 300.dp * fontScale)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -544,9 +636,15 @@ private fun OtpCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             if (isSelecting) {
-                                Checkbox(isSelected, onCheckedChange = null, modifier = Modifier.size(24.dp).clearAndSetSemantics {})
+                                Checkbox(
+                                    isSelected,
+                                    onCheckedChange = null,
+                                    modifier = Modifier.size(24.dp).clearAndSetSemantics {})
                             } else {
                                 Surface(
                                     modifier = Modifier.size(24.dp * fontScale.coerceIn(1f, 2f)),
@@ -555,53 +653,117 @@ private fun OtpCard(
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Crossfade(targetState = isCopied, label = "OTP copied") { copied ->
-                                            if (copied) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp))
-                                            else Text(account.issuer.trim().ifBlank { account.accountName }.take(1).uppercase(),
-                                                style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics {})
+                                        Crossfade(
+                                            targetState = isCopied,
+                                            label = "OTP copied"
+                                        ) { copied ->
+                                            if (copied) Icon(
+                                                Icons.Rounded.Check,
+                                                null,
+                                                Modifier.size(16.dp)
+                                            )
+                                            else Text(
+                                                account.issuer.trim()
+                                                    .ifBlank { account.accountName }.take(1)
+                                                    .uppercase(),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.clearAndSetSemantics {})
                                         }
                                     }
                                 }
                             }
-                            Text(account.issuer.ifBlank { account.accountName }, style = MaterialTheme.typography.titleMedium,
-                                maxLines = if (stackCode) 2 else 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                account.issuer.ifBlank { account.accountName },
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = if (stackCode) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(account.accountName, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium, maxLines = if (stackCode) 2 else 1,
-                            overflow = TextOverflow.Ellipsis)
+                        Text(
+                            account.accountName,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = if (stackCode) 2 else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     if (!stackCode) {
-                        Surface(shape = MaterialTheme.shapes.medium, color = codeContainer, contentColor = codeColor) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = codeContainer,
+                            contentColor = codeColor
+                        ) {
                             OtpCode(code, Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                         }
                     }
                     if (!isSelecting) {
                         Box {
-                            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Rounded.MoreVert, stringResource(Res.string.otp_account_actions, account.issuer))
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.MoreVert,
+                                    stringResource(Res.string.otp_account_actions, account.issuer)
+                                )
                             }
-                            DropdownMenu(menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(Res.string.edit)) },
-                                    leadingIcon = { Icon(Icons.TwoTone.Edit, null) }, onClick = { menuExpanded = false; onEdit() })
-                                DropdownMenuItem(text = { Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = { Icon(Icons.TwoTone.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                            DropdownMenu(
+                                menuExpanded,
+                                onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.edit)) },
+                                    leadingIcon = { Icon(Icons.TwoTone.Edit, null) },
+                                    onClick = { menuExpanded = false; onEdit() })
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(Res.string.delete),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.TwoTone.Delete,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
                                     onClick = { menuExpanded = false; onDelete() })
                             }
                         }
                     }
                 }
                 if (stackCode) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = codeContainer, contentColor = codeColor) {
-                        OtpCode(code, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), allowWrap = true)
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = codeContainer,
+                        contentColor = codeColor
+                    ) {
+                        OtpCode(
+                            code,
+                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                            allowWrap = true
+                        )
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = countdownDescription },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth()
+                        .clearAndSetSemantics { contentDescription = countdownDescription },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OtpCountdownProgress(epochSeconds, account.periodSeconds, countdownColor, Modifier.weight(1f).height(2.dp))
-                    Text("${remaining}s", color = if (remaining <= 5) countdownColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
+                    OtpCountdownProgress(
+                        epochSeconds,
+                        account.periodSeconds,
+                        countdownColor,
+                        Modifier.weight(1f).height(2.dp)
+                    )
+                    Text(
+                        "${remaining}s",
+                        color = if (remaining <= 5) countdownColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
             }
         }

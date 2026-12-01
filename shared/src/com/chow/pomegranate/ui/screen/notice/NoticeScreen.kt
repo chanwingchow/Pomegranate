@@ -69,7 +69,10 @@ fun EntryProviderScope<NavKey>.noticeEntry() {
 data object NoticeRoute : NavKey
 
 @Composable
-private fun NoticeScreen(modifier: Modifier = Modifier, viewModel: NoticeViewModel = koinViewModel()) {
+private fun NoticeScreen(
+    modifier: Modifier = Modifier,
+    viewModel: NoticeViewModel = koinViewModel()
+) {
     val uiState by viewModel.uiState.collectAsState()
 
     NoticeContent(
@@ -90,7 +93,13 @@ private fun NoticeContentPreview() {
     PomegranateExpressiveTheme {
         NoticeContent(
             uiState = NoticeUiState(
-                notices = listOf(BasicNotice("关于教学安排的通知", "2026-09-28", "https://jwc.gdufe.edu.cn/notice")),
+                notices = listOf(
+                    BasicNotice(
+                        "关于教学安排的通知",
+                        "2026-09-28",
+                        "https://jwc.gdufe.edu.cn/notice"
+                    )
+                ),
                 canLoadMore = true,
                 currentPageIndex = 1,
             ),
@@ -133,7 +142,12 @@ private fun NoticeContent(
             snackbarHostState.showSnackbar(it.message ?: loadFailedMessage)
         }
     }
-    LaunchedEffect(gridState, uiState.notices.size, uiState.canLoadMoreResults, uiState.isLoadingMore) {
+    LaunchedEffect(
+        gridState,
+        uiState.notices.size,
+        uiState.canLoadMoreResults,
+        uiState.isLoadingMore
+    ) {
         snapshotFlow {
             val layout = gridState.layoutInfo
             (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
@@ -161,8 +175,10 @@ private fun NoticeContent(
         // 毛玻璃背后没有任何内容可采样，模糊效果就会画错位。
         // 这里沿用其他页面的做法——滚动区域铺满（含顶栏后方），由列表自己的
         // contentPadding 让内容避开顶栏。
-        PomPullToRefreshBox(uiState.isInitialLoading && uiState.notices.isNotEmpty(), onRefresh,
-            contentPadding = innerPadding, enabled = !uiState.isInitialLoading) {
+        PomPullToRefreshBox(
+            uiState.isInitialLoading && uiState.notices.isNotEmpty(), onRefresh,
+            contentPadding = innerPadding, enabled = !uiState.isInitialLoading
+        ) {
             when {
                 uiState.isInitialLoading && uiState.notices.isEmpty() ->
                     LoadingContent(contentPadding = innerPadding)
@@ -245,7 +261,14 @@ private fun NoticeTopBar(
         title = { Text(stringResource(Res.string.academic_notice)) },
         modifier = modifier,
         navigationIcon = { BackIconButton(onClick = onBack) },
-        actions = { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(Res.string.refresh)) } },
+        actions = {
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    stringResource(Res.string.refresh)
+                )
+            }
+        },
         searchBar = {
             PomSearchBar(
                 query = query,
@@ -267,7 +290,10 @@ private fun NoticeTopBar(
                         NoticeFilter.ThisWeek -> stringResource(Res.string.notice_filter_this_week)
                         NoticeFilter.ThisMonth -> stringResource(Res.string.notice_filter_this_month)
                     }
-                    FilterChip(filter == option, { onFilterChange(option) }, label = { Text(label) })
+                    FilterChip(
+                        filter == option,
+                        { onFilterChange(option) },
+                        label = { Text(label) })
                 }
             }
         },
@@ -311,7 +337,12 @@ private fun NoticeList(
     onOpenNotice: (BasicNotice) -> Unit,
 ) {
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), modifier = skyModifier.fillMaxSize(), state = gridState,
+        columns = StaggeredGridCells.Adaptive(
+            300.dp * LocalDensity.current.fontScale.coerceAtLeast(
+                1f
+            )
+        ),
+        modifier = skyModifier.fillMaxSize(), state = gridState,
         contentPadding = PaddingValues(
             start = 16.dp,
             top = contentPadding.calculateTopPadding() + 16.dp,
@@ -389,18 +420,47 @@ private fun LoadMoreFooter(
 }
 
 @Composable
-private fun NoticeCard(notice: BasicNotice, onOpenInBrowser: () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val selected = (LocalBackStack.current.lastOrNull() as? NoticeDetailRoute)?.urlString == notice.urlString
+private fun NoticeCard(
+    notice: BasicNotice,
+    onOpenInBrowser: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val selected =
+        (LocalBackStack.current.lastOrNull() as? NoticeDetailRoute)?.urlString == notice.urlString
     ExpressiveActionCard(onClick, modifier = modifier, selected = selected) { pressed ->
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ExpressiveIconBadge(Icons.TwoTone.OpenInBrowser, notice.title.hashCode().and(Int.MAX_VALUE), pressed, Modifier.size(36.dp), 20.dp)
-                Text(notice.date, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ExpressiveIconBadge(
+                    Icons.TwoTone.OpenInBrowser,
+                    notice.title.hashCode().and(Int.MAX_VALUE),
+                    pressed,
+                    Modifier.size(36.dp),
+                    20.dp
+                )
+                Text(
+                    notice.date,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 IconButton(onClick = onOpenInBrowser, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.TwoTone.OpenInBrowser, stringResource(Res.string.open_in_browser), Modifier.size(20.dp))
+                    Icon(
+                        Icons.TwoTone.OpenInBrowser,
+                        stringResource(Res.string.open_in_browser),
+                        Modifier.size(20.dp)
+                    )
                 }
             }
-            Text(notice.title, style = MaterialTheme.typography.titleMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(
+                notice.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

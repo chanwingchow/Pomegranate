@@ -28,19 +28,20 @@ private const val FIELD_COUNT = 9
  * 每条 Cookie 占一行，字段以制表符分隔；域名、路径与 Cookie 值通过 URL 编码转义，
  * 因此可以安全地往返解析。保留过期时间、编码、host-only 标记，兼容旧六字段记录。
  */
-internal fun encodeCookies(cookies: List<Cookie>): String = cookies.joinToString("$RECORD_SEPARATOR") { cookie ->
-    listOf(
-        cookie.name.encodeURLParameter(),
-        cookie.value.encodeURLParameter(),
-        cookie.domain.orEmpty().encodeURLParameter(),
-        cookie.path.orEmpty().encodeURLParameter(),
-        if (cookie.secure) TRUE_MARKER else FALSE_MARKER,
-        if (cookie.httpOnly) TRUE_MARKER else FALSE_MARKER,
-        cookie.expires?.timestamp?.toString().orEmpty(),
-        cookie.encoding.name,
-        cookie.extensions[HOST_ONLY_COOKIE] ?: "true",
-    ).joinToString("$FIELD_SEPARATOR")
-}
+internal fun encodeCookies(cookies: List<Cookie>): String =
+    cookies.joinToString("$RECORD_SEPARATOR") { cookie ->
+        listOf(
+            cookie.name.encodeURLParameter(),
+            cookie.value.encodeURLParameter(),
+            cookie.domain.orEmpty().encodeURLParameter(),
+            cookie.path.orEmpty().encodeURLParameter(),
+            if (cookie.secure) TRUE_MARKER else FALSE_MARKER,
+            if (cookie.httpOnly) TRUE_MARKER else FALSE_MARKER,
+            cookie.expires?.timestamp?.toString().orEmpty(),
+            cookie.encoding.name,
+            cookie.extensions[HOST_ONLY_COOKIE] ?: "true",
+        ).joinToString("$FIELD_SEPARATOR")
+    }
 
 /**
  * 将 [encoded] 解析为 Cookie 列表。
@@ -72,7 +73,8 @@ private fun List<String>.toCookie(): Cookie? {
         secure = get(4) == TRUE_MARKER,
         httpOnly = get(5) == TRUE_MARKER,
         expires = getOrNull(6)?.toLongOrNull()?.let(::GMTDate),
-        encoding = getOrNull(7)?.let { runCatching { CookieEncoding.valueOf(it) }.getOrNull() } ?: CookieEncoding.URI_ENCODING,
+        encoding = getOrNull(7)?.let { runCatching { CookieEncoding.valueOf(it) }.getOrNull() }
+            ?: CookieEncoding.URI_ENCODING,
         extensions = mapOf(HOST_ONLY_COOKIE to (getOrNull(8) ?: "true")),
     )
 }

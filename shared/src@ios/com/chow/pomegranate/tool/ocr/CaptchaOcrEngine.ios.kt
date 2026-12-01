@@ -29,7 +29,8 @@ private class IosCaptchaOcrEngine : OcrEngine {
             usesLanguageCorrection = false
         }
 
-        val handler = VNImageRequestHandler(data = image.toNSData(), options = emptyMap<Any?, Any>())
+        val handler =
+            VNImageRequestHandler(data = image.toNSData(), options = emptyMap<Any?, Any>())
         handler.performRequests(listOf(request), error = null)
 
         val observations = request.results.orEmpty()

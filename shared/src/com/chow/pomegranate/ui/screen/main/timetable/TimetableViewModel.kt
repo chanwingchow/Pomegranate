@@ -93,10 +93,13 @@ class TimetableViewModel(
         }
 
         viewModelScope.launch {
-            preferenceRepository.observe(PreferenceKeys.CAMPUS).collect { saved -> campus.value = Campus.entries.getOrNull(saved?.toIntOrNull() ?: -1) ?: Campus.Canton }
+            preferenceRepository.observe(PreferenceKeys.CAMPUS).collect { saved ->
+                campus.value = Campus.entries.getOrNull(saved?.toIntOrNull() ?: -1) ?: Campus.Canton
+            }
         }
         viewModelScope.launch {
-            preferenceRepository.observe("timetable_show_other_weeks").collect { showOtherWeeks.value = it == "true" }
+            preferenceRepository.observe("timetable_show_other_weeks")
+                .collect { showOtherWeeks.value = it == "true" }
         }
         load(refresh = false)
     }
@@ -130,7 +133,12 @@ class TimetableViewModel(
 
     fun setShowOtherWeeks(value: Boolean) {
         showOtherWeeks.value = value
-        viewModelScope.launch { preferenceRepository.set("timetable_show_other_weeks", value.toString()) }
+        viewModelScope.launch {
+            preferenceRepository.set(
+                "timetable_show_other_weeks",
+                value.toString()
+            )
+        }
     }
 
     /** 从教务系统刷新课表。 */
@@ -163,7 +171,8 @@ class TimetableViewModel(
                             customizationRequest?.cancel()
                             customizations.value = emptyMap()
                             customizationRequest = viewModelScope.launch {
-                                customizationRepository.observe(timetable.ownerKey()).collect { customizations.value = it }
+                                customizationRepository.observe(timetable.ownerKey())
+                                    .collect { customizations.value = it }
                             }
                         }
                         successState(timetable)

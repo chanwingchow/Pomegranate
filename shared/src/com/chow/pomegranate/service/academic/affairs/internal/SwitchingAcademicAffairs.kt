@@ -13,7 +13,8 @@ class SwitchingAcademicAffairs(
 ) : AcademicAffairs by RoutedAcademicAffairs({ if (mode.isEnabled()) demo else real })
 
 /** 按请求选择实现，也供模拟服务统一添加可取消的响应延时。 */
-internal class RoutedAcademicAffairs(private val backend: suspend (String) -> AcademicAffairs) : AcademicAffairs {
+internal class RoutedAcademicAffairs(private val backend: suspend (String) -> AcademicAffairs) :
+    AcademicAffairs {
 
     override val auth = object : AcademicAffairs.Auth {
         override suspend fun getCaptcha(): ByteArray =
@@ -100,7 +101,11 @@ internal class RoutedAcademicAffairs(private val backend: suspend (String) -> Ac
         override suspend fun searchCourses(params: CourseSearchParam): CourseSearchResponse =
             backend("courseSystem.searchCourses").courseSystem.searchCourses(params)
 
-        override suspend fun selectCourse(id: String, category: CourseSelectCategory, priority: CourseSelectPriority?): CourseOperateResult =
+        override suspend fun selectCourse(
+            id: String,
+            category: CourseSelectCategory,
+            priority: CourseSelectPriority?
+        ): CourseOperateResult =
             backend("courseSystem.selectCourse").courseSystem.selectCourse(id, category, priority)
 
         override suspend fun dropCourse(id: String): CourseOperateResult =

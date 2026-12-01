@@ -27,7 +27,13 @@ class OtpAccountRepositoryTest {
     @Test
     fun rejectInvalidAccount() {
         assertFailsWith<IllegalArgumentException> {
-            normalizeOtpAccount(OtpAccountEntity(issuer = "Service", accountName = "user", secret = "!"))
+            normalizeOtpAccount(
+                OtpAccountEntity(
+                    issuer = "Service",
+                    accountName = "user",
+                    secret = "!"
+                )
+            )
         }
         assertFailsWith<IllegalArgumentException> {
             normalizeOtpAccount(

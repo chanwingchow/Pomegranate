@@ -40,17 +40,27 @@ fun ExpressiveActionCard(
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed) .98f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "Card press",
+        if (pressed) .98f else 1f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "Card press",
     )
     val colors = MaterialTheme.colorScheme
-    val container by animateColorAsState(if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
-        MaterialTheme.motionScheme.fastEffectsSpec(), label = "Card selection")
+    val container by animateColorAsState(
+        if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        MaterialTheme.motionScheme.fastEffectsSpec(), label = "Card selection"
+    )
     // 按压波纹与选中态都使用主题色，避免默认 onSurface 灰色波纹在松开时突变。
     CompositionLocalProvider(LocalRippleConfiguration provides RippleConfiguration(color = colors.primary)) {
         val cardModifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
         if (onLongClick != null) Card(
-            modifier = cardModifier.combinedClickable(interactionSource = interactions, indication = ripple(), role = Role.Button,
-                onClick = onClick, onLongClickLabel = stringResource(Res.string.select_multiple_courses), onLongClick = onLongClick),
+            modifier = cardModifier.combinedClickable(
+                interactionSource = interactions,
+                indication = ripple(),
+                role = Role.Button,
+                onClick = onClick,
+                onLongClickLabel = stringResource(Res.string.select_multiple_courses),
+                onLongClick = onLongClick
+            ),
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = container),
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),

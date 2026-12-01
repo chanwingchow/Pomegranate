@@ -72,13 +72,19 @@ actual fun QrScannerScreen(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(Res.string.qr_scan), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    stringResource(Res.string.qr_scan),
+                    style = MaterialTheme.typography.headlineSmall
+                )
                 TextButton(
                     onClick = {
                         val file = chooseImageFile()
                         if (file != null) scope.launch {
-                            val image = withContext(Dispatchers.IO) { runCatching { ImageIO.read(file) }.getOrNull() }
-                            if (image == null) snackbar.showSnackbar(readFailedMessage) else decode(image)
+                            val image =
+                                withContext(Dispatchers.IO) { runCatching { ImageIO.read(file) }.getOrNull() }
+                            if (image == null) snackbar.showSnackbar(readFailedMessage) else decode(
+                                image
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -89,7 +95,9 @@ actual fun QrScannerScreen(
                     onClick = {
                         scope.launch {
                             val image = readClipboardImage()
-                            if (image == null) snackbar.showSnackbar(noImageMessage) else decode(image)
+                            if (image == null) snackbar.showSnackbar(noImageMessage) else decode(
+                                image
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),

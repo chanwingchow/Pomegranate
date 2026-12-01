@@ -17,9 +17,15 @@ import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class AdaptiveStudyDetailTest {
-    @Test fun bothEventListsOpenTheSameBottomSheetScene() = runTest {
-        val repository = StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
-        val events = repository.load(AcademicFeature.Extracurricular, Semester.now(), tab = 1).groups.single().records
+    @Test
+    fun bothEventListsOpenTheSameBottomSheetScene() = runTest {
+        val repository =
+            StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
+        val events = repository.load(
+            AcademicFeature.Extracurricular,
+            Semester.now(),
+            tab = 1
+        ).groups.single().records
         val myEvents = repository.myEvents(EventState.Enrolled)
         val provider = entryProvider<NavKey> { academicFeatureEntries() }
         val scope = SceneStrategyScope<NavKey>()
@@ -27,21 +33,33 @@ class AdaptiveStudyDetailTest {
             val stack = mutableListOf<NavKey>(ExtracurricularRoute)
             stack.openAdaptiveStudyDetail(record.detail)
             val (list, detail) = stack.map(provider)
-            val scene = with(BottomSheetSceneStrategy<NavKey>()) { scope.calculateScene(listOf(list, detail)) }
+            val scene = with(BottomSheetSceneStrategy<NavKey>()) {
+                scope.calculateScene(
+                    listOf(
+                        list,
+                        detail
+                    )
+                )
+            }
             assertIs<OverlayScene<NavKey>>(scene)
             assertEquals(listOf(list), scene.overlaidEntries)
             assertSame(detail, scene.entries.single())
         }
     }
 
-    @Test fun planSnapshotRestoresAllCourseFieldsAndSwitchingCoursesReplacesOnlyDetail() = runTest {
-        val catalog = StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
-            .load(AcademicFeature.AcademicPlan, Semester.now())
+    @Test
+    fun planSnapshotRestoresAllCourseFieldsAndSwitchingCoursesReplacesOnlyDetail() = runTest {
+        val catalog =
+            StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
+                .load(AcademicFeature.AcademicPlan, Semester.now())
         val records = catalog.groups.first().records
         val stack = mutableListOf<NavKey>(AcademicPlanRoute)
         stack.openAdaptiveStudyDetail(records[0].detail)
         val route = stack.last() as AdaptiveStudyDetailRoute
-        assertEquals(route, Json.decodeFromString<AdaptiveStudyDetailRoute>(Json.encodeToString(route)))
+        assertEquals(
+            route,
+            Json.decodeFromString<AdaptiveStudyDetailRoute>(Json.encodeToString(route))
+        )
         assertEquals(records[0].detail.sections, route.detail.sections)
         assertTrue(route.detail.sections.flatMap { it.fields }.any { it.label == "开课单位" })
         assertEquals(records[0].detail.id, stack.last().studyDetailRoute()?.id)
@@ -52,23 +70,35 @@ class AdaptiveStudyDetailTest {
         assertEquals(listOf<NavKey>(AcademicPlanRoute), stack)
     }
 
-    @Test fun compactDialogRetainsPlanListAndLargeDelegatesToMaterialListDetail() {
+    @Test
+    fun compactDialogRetainsPlanListAndLargeDelegatesToMaterialListDetail() {
         val list = NavEntry<NavKey>(AcademicPlanRoute) {}
-        val detail = NavEntry<NavKey>(AdaptiveStudyDetailRoute(StudyDetailRoute("plan", "程序设计")), metadata = DialogListDetailSceneStrategy.metadata()) {}
+        val detail = NavEntry<NavKey>(
+            AdaptiveStudyDetailRoute(StudyDetailRoute("plan", "程序设计")),
+            metadata = DialogListDetailSceneStrategy.metadata()
+        ) {}
         val entries = listOf(list, detail)
         val scope = SceneStrategyScope<NavKey>()
         val compact = object : SceneStrategy<NavKey> {
-            override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? = null
+            override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? =
+                null
         }
-        val dialog = with(DialogListDetailSceneStrategy(compact)) { scope.calculateScene(entries) }!!
+        val dialog =
+            with(DialogListDetailSceneStrategy(compact)) { scope.calculateScene(entries) }!!
         assertIs<OverlayScene<NavKey>>(dialog)
         assertEquals(listOf(list), dialog.previousEntries)
         assertEquals(listOf(list), dialog.overlaidEntries)
         assertSame(detail, dialog.entries.single())
         val wideScene = with(SinglePaneSceneStrategy<NavKey>()) { scope.calculateScene(entries) }
         val wide = object : SceneStrategy<NavKey> {
-            override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>) = wideScene
+            override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>) =
+                wideScene
         }
-        with(DialogListDetailSceneStrategy(wide)) { assertSame(wideScene, scope.calculateScene(entries)) }
+        with(DialogListDetailSceneStrategy(wide)) {
+            assertSame(
+                wideScene,
+                scope.calculateScene(entries)
+            )
+        }
     }
 }

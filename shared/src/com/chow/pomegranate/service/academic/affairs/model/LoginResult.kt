@@ -7,20 +7,20 @@ sealed interface LoginResult {
     /**
      * 登录成功。
      */
-    data object Success: LoginResult
+    data object Success : LoginResult
 
     /**
      * 登录失败。
      */
-    sealed interface Fail: LoginResult {
+    sealed interface Fail : LoginResult {
         /**
          * 验证码错误。
          */
-        data object CaptchaError: Fail
+        data object CaptchaError : Fail
 
         /**
          * 未知错误。
          */
-        data class Unknow(val throwable: Throwable): Fail
+        data class Unknow(val throwable: Throwable) : Fail
     }
 }

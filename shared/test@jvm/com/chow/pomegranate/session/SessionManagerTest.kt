@@ -37,14 +37,21 @@ class SessionManagerTest {
     private var managerJob: Job? = null
     private val clients = mutableListOf<HttpClient>()
 
-    @Test fun secondClassroomOnlyPersistsAndRestoresWithoutAcademicRequests() = runBlocking<Unit> {
+    @Test
+    fun secondClassroomOnlyPersistsAndRestoresWithoutAcademicRequests() = runBlocking<Unit> {
         val db = createDatabase()
         try {
             val auth = FakeAuth()
             val secure = FakeSecureStore()
             val extra = FakeExtracurricularActivity()
             val manager = createManager(db, auth, secure, extra)
-            manager.signIn(LoginRequest("202400000009", secondClassroomPassword = "second", target = LoginTarget.SecondClassroom))
+            manager.signIn(
+                LoginRequest(
+                    "202400000009",
+                    secondClassroomPassword = "second",
+                    target = LoginTarget.SecondClassroom
+                )
+            )
             assertEquals(0, auth.loginCount)
             assertEquals(0, auth.captchaCount)
             assertEquals(1, extra.loginCount)
@@ -61,16 +68,26 @@ class SessionManagerTest {
             assertEquals(0, auth.loginCount)
             assertEquals(0, auth.captchaCount)
             assertEquals(SessionState.Active, manager.secondClassroomState.value)
-        } finally { closeManager(); db.close() }
+        } finally {
+            closeManager(); db.close()
+        }
     }
 
-    @Test fun unselectedSaveKeepsCredentialsOnlyInTheCurrentSession() = runBlocking<Unit> {
+    @Test
+    fun unselectedSaveKeepsCredentialsOnlyInTheCurrentSession() = runBlocking<Unit> {
         val db = createDatabase()
         try {
             val auth = FakeAuth()
             val secure = FakeSecureStore()
             val manager = createManager(db, auth, secure)
-            manager.signIn(LoginRequest("202400000010", secondClassroomPassword = "second", target = LoginTarget.SecondClassroom, saveAccount = false))
+            manager.signIn(
+                LoginRequest(
+                    "202400000010",
+                    secondClassroomPassword = "second",
+                    target = LoginTarget.SecondClassroom,
+                    saveAccount = false
+                )
+            )
             assertTrue(db.userDao().users().isEmpty())
             assertNull(secure.get("202400000010"))
             assertNull(secure.get("second-classroom-password:202400000010"))
@@ -80,43 +97,72 @@ class SessionManagerTest {
             manager.logout()
             manager.autoLogin()
             assertEquals(SessionState.Inactive, manager.secondClassroomState.value)
-        } finally { closeManager(); db.close() }
+        } finally {
+            closeManager(); db.close()
+        }
     }
 
-    @Test fun academicOnlyDoesNotLogIntoSecondClassroomAndSavedPasswordCanBeReused() = runBlocking<Unit> {
+    @Test
+    fun academicOnlyDoesNotLogIntoSecondClassroomAndSavedPasswordCanBeReused() = runBlocking<Unit> {
         val db = createDatabase()
         try {
             val auth = FakeAuth()
             val extra = FakeExtracurricularActivity()
             val manager = createManager(db, auth, extra = extra)
-            manager.signIn(LoginRequest("202400000011", "academic", captcha = "abcd", target = LoginTarget.Academic))
-            manager.signIn(LoginRequest("202400000011", captcha = "abcd", target = LoginTarget.Academic))
+            manager.signIn(
+                LoginRequest(
+                    "202400000011",
+                    "academic",
+                    captcha = "abcd",
+                    target = LoginTarget.Academic
+                )
+            )
+            manager.signIn(
+                LoginRequest(
+                    "202400000011",
+                    captcha = "abcd",
+                    target = LoginTarget.Academic
+                )
+            )
             assertEquals(2, auth.loginCount)
             assertEquals(0, auth.captchaCount)
             assertEquals(0, extra.loginCount)
             assertEquals(SessionState.Active, manager.state.value)
             assertEquals(SessionState.Inactive, manager.secondClassroomState.value)
             assertNull(manager.awaitSecondClassroomLogin())
-        } finally { closeManager(); db.close() }
+        } finally {
+            closeManager(); db.close()
+        }
     }
 
-    @Test fun failedSecondClassroomLoginDoesNotSaveAnAccountOrGrantAccess() = runBlocking<Unit> {
+    @Test
+    fun failedSecondClassroomLoginDoesNotSaveAnAccountOrGrantAccess() = runBlocking<Unit> {
         val db = createDatabase()
         try {
             val auth = FakeAuth()
             val secure = FakeSecureStore()
             val extra = FakeExtracurricularActivity().apply { fail = true }
             val manager = createManager(db, auth, secure, extra)
-            assertFailsWith<LoginException> { manager.signIn(LoginRequest("202400000012", target = LoginTarget.SecondClassroom)) }
+            assertFailsWith<LoginException> {
+                manager.signIn(
+                    LoginRequest(
+                        "202400000012",
+                        target = LoginTarget.SecondClassroom
+                    )
+                )
+            }
             assertTrue(db.userDao().users().isEmpty())
             assertNull(secure.get("second-classroom-password:202400000012"))
             assertEquals(SessionState.Inactive, manager.secondClassroomState.value)
             assertEquals(SessionState.Inactive, manager.state.value)
             assertEquals(0, auth.loginCount)
-        } finally { closeManager(); db.close() }
+        } finally {
+            closeManager(); db.close()
+        }
     }
 
-    @Test fun separateServiceLoginsMergeByStudentIdInEitherOrder() = runBlocking<Unit> {
+    @Test
+    fun separateServiceLoginsMergeByStudentIdInEitherOrder() = runBlocking<Unit> {
         for (secondFirst in listOf(false, true)) {
             val db = createDatabase()
             try {
@@ -124,9 +170,21 @@ class SessionManagerTest {
                 val auth = FakeAuth()
                 val extra = FakeExtracurricularActivity()
                 val manager = createManager(db, auth, secure, extra)
-                val academic = LoginRequest("merged", "academic", captcha = "abcd", target = LoginTarget.Academic)
-                val second = LoginRequest("merged", secondClassroomPassword = "second", target = LoginTarget.SecondClassroom)
-                for (request in if (secondFirst) listOf(second, academic) else listOf(academic, second)) manager.signIn(request)
+                val academic = LoginRequest(
+                    "merged",
+                    "academic",
+                    captcha = "abcd",
+                    target = LoginTarget.Academic
+                )
+                val second = LoginRequest(
+                    "merged",
+                    secondClassroomPassword = "second",
+                    target = LoginTarget.SecondClassroom
+                )
+                for (request in if (secondFirst) listOf(second, academic) else listOf(
+                    academic,
+                    second
+                )) manager.signIn(request)
                 assertEquals(1, db.userDao().users().size)
                 assertEquals("Both", secure.get("login-target:merged"))
                 assertEquals("academic", secure.get("merged"))
@@ -137,22 +195,40 @@ class SessionManagerTest {
                 manager.refresh()
                 assertEquals(2, auth.loginCount)
                 assertEquals("Both", secure.get("login-target:merged"))
-            } finally { closeManager(); db.close() }
+            } finally {
+                closeManager(); db.close()
+            }
         }
     }
 
-    @Test fun differentStudentIdsRemainSeparateAccounts() = runBlocking<Unit> {
+    @Test
+    fun differentStudentIdsRemainSeparateAccounts() = runBlocking<Unit> {
         val db = createDatabase()
         try {
             val secure = FakeSecureStore()
             val manager = createManager(db, FakeAuth(), secure)
-            manager.signIn(LoginRequest("academic-user", "academic", captcha = "abcd", target = LoginTarget.Academic))
-            manager.signIn(LoginRequest("second-user", secondClassroomPassword = "second", target = LoginTarget.SecondClassroom))
+            manager.signIn(
+                LoginRequest(
+                    "academic-user",
+                    "academic",
+                    captcha = "abcd",
+                    target = LoginTarget.Academic
+                )
+            )
+            manager.signIn(
+                LoginRequest(
+                    "second-user",
+                    secondClassroomPassword = "second",
+                    target = LoginTarget.SecondClassroom
+                )
+            )
             assertEquals(2, db.userDao().users().size)
             assertEquals("Academic", secure.get("login-target:academic-user"))
             assertEquals("SecondClassroom", secure.get("login-target:second-user"))
             assertEquals(SessionState.Inactive, manager.state.value)
-        } finally { closeManager(); db.close() }
+        } finally {
+            closeManager(); db.close()
+        }
     }
 
     /** 登录成功后保存账号与密码。 */
@@ -194,7 +270,12 @@ class SessionManagerTest {
         val database = createDatabase()
 
         try {
-            val auth = FakeAuth(results = mutableListOf(LoginResult.Fail.CaptchaError, LoginResult.Success))
+            val auth = FakeAuth(
+                results = mutableListOf(
+                    LoginResult.Fail.CaptchaError,
+                    LoginResult.Success
+                )
+            )
             val manager = createManager(database, auth)
 
             manager.login("202400000002", "password", "")
@@ -214,7 +295,10 @@ class SessionManagerTest {
 
         try {
             val auth = FakeAuth(
-                results = mutableListOf(LoginResult.Fail.CaptchaError, LoginResult.Fail.CaptchaError),
+                results = mutableListOf(
+                    LoginResult.Fail.CaptchaError,
+                    LoginResult.Fail.CaptchaError
+                ),
             )
             val manager = createManager(database, auth)
 
@@ -255,7 +339,8 @@ class SessionManagerTest {
             manager.login("202400000005", "password", "")
             manager.login("202400000006", "password", "")
 
-            val accounts = manager.accounts.first { it.isNotEmpty() && it.any { account -> account.isActive } }
+            val accounts =
+                manager.accounts.first { it.isNotEmpty() && it.any { account -> account.isActive } }
 
             assertEquals("202400000006", accounts.first { it.isActive }.userId)
         } finally {

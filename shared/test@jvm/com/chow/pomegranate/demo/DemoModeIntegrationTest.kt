@@ -50,15 +50,23 @@ class DemoModeIntegrationTest {
                 modules(AppModule::class)
                 modules(module {
                     single<AppDatabase> { db }
-                    single<SecureStore> { object : SecureStore {
-                        override fun get(key: String): String? = null
-                        override fun put(key: String, value: String) = error("演示模式不应保存真实凭据")
-                        override fun remove(key: String) = error("演示模式不应删除真实凭据")
-                    } }
-                    single<OcrEngine> { object : OcrEngine {
-                        override suspend fun recognize(image: ByteArray) = error("演示模式无需识别验证码")
-                        override fun isAvailable() = false
-                    } }
+                    single<SecureStore> {
+                        object : SecureStore {
+                            override fun get(key: String): String? = null
+                            override fun put(key: String, value: String) =
+                                error("演示模式不应保存真实凭据")
+
+                            override fun remove(key: String) = error("演示模式不应删除真实凭据")
+                        }
+                    }
+                    single<OcrEngine> {
+                        object : OcrEngine {
+                            override suspend fun recognize(image: ByteArray) =
+                                error("演示模式无需识别验证码")
+
+                            override fun isAvailable() = false
+                        }
+                    }
                     single<MockAcademicAffairs> { MockAcademicAffairs(0, 0) }
                 })
             }
@@ -72,29 +80,48 @@ class DemoModeIntegrationTest {
                 assertTrue(academic is SwitchingAcademicAffairs)
                 val extracurricular = koin.get<ExtracurricularActivity>()
                 assertTrue(extracurricular is SwitchingExtracurricularActivity)
-                assertEquals(MockExtracurricularActivity.USER_ID, extracurricular.achievement.getTranscript().userId)
+                assertEquals(
+                    MockExtracurricularActivity.USER_ID,
+                    extracurricular.achievement.getTranscript().userId
+                )
                 // 真实会话使用独立认证客户端，不允许被演示认证污染。
                 assertFalse(koin.get<AcademicAffairs>(named(AUTH_ACADEMIC_AFFAIRS)) is SwitchingAcademicAffairs)
                 koin.get<SettingsViewModel>().viewModelScope.cancel()
                 session.autoLogin()
                 assertEquals(false, session.awaitLogin())
-                assertEquals(MockAcademicAffairs.USER_ID, koin.get<AcademicProgramRepository>().getAcademicProgram().userId)
+                assertEquals(
+                    MockAcademicAffairs.USER_ID,
+                    koin.get<AcademicProgramRepository>().getAcademicProgram().userId
+                )
                 val semester = Semester.now()
                 assertEquals(semester, academic.enrollment.getCampusCalendar(semester).semester)
                 assertTrue(academic.enrollment.getExemption(semester).items.isNotEmpty())
                 assertTrue(academic.academic.getAcademicAlert().items.isNotEmpty())
                 val report = academic.academic.getGraduationAudit().items.single().reportUrlString
-                assertTrue(academic.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-"))
-                assertTrue(koin.get<StudyCatalogRepository>().myEvents(EventState.Enrolled).isNotEmpty())
-                assertTrue(koin.get<NationalHolidayRepository>().cached(2026)?.days.orEmpty().isNotEmpty())
+                assertTrue(
+                    academic.academic.getGraduationAuditReport(report).decodeToString()
+                        .startsWith("%PDF-")
+                )
+                assertTrue(
+                    koin.get<StudyCatalogRepository>().myEvents(EventState.Enrolled).isNotEmpty()
+                )
+                assertTrue(
+                    koin.get<NationalHolidayRepository>().cached(2026)?.days.orEmpty().isNotEmpty()
+                )
                 val courses = koin.get<CourseSelectionRepository>()
                 val course = courses.search("人工智能").single()
                 assertTrue(courses.select(course.id).isSuccess)
-                assertTrue(koin.get<MockAcademicAffairs>().courseSystem.getSelectedCourses().any { it.id == course.id })
+                assertTrue(
+                    koin.get<MockAcademicAffairs>().courseSystem.getSelectedCourses()
+                        .any { it.id == course.id })
             } finally {
                 // 应用单例持有进程级观察者；测试结束前停止，避免在数据库关闭后继续查询。
-                listOfNotNull(session, app.koin.getOrNull<SessionManagerImpl>()).forEach { manager ->
-                    val field = manager.javaClass.getDeclaredField("scope").apply { isAccessible = true }
+                listOfNotNull(
+                    session,
+                    app.koin.getOrNull<SessionManagerImpl>()
+                ).forEach { manager ->
+                    val field =
+                        manager.javaClass.getDeclaredField("scope").apply { isAccessible = true }
                     (field.get(manager) as CoroutineScope).coroutineContext[Job]?.cancelAndJoin()
                 }
                 app.close()
@@ -110,17 +137,31 @@ class DemoModeIntegrationTest {
             var realCalls = 0
             val real = object : ExtracurricularActivity {
                 override val auth = object : ExtracurricularActivity.Auth {
-                    override suspend fun login(userId: String, password: String): String { realCalls++; return "real-session" }
-                    override fun restore(userId: String, sessionId: String) { realCalls++ }
+                    override suspend fun login(userId: String, password: String): String {
+                        realCalls++; return "real-session"
+                    }
+
+                    override fun restore(userId: String, sessionId: String) {
+                        realCalls++
+                    }
                 }
                 override val achievement = object : ExtracurricularActivity.Achievement {
-                    override suspend fun getTranscript() = demo.achievement.getTranscript().copy(userId = "real-user").also { realCalls++ }
-                    override suspend fun getTranscriptLogs() = demo.achievement.getTranscriptLogs().also { realCalls++ }
+                    override suspend fun getTranscript() =
+                        demo.achievement.getTranscript().copy(userId = "real-user")
+                            .also { realCalls++ }
+
+                    override suspend fun getTranscriptLogs() =
+                        demo.achievement.getTranscriptLogs().also { realCalls++ }
                 }
                 override val activity = object : ExtracurricularActivity.Activity {
-                    override suspend fun getEvents() = demo.activity.getEvents().also { realCalls++ }
-                    override suspend fun getMyEvents(state: EventState) = demo.activity.getMyEvents(state).also { realCalls++ }
-                    override suspend fun getEvent(id: Int) = demo.activity.getEvent(id).also { realCalls++ }
+                    override suspend fun getEvents() =
+                        demo.activity.getEvents().also { realCalls++ }
+
+                    override suspend fun getMyEvents(state: EventState) =
+                        demo.activity.getMyEvents(state).also { realCalls++ }
+
+                    override suspend fun getEvent(id: Int) =
+                        demo.activity.getEvent(id).also { realCalls++ }
                 }
             }
             val router = SwitchingExtracurricularActivity(real, demo, mode)
@@ -133,7 +174,10 @@ class DemoModeIntegrationTest {
             assertEquals(MockExtracurricularActivity.USER_ID, achievement.getTranscript().userId)
             assertTrue(achievement.getTranscriptLogs().items.isNotEmpty())
             assertTrue(activity.getMyEvents(EventState.Finished).isNotEmpty())
-            assertEquals(activity.getEvents().first().id, activity.getEvent(activity.getEvents().first().id).id)
+            assertEquals(
+                activity.getEvents().first().id,
+                activity.getEvent(activity.getEvents().first().id).id
+            )
             assertEquals(0, realCalls)
             mode.setEnabled(false)
             assertEquals("real-user", achievement.getTranscript().userId)
@@ -159,7 +203,8 @@ class DemoModeIntegrationTest {
                         demo.enrollment.getTimetable(semester).copy(userId = "real-user")
                 }
                 override val academic = object : AcademicAffairs.Academic by demo.academic {
-                    override suspend fun getAcademicProgram() = demo.academic.getAcademicProgram().copy(userId = "real-user")
+                    override suspend fun getAcademicProgram() =
+                        demo.academic.getAcademicProgram().copy(userId = "real-user")
                 }
             }
             val router = SwitchingAcademicAffairs(real, demo, mode)
@@ -169,7 +214,10 @@ class DemoModeIntegrationTest {
             assertEquals("real-user", enrollment.getTimetable(Semester.now()).userId)
             mode.setEnabled(true)
             assertTrue(DemoModeRepository(preferences).isEnabled())
-            assertEquals(MockAcademicAffairs.USER_ID, enrollment.getTimetable(Semester.now()).userId)
+            assertEquals(
+                MockAcademicAffairs.USER_ID,
+                enrollment.getTimetable(Semester.now()).userId
+            )
             assertEquals(MockAcademicAffairs.USER_ID, academic.getAcademicProgram().userId)
             mode.setEnabled(false)
             assertFalse(DemoModeRepository(preferences).isEnabled())
@@ -198,7 +246,10 @@ class DemoModeIntegrationTest {
             assertEquals(MockAcademicAffairs.USER_ID, session.userId.value)
             assertEquals(12, session.accounts.value.size)
             assertTrue(session.accounts.value.all { it.isDemo })
-            assertEquals(MockAcademicAffairs.USER_ID, session.accounts.value.single { it.isActive }.userId)
+            assertEquals(
+                MockAcademicAffairs.USER_ID,
+                session.accounts.value.single { it.isActive }.userId
+            )
             session.accounts.value.forEach { account ->
                 assertFailsWith<IllegalStateException> { session.deleteAccount(account.userId) }
             }
@@ -230,21 +281,56 @@ private suspend fun withDatabase(block: suspend (AppDatabase) -> Unit) {
     val file = Files.createTempFile("pomegranate-demo-test-", ".db")
     val db = Room.databaseBuilder<AppDatabase>(file.toString())
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
-    try { block(db) } finally { db.close(); file.deleteIfExists() }
+    try {
+        block(db)
+    } finally {
+        db.close(); file.deleteIfExists()
+    }
 }
 
 private class RecordingSessionManager : SessionManager {
-    override suspend fun signIn(request: com.chow.pomegranate.session.LoginRequest) { calls++ }
+    override suspend fun signIn(request: com.chow.pomegranate.session.LoginRequest) {
+        calls++
+    }
+
     var calls = 0
     override val userId = MutableStateFlow<String?>("real-user")
     override val state = MutableStateFlow<SessionState>(SessionState.Active)
     override val accounts = MutableStateFlow(listOf(Account("real-user", true)))
-    override suspend fun getCaptcha(): ByteArray { calls++; return byteArrayOf() }
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) { calls++ }
-    override suspend fun autoLogin() { calls++ }
-    override suspend fun switchAccount(userId: String) { calls++ }
-    override suspend fun deleteAccount(userId: String) { calls++ }
-    override suspend fun refresh() { calls++ }
-    override suspend fun logout() { calls++ }
-    override suspend fun awaitLogin(): Boolean { calls++; return false }
+    override suspend fun getCaptcha(): ByteArray {
+        calls++; return byteArrayOf()
+    }
+
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) {
+        calls++
+    }
+
+    override suspend fun autoLogin() {
+        calls++
+    }
+
+    override suspend fun switchAccount(userId: String) {
+        calls++
+    }
+
+    override suspend fun deleteAccount(userId: String) {
+        calls++
+    }
+
+    override suspend fun refresh() {
+        calls++
+    }
+
+    override suspend fun logout() {
+        calls++
+    }
+
+    override suspend fun awaitLogin(): Boolean {
+        calls++; return false
+    }
 }

@@ -32,24 +32,38 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
 
-@Serializable data class AccountNicknameRoute(val userId: String, val isDemo: Boolean = false, val nickname: String = "") : NavKey
+@Serializable
+data class AccountNicknameRoute(
+    val userId: String,
+    val isDemo: Boolean = false,
+    val nickname: String = ""
+) : NavKey
 
 @KoinViewModel
-class AccountNicknameViewModel(private val repository: AccountNicknameRepository, private val session: SessionManager) : ViewModel() {
+class AccountNicknameViewModel(
+    private val repository: AccountNicknameRepository,
+    private val session: SessionManager
+) : ViewModel() {
     fun save(route: AccountNicknameRoute, nickname: String, onResult: (Throwable?) -> Unit) {
         viewModelScope.launch {
             try {
                 check(session.accounts.value.any { it.userId == route.userId && it.isDemo == route.isDemo }) { "账号已移除，请返回后重试。" }
                 repository.save(route.userId, route.isDemo, nickname)
                 onResult(null)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { onResult(failure) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                onResult(failure)
+            }
         }
     }
 }
 
 @Composable
-internal fun AccountNicknameSheet(route: AccountNicknameRoute, viewModel: AccountNicknameViewModel = koinViewModel()) {
+internal fun AccountNicknameSheet(
+    route: AccountNicknameRoute,
+    viewModel: AccountNicknameViewModel = koinViewModel()
+) {
     val language = LocalAppLanguage.current
     val stack = LocalBackStack.current
     var name by rememberSaveable { mutableStateOf(route.nickname) }
@@ -57,20 +71,45 @@ internal fun AccountNicknameSheet(route: AccountNicknameRoute, viewModel: Accoun
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(Res.string.edit_nickname), style = MaterialTheme.typography.titleLarge)
-            Text(route.userId, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PomTextField(name, { if (it.length <= 24) name = it }, Modifier.fillMaxWidth(), label = stringResource(Res.string.nickname),
-                placeholder = stringResource(Res.string.nickname_hint), supportingText = stringResource(Res.string.nickname_default_hint, name.length), enabled = !saving)
-            Button(onClick = {
-                saving = true
-                viewModel.save(route, name) { failure ->
-                    saving = false
-                    if (failure == null) stack.removeLastOrNull()
-                    else scope.launch { snackbar.showSnackbar(failure.message ?: language.text(Res.string.nickname_save_failed)) }
-                }
-            }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.save)) }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text(
+                stringResource(Res.string.edit_nickname),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                route.userId,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            PomTextField(
+                name,
+                { if (it.length <= 24) name = it },
+                Modifier.fillMaxWidth(),
+                label = stringResource(Res.string.nickname),
+                placeholder = stringResource(Res.string.nickname_hint),
+                supportingText = stringResource(Res.string.nickname_default_hint, name.length),
+                enabled = !saving
+            )
+            Button(
+                onClick = {
+                    saving = true
+                    viewModel.save(route, name) { failure ->
+                        saving = false
+                        if (failure == null) stack.removeLastOrNull()
+                        else scope.launch {
+                            snackbar.showSnackbar(
+                                failure.message ?: language.text(Res.string.nickname_save_failed)
+                            )
+                        }
+                    }
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(Res.string.save)) }
         }
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

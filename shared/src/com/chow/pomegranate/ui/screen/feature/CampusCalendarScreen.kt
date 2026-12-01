@@ -95,7 +95,11 @@ import org.koin.compose.koinInject
 data object CampusCalendarRoute : NavKey
 
 @Serializable
-internal data class NationalHolidayDetailRoute(val date: LocalDate, val name: String, val isOffDay: Boolean) : NavKey
+internal data class NationalHolidayDetailRoute(
+    val date: LocalDate,
+    val name: String,
+    val isOffDay: Boolean
+) : NavKey
 
 @Composable
 internal fun CampusCalendarScreen() {
@@ -116,11 +120,16 @@ internal fun CampusCalendarScreen() {
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
-    val cachedCalendars = remember(userId, demoEnabled) { mutableMapOf<Semester, ClosedRange<LocalDate>>() }
+    val cachedCalendars =
+        remember(userId, demoEnabled) { mutableMapOf<Semester, ClosedRange<LocalDate>>() }
     var schoolRefreshing by remember(semester, userId, demoEnabled) { mutableStateOf(false) }
     var handledRefresh by remember(semester, userId, demoEnabled) { mutableIntStateOf(refresh) }
     val calendar by key(semester, userId, demoEnabled) {
-        produceState<Result<ClosedRange<LocalDate>>?>(cachedCalendars[semester]?.let { Result.success(it) }, refresh) {
+        produceState<Result<ClosedRange<LocalDate>>?>(cachedCalendars[semester]?.let {
+            Result.success(
+                it
+            )
+        }, refresh) {
             val manual = handledRefresh != refresh
             handledRefresh = refresh
             if (value?.isSuccess == true && !manual) return@produceState
@@ -154,11 +163,18 @@ internal fun CampusCalendarScreen() {
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 AcademicSemesterChip(semester) { selectedSemester = it.toString() }
-                dates?.let { Text(stringResource(Res.string.date_range, it.start, it.endInclusive), style = MaterialTheme.typography.labelMedium) }
+                dates?.let {
+                    Text(
+                        stringResource(Res.string.date_range, it.start, it.endInclusive),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
             when {
-                dates != null -> CampusCalendarGrid(dates, refresh, schoolRefreshing, jumpToToday,
+                dates != null -> CampusCalendarGrid(
+                    dates, refresh, schoolRefreshing, jumpToToday,
                     onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
+
                 calendar == null -> LoadingContent()
                 else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))
             }
@@ -181,7 +197,9 @@ private fun CampusCalendarGrid(
     val calendarState = rememberCalendarState(
         startMonth = startMonth,
         endMonth = endMonth,
-        firstVisibleMonth = calendarWeekMonth(today.coerceIn(dates.start, dates.endInclusive).monday(), dates.start),
+        firstVisibleMonth = calendarWeekMonth(
+            today.coerceIn(dates.start, dates.endInclusive).monday(), dates.start
+        ),
         firstDayOfWeek = DayOfWeek.MONDAY,
     )
     val holidays = rememberNationalHolidays(startMonth, endMonth, refresh)
@@ -205,8 +223,16 @@ private fun CampusCalendarGrid(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(Res.string.public_holiday_legend), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
-        Text(stringResource(Res.string.makeup_workday_legend), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        Text(
+            stringResource(Res.string.public_holiday_legend),
+            color = MaterialTheme.colorScheme.tertiary,
+            style = MaterialTheme.typography.labelMedium
+        )
+        Text(
+            stringResource(Res.string.makeup_workday_legend),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelMedium
+        )
     }
     CalendarWeekHeader()
     PomPullToRefreshBox(schoolRefreshing || holidays.refreshing, onRefresh) {
@@ -220,14 +246,34 @@ private fun CampusCalendarGrid(
                     val monday = week.first().date
                     if (dates.ownsCalendarWeek(month.yearMonth, monday)) {
                         Row(Modifier.fillMaxWidth()) {
-                            Box(Modifier.width(CalendarWeekWidth).height(rowHeight), contentAlignment = Alignment.Center) {
-                                dates.teachingWeek(monday)?.let { Text("$it", style = MaterialTheme.typography.labelSmall) }
+                            Box(
+                                Modifier.width(CalendarWeekWidth).height(rowHeight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                dates.teachingWeek(monday)?.let {
+                                    Text(
+                                        "$it",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
                             }
                             for (day in week) {
                                 val date = day.date.takeIf { it in dates }
                                 Box(Modifier.weight(1f)) {
-                                    CalendarDateCell(date, rowHeight, today, date?.let(marks::get), date == dates.start) { holiday ->
-                                        backStack.add(NationalHolidayDetailRoute(holiday.date, holiday.name, holiday.isOffDay))
+                                    CalendarDateCell(
+                                        date,
+                                        rowHeight,
+                                        today,
+                                        date?.let(marks::get),
+                                        date == dates.start
+                                    ) { holiday ->
+                                        backStack.add(
+                                            NationalHolidayDetailRoute(
+                                                holiday.date,
+                                                holiday.name,
+                                                holiday.isOffDay
+                                            )
+                                        )
                                     }
                                 }
                             }
@@ -239,7 +285,10 @@ private fun CampusCalendarGrid(
             monthFooter = { month ->
                 if (month.yearMonth == endMonth && missingYears.isNotEmpty()) {
                     Text(
-                        stringResource(Res.string.holiday_data_unavailable, missingYears.joinToString("、")),
+                        stringResource(
+                            Res.string.holiday_data_unavailable,
+                            missingYears.joinToString("、")
+                        ),
                         Modifier.padding(top = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -256,30 +305,50 @@ internal fun NationalHolidayDetailDialog(route: NationalHolidayDetailRoute) {
     AlertDialog(
         onDismissRequest = close,
         title = { Text("${route.date}") },
-        text = { Text("${route.name} · ${if (route.isOffDay) stringResource(Res.string.public_holiday) else stringResource(Res.string.makeup_workday)}") },
+        text = {
+            Text(
+                "${route.name} · ${
+                    if (route.isOffDay) stringResource(Res.string.public_holiday) else stringResource(
+                        Res.string.makeup_workday
+                    )
+                }"
+            )
+        },
         confirmButton = { TextButton(onClick = close) { Text(stringResource(Res.string.close)) } },
     )
 }
 
-private data class HolidayCalendarState(val years: Map<Int, NationalHolidayYear>, val refreshing: Boolean)
+private data class HolidayCalendarState(
+    val years: Map<Int, NationalHolidayYear>,
+    val refreshing: Boolean
+)
 
 @Composable
-private fun rememberNationalHolidays(start: YearMonth, end: YearMonth, refresh: Int): HolidayCalendarState {
+private fun rememberNationalHolidays(
+    start: YearMonth,
+    end: YearMonth,
+    refresh: Int
+): HolidayCalendarState {
     val repository = koinInject<NationalHolidayRepository>()
     val demoMode = koinInject<DemoModeRepository>()
     val demoEnabled by demoMode.enabled.collectAsState()
     val years = holidayScheduleYears(start, end)
-    val bundled = remember(years) { years.mapNotNull { year -> bundledNationalHoliday(year)?.let { year to it } }.toMap() }
+    val bundled = remember(years) {
+        years.mapNotNull { year -> bundledNationalHoliday(year)?.let { year to it } }.toMap()
+    }
     var handledRefresh by remember(years, demoEnabled) { mutableIntStateOf(refresh) }
     val state by produceState(HolidayCalendarState(bundled, false), years, refresh, demoEnabled) {
         val manual = handledRefresh != refresh
         handledRefresh = refresh
         try {
             value = HolidayCalendarState(bundled + value.years.filterKeys { it in years }, manual)
-            val cached = years.mapNotNull { year -> repository.cached(year)?.let { year to it } }.toMap()
+            val cached =
+                years.mapNotNull { year -> repository.cached(year)?.let { year to it } }.toMap()
             value = value.copy(years = value.years + cached)
             if (demoEnabled == false) {
-                val updated = years.map { year -> async { repository.refresh(year)?.let { year to it } } }.awaitAll()
+                val updated =
+                    years.map { year -> async { repository.refresh(year)?.let { year to it } } }
+                        .awaitAll()
                 value = value.copy(years = value.years + updated.filterNotNull().toMap())
             }
         } finally {
@@ -329,23 +398,37 @@ private fun CalendarDateCell(
         else -> colors.onSurface
     }
     val click = if (date != null && holiday != null) {
-        Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.view_date_schedule, holiday.name)) { onHolidayClick(holiday) }
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(Res.string.view_date_schedule, holiday.name)
+        ) { onHolidayClick(holiday) }
     } else Modifier
     Box(
         Modifier.fillMaxWidth().height(rowHeight)
             .background(background)
-            .border(if (date == today) 1.dp else 0.5.dp, if (date == today) colors.primary else colors.outlineVariant)
+            .border(
+                if (date == today) 1.dp else 0.5.dp,
+                if (date == today) colors.primary else colors.outlineVariant
+            )
             .then(click),
         contentAlignment = Alignment.Center,
     ) {
         if (date != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (date.day == 1 || firstDate) {
-                    Text(stringArrayResource(Res.array.months_abbr)[date.month.ordinal], color = foreground, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        stringArrayResource(Res.array.months_abbr)[date.month.ordinal],
+                        color = foreground,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
                 Text("${date.day}", color = foreground, style = MaterialTheme.typography.bodyMedium)
                 if (holiday != null) {
-                    Text(if (holiday.isOffDay) stringResource(Res.string.holiday_marker) else stringResource(Res.string.makeup_workday_marker), color = foreground, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (holiday.isOffDay) stringResource(Res.string.holiday_marker) else stringResource(
+                            Res.string.makeup_workday_marker
+                        ), color = foreground, style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
         }
@@ -366,7 +449,10 @@ private fun calendarFirstWeek(month: YearMonth, start: LocalDate): LocalDate {
 }
 
 internal fun ClosedRange<LocalDate>.ownsCalendarWeek(month: YearMonth, monday: LocalDate): Boolean =
-    monday <= endInclusive && monday.plusDays(6) >= start && calendarWeekMonth(monday, start) == month
+    monday <= endInclusive && monday.plusDays(6) >= start && calendarWeekMonth(
+        monday,
+        start
+    ) == month
 
 internal fun holidayScheduleYears(start: YearMonth, end: YearMonth): IntRange =
     start.year..(end.year + if (end.month == Month.DECEMBER) 1 else 0)

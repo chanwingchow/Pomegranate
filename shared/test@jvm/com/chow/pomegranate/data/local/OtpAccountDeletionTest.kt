@@ -22,8 +22,12 @@ class OtpAccountDeletionTest {
         try {
             val repository = OtpAccountRepository(database)
             val ids = (1..3).map { index ->
-                repository.save(OtpAccountEntity(issuer = "Service $index", accountName = "user$index",
-                    secret = "JBSWY3DPEHPK3PXP"))
+                repository.save(
+                    OtpAccountEntity(
+                        issuer = "Service $index", accountName = "user$index",
+                        secret = "JBSWY3DPEHPK3PXP"
+                    )
+                )
             }
             database.preferenceDao().put(AppPreferenceEntity("theme", "dark"))
 
@@ -33,7 +37,10 @@ class OtpAccountDeletionTest {
             assertEquals("dark", database.preferenceDao().value("theme"))
 
             // 全选使用同一条批量删除路径，只包含用户确认的账户 ID。
-            assertEquals(1, repository.deleteAccounts(repository.observeAll().first().map { it.id }))
+            assertEquals(
+                1,
+                repository.deleteAccounts(repository.observeAll().first().map { it.id })
+            )
             assertEquals(emptyList(), repository.observeAll().first())
             assertEquals(0, repository.deleteAccounts(ids))
             assertEquals("dark", database.preferenceDao().value("theme"))

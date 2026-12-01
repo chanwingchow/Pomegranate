@@ -83,7 +83,13 @@ private fun UIImage.saveAvatar(): AvatarPickResult = runCatching {
     // 每次选择都写入新文件，避免复用 URI 时命中旧图片缓存
     val encoded = encodeAvatar()
     val path = "$avatarDirectory/${newLocalAvatarFileName(encoded.extension)}"
-    check(NSFileManager.defaultManager.createFileAtPath(path, contents = encoded.data, attributes = null)) {
+    check(
+        NSFileManager.defaultManager.createFileAtPath(
+            path,
+            contents = encoded.data,
+            attributes = null
+        )
+    ) {
         "头像保存失败。"
     }
     AvatarPickResult.Selected("file://$path")
@@ -104,7 +110,7 @@ private fun UIImage.encodeAvatar(): EncodedAvatar {
             CGImageAlphaInfo.kCGImageAlphaLast,
             CGImageAlphaInfo.kCGImageAlphaFirst,
             CGImageAlphaInfo.kCGImageAlphaOnly,
-            -> true
+                -> true
 
             else -> false
         }
@@ -115,7 +121,8 @@ private fun UIImage.encodeAvatar(): EncodedAvatar {
         return EncodedAvatar(data, "png")
     }
 
-    val data = UIImageJPEGRepresentation(this, compressionQuality = 0.9) ?: error("无法编码所选图片。")
+    val data =
+        UIImageJPEGRepresentation(this, compressionQuality = 0.9) ?: error("无法编码所选图片。")
     return EncodedAvatar(data, "jpg")
 }
 

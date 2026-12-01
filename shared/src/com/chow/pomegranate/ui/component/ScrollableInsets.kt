@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PaddingValues.withoutBottom(): PaddingValues {
     val direction = LocalLayoutDirection.current
-    return PaddingValues(start = calculateStartPadding(direction), top = calculateTopPadding(),
-        end = calculateEndPadding(direction), bottom = 0.dp)
+    return PaddingValues(
+        start = calculateStartPadding(direction), top = calculateTopPadding(),
+        end = calculateEndPadding(direction), bottom = 0.dp
+    )
 }

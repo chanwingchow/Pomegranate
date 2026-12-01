@@ -24,4 +24,4 @@ data class BasicEvent(
     @SerialName("oto")
     override val isOnline: Boolean,
     @SerialName("canyuNum") val participantCount: Double,
-): IBasicEvent
+) : IBasicEvent

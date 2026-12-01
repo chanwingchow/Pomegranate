@@ -12,9 +12,11 @@ import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class StudyCatalogRepositoryTest {
-    private val repository = StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
+    private val repository =
+        StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))
 
-    @Test fun courseTimetableGroupsAllSessionsWithoutLosingClasses() = runTest {
+    @Test
+    fun courseTimetableGroupsAllSessionsWithoutLosingClasses() = runTest {
         val catalog = repository.load(AcademicFeature.CourseTimetable, Semester.now())
         val records = catalog.groups.single().records
         assertEquals(8, records.size)
@@ -24,13 +26,17 @@ class StudyCatalogRepositoryTest {
         assertEquals(route, Json.decodeFromString<StudyDetailRoute>(Json.encodeToString(route)))
     }
 
-    @Test fun teacherListLoadsFullProfileAndPaginationRemainsAvailable() = runTest {
+    @Test
+    fun teacherListLoadsFullProfileAndPaginationRemainsAvailable() = runTest {
         val first = repository.load(AcademicFeature.Teachers, Semester.now())
         assertTrue(first.hasMore)
         val teacher = first.groups.single().records.first()
         val second = repository.load(AcademicFeature.Teachers, Semester.now(), page = 2)
         assertTrue(second.hasMore)
-        assertEquals(24, (first.groups.single().records + second.groups.single().records).distinctBy { it.id }.size)
+        assertEquals(
+            24,
+            (first.groups.single().records + second.groups.single().records).distinctBy { it.id }.size
+        )
         val sections = repository.teacher(teacher.detail.teacherId!!)
         assertTrue(sections.any { it.title == "教师资料" })
         assertTrue(sections.any { it.title == "近四学期主讲课程" })
@@ -39,7 +45,8 @@ class StudyCatalogRepositoryTest {
         assertEquals(listOf("林知远"), filtered.groups.single().records.map { it.title })
     }
 
-    @Test fun planKeepsSemesterGroupingAndProgressKeepsCourseDetails() = runTest {
+    @Test
+    fun planKeepsSemesterGroupingAndProgressKeepsCourseDetails() = runTest {
         val plan = repository.load(AcademicFeature.AcademicPlan, Semester.now())
         assertTrue(plan.groups.size > 1)
         assertTrue(plan.groups.all { group -> group.records.all { it.detail.summary == group.title } })
@@ -56,16 +63,35 @@ class StudyCatalogRepositoryTest {
         assertEquals(detail, Json.decodeFromString<StudyDetailRoute>(Json.encodeToString(detail)))
     }
 
-    @Test fun extracurricularTabsUseDifferentEndpointsAndEventsHaveDetails() = runTest {
-        val grades = repository.load(AcademicFeature.Extracurricular, Semester.now(), tab = 0).groups.single()
-        val events = repository.load(AcademicFeature.Extracurricular, Semester.now(), tab = 1).groups.single()
-        val logs = repository.load(AcademicFeature.Extracurricular, Semester.now(), tab = 2).groups.single()
+    @Test
+    fun extracurricularTabsUseDifferentEndpointsAndEventsHaveDetails() = runTest {
+        val grades = repository.load(
+            AcademicFeature.Extracurricular,
+            Semester.now(),
+            tab = 0
+        ).groups.single()
+        val events = repository.load(
+            AcademicFeature.Extracurricular,
+            Semester.now(),
+            tab = 1
+        ).groups.single()
+        val logs = repository.load(
+            AcademicFeature.Extracurricular,
+            Semester.now(),
+            tab = 2
+        ).groups.single()
         assertEquals(7, grades.records.size)
         assertTrue(grades.records.all { it.progress != null })
-        assertEquals(listOf(false, false, false, false, true, true, true), grades.records.map { it.achievement!!.completed })
+        assertEquals(
+            listOf(false, false, false, false, true, true, true),
+            grades.records.map { it.achievement!!.completed })
         assertTrue(events.records.all { it.detail.eventId != null })
         assertTrue(events.records.all { it.tags.size == 2 && it.tags.count { tag -> tag.isScore } == 1 && it.subtitle.isBlank() })
-        assertTrue(events.records.all { Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} · (线上|线下)$").matches(it.supporting) })
+        assertTrue(events.records.all {
+            Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} · (线上|线下)$").matches(
+                it.supporting
+            )
+        })
         val details = repository.event(events.records.first().detail.eventId!!)
         assertTrue(details.flatMap { it.fields }.any { it.label == "地点" })
         assertTrue(logs.records.isNotEmpty())
@@ -74,11 +100,15 @@ class StudyCatalogRepositoryTest {
         assertTrue(logs.records.all { Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$").matches(it.supporting) })
     }
 
-    @Test fun eventLogoIsRetainedAndRelativeUrlIsResolved() = runTest {
+    @Test
+    fun eventLogoIsRetainedAndRelativeUrlIsResolved() = runTest {
         val demo = MockExtracurricularActivity(0)
-        val service = object : com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity by demo {
-            override val activity = object : com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity.Activity by demo.activity {
-                override suspend fun getEvents() = demo.activity.getEvents().map { it.copy(imageUrl = "/uploads/activity.png") }
+        val service = object :
+            com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity by demo {
+            override val activity = object :
+                com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity.Activity by demo.activity {
+                override suspend fun getEvents() =
+                    demo.activity.getEvents().map { it.copy(imageUrl = "/uploads/activity.png") }
             }
         }
         val catalog = StudyCatalogRepository(MockAcademicAffairs(0, 0), service)
@@ -86,7 +116,8 @@ class StudyCatalogRepositoryTest {
         assertTrue(catalog.groups.single().records.all { it.imageUrl == "http://2ketang.gdufe.edu.cn/uploads/activity.png" })
     }
 
-    @Test fun selectingAnotherDetailReplacesRatherThanStacksIt() {
+    @Test
+    fun selectingAnotherDetailReplacesRatherThanStacksIt() {
         val list = object : NavKey {}
         val backStack = mutableListOf<NavKey>(list)
         backStack.openStudyDetail(StudyDetailRoute("1", "First"))

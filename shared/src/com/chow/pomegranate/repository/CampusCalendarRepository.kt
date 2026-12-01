@@ -34,9 +34,13 @@ class CampusCalendarRepository(
     private val requests = Mutex()
 
     private fun account(userId: String?, state: SessionState, demo: Boolean?): Account? =
-        if (state == SessionState.Active && userId != null && demo != null) Account(userId, demo) else null
+        if (state == SessionState.Active && userId != null && demo != null) Account(
+            userId,
+            demo
+        ) else null
 
-    private fun currentAccount(): Account? = account(session.userId.value, session.state.value, demoMode.enabled.value)
+    private fun currentAccount(): Account? =
+        account(session.userId.value, session.state.value, demoMode.enabled.value)
 
     suspend fun get(semester: Semester, refresh: Boolean = false): ClosedRange<LocalDate> {
         val account = currentAccount() ?: throw SessionExpiredException()
@@ -45,23 +49,25 @@ class CampusCalendarRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(semester: Semester): Flow<ClosedRange<LocalDate>?> =
-        combine(session.userId, session.state, demoMode.enabled, ::account).distinctUntilChanged().flatMapLatest { active ->
-            if (active == null) flowOf(null)
-            else {
-                val key = Key(active, semester)
-                flow {
-                    runSuspendCatching { load(key, refresh = false) }
-                    emitAll(cached.map { it[key] }.distinctUntilChanged())
+        combine(session.userId, session.state, demoMode.enabled, ::account).distinctUntilChanged()
+            .flatMapLatest { active ->
+                if (active == null) flowOf(null)
+                else {
+                    val key = Key(active, semester)
+                    flow {
+                        runSuspendCatching { load(key, refresh = false) }
+                        emitAll(cached.map { it[key] }.distinctUntilChanged())
+                    }
                 }
             }
-        }
 
-    private suspend fun load(key: Key, refresh: Boolean): ClosedRange<LocalDate> = requests.withLock {
-        if (currentAccount() != key.account) throw SessionExpiredException()
-        if (!refresh) cached.value[key]?.let { return@withLock it }
-        val calendar = academic.enrollment.getCampusCalendar(key.semester)
-        check(calendar.semester == key.semester && !calendar.duration.isEmpty())
-        if (currentAccount() != key.account) throw SessionExpiredException()
-        calendar.duration.also { cached.value = cached.value + (key to it) }
-    }
+    private suspend fun load(key: Key, refresh: Boolean): ClosedRange<LocalDate> =
+        requests.withLock {
+            if (currentAccount() != key.account) throw SessionExpiredException()
+            if (!refresh) cached.value[key]?.let { return@withLock it }
+            val calendar = academic.enrollment.getCampusCalendar(key.semester)
+            check(calendar.semester == key.semester && !calendar.duration.isEmpty())
+            if (currentAccount() != key.account) throw SessionExpiredException()
+            calendar.duration.also { cached.value = cached.value + (key to it) }
+        }
 }

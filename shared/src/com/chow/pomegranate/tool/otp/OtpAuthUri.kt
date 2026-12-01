@@ -63,8 +63,10 @@ fun parseOtpAuthUri(text: String): OtpAuthAccount? {
         issuer = issuer,
         accountName = labelAccount.ifBlank { issuer },
         secret = secret,
-        digits = params["digits"]?.toIntOrNull()?.takeIf { it in SUPPORTED_DIGITS } ?: DEFAULT_DIGITS,
-        periodSeconds = params["period"]?.toLongOrNull()?.takeIf { it > 0 } ?: DEFAULT_PERIOD_SECONDS,
+        digits = params["digits"]?.toIntOrNull()?.takeIf { it in SUPPORTED_DIGITS }
+            ?: DEFAULT_DIGITS,
+        periodSeconds = params["period"]?.toLongOrNull()?.takeIf { it > 0 }
+            ?: DEFAULT_PERIOD_SECONDS,
         algorithm = params["algorithm"]?.uppercase() ?: DEFAULT_ALGORITHM,
     )
 }

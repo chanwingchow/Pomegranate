@@ -90,7 +90,12 @@ data object WebsitesRoute : NavKey
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WebsitesContentPreview() {
-    DynamicMaterialExpressiveTheme(state = rememberDynamicMaterialThemeState(primary = DEFAULT_PRIMARY_COLOR, isDark = false)) {
+    DynamicMaterialExpressiveTheme(
+        state = rememberDynamicMaterialThemeState(
+            primary = DEFAULT_PRIMARY_COLOR,
+            isDark = false
+        )
+    ) {
         CompositionLocalProvider(LocalSnackbarHostState provides remember { SnackbarHostState() }) { WebsitesContent() }
     }
 }
@@ -107,10 +112,18 @@ private fun WebsitesContent(modifier: Modifier = Modifier) {
     val copyFailedMessage = stringResource(Res.string.clipboard_copy_failed)
     val copiedMessage = stringResource(Res.string.link_copied)
     val openFailed = stringResource(Res.string.open_link_failed)
-    val learning = listOf(UsefulWebsite.Library, UsefulWebsite.AcademicAffairsSystem, UsefulWebsite.ExtracurricularActivities,
-        UsefulWebsite.GdufeMooc, UsefulWebsite.GdufeBlackboard)
+    val learning = listOf(
+        UsefulWebsite.Library,
+        UsefulWebsite.AcademicAffairsSystem,
+        UsefulWebsite.ExtracurricularActivities,
+        UsefulWebsite.GdufeMooc,
+        UsefulWebsite.GdufeBlackboard
+    )
     val campusServices = UsefulWebsite.entries.filterNot { it in learning }
-    val groups = listOf(Res.string.websites_learning to learning, Res.string.websites_campus_services to campusServices)
+    val groups = listOf(
+        Res.string.websites_learning to learning,
+        Res.string.websites_campus_services to campusServices
+    )
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
     Scaffold(
@@ -133,8 +146,12 @@ private fun WebsitesContent(modifier: Modifier = Modifier) {
             ) {
                 groups.forEach { (title, websites) ->
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(title), style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            stringResource(title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
                     }
                     items(websites, key = { it.name }) { website ->
                         WebsiteCard(
@@ -143,11 +160,15 @@ private fun WebsitesContent(modifier: Modifier = Modifier) {
                                 val copied = try {
                                     clipboard.writePlainText(website.urlString)
                                     true
-                                } catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { false }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    false
+                                }
                                 scope.launch {
                                     val feedback = if (copied) copiedMessage else copyFailedMessage
-                                    snackbar.currentSnackbarData?.takeIf { it.visuals.message == feedback }?.dismiss()
+                                    snackbar.currentSnackbarData?.takeIf { it.visuals.message == feedback }
+                                        ?.dismiss()
                                     snackbar.showSnackbar(feedback)
                                 }
                                 copied
@@ -175,17 +196,28 @@ private fun WebsiteCard(website: UsefulWebsite, onCopy: suspend () -> Boolean, o
     val scope = rememberCoroutineScope()
     val copy: () -> Unit = { scope.launch { if (onCopy()) copyCount++ } }
     LaunchedEffect(copyCount) {
-        if (copyCount > 0) { copied = true; delay(2_000); copied = false }
+        if (copyCount > 0) {
+            copied = true; delay(2_000); copied = false
+        }
     }
-    ExpressiveActionCard(onClick = onOpen, modifier = Modifier.semantics { onClick(label = openLabel, action = null) }) { pressed ->
+    ExpressiveActionCard(
+        onClick = onOpen,
+        modifier = Modifier.semantics { onClick(label = openLabel, action = null) }) { pressed ->
         BoxWithConstraints(Modifier.padding(14.dp)) {
             val stackActions = LocalDensity.current.fontScale > 1.3f || maxWidth < 240.dp
             val actions: @Composable () -> Unit = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = copy, modifier = Modifier.size(40.dp)) {
                         Crossfade(targetState = copied, label = "Link copied") { isCopied ->
-                            Icon(if (isCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                copyLabel, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                if (isCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                copyLabel,
+                                Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                     FilledTonalIconButton(onClick = onOpen, modifier = Modifier.size(40.dp)) {
@@ -194,17 +226,32 @@ private fun WebsiteCard(website: UsefulWebsite, onCopy: suspend () -> Boolean, o
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     ExpressiveIconBadge(website.icon, website.ordinal, pressed)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(domain, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (stackActions) 2 else 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            domain,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (stackActions) 2 else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     if (!stackActions) actions()
                 }
-                if (stackActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
+                if (stackActions) Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) { actions() }
             }
         }
     }

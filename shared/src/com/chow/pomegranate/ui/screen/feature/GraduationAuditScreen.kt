@@ -67,14 +67,27 @@ internal fun GraduationAuditScreen() {
     val owner by koinInject<SessionManager>().userId.collectAsState()
     var primary by rememberSaveable { mutableStateOf(true) }
     var refresh by remember { mutableIntStateOf(0) }
-    AcademicQueryScaffold(title = stringResource(Res.string.graduation_audit), actions = { AcademicRefreshAction { refresh++ } }, filters = {
-        StudyTabs(listOf(stringResource(Res.string.major), stringResource(Res.string.minor)), selected = if (primary) 0 else 1) { primary = it == 0 }
-    }) {
+    AcademicQueryScaffold(
+        title = stringResource(Res.string.graduation_audit),
+        actions = { AcademicRefreshAction { refresh++ } },
+        filters = {
+            StudyTabs(
+                listOf(stringResource(Res.string.major), stringResource(Res.string.minor)),
+                selected = if (primary) 0 else 1
+            ) { primary = it == 0 }
+        }) {
         AcademicQueryContent(
-            primary, refreshToken = refresh, onRefresh = { refresh++ }, load = { academic.academic.getGraduationAudit(primary) },
+            primary,
+            refreshToken = refresh,
+            onRefresh = { refresh++ },
+            load = { academic.academic.getGraduationAudit(primary) },
         ) { audit ->
             if (audit.items.isEmpty()) {
-                EmptyContent(message = if (primary) stringResource(Res.string.no_major_graduation_audits) else stringResource(Res.string.no_minor_graduation_audits))
+                EmptyContent(
+                    message = if (primary) stringResource(Res.string.no_major_graduation_audits) else stringResource(
+                        Res.string.no_minor_graduation_audits
+                    )
+                )
             } else {
                 LazyColumn(
                     Modifier.widthIn(max = 760.dp).fillMaxSize(),
@@ -100,8 +113,14 @@ private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Un
         if (item.enrollmentRate.isNotBlank()) add(stringResource(Res.string.registration_credit_ratio) to item.enrollmentRate)
     }
     AcademicQueryCard(item.batchName.ifBlank { stringResource(Res.string.graduation_audit) }) {
-        val subtitle = listOf(item.year, item.category, item.enrollmentMethod).filter(String::isNotBlank).joinToString(" · ")
-        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val subtitle =
+            listOf(item.year, item.category, item.enrollmentMethod).filter(String::isNotBlank)
+                .joinToString(" · ")
+        if (subtitle.isNotBlank()) Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (metrics.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -109,22 +128,43 @@ private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Un
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 metrics.forEach { (label, value) ->
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.widthIn(min = 92.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Column(
+                            Modifier.widthIn(min = 92.dp).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                value,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
         }
         item.note?.takeIf(String::isNotBlank)?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         if (openReport != null) {
             FilledTonalButton(onClick = openReport, modifier = Modifier.align(Alignment.End)) {
                 Icon(Icons.Rounded.Description, null, Modifier.size(18.dp))
-                Text(stringResource(Res.string.view_audit_report), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                Text(
+                    stringResource(Res.string.view_audit_report),
+                    Modifier.padding(start = ButtonDefaults.IconSpacing)
+                )
             }
         }
     }
@@ -145,7 +185,11 @@ internal fun GraduationReportScreen(route: GraduationReportRoute) {
                 academic.academic.getGraduationAuditReport(route.url)
             }) { bytes ->
                 val source = remember(bytes) { PdfSource.of(bytes) }
-                PdfViewer(source, showShareButton = false, backgroundColor = MaterialTheme.colorScheme.background)
+                PdfViewer(
+                    source,
+                    showShareButton = false,
+                    backgroundColor = MaterialTheme.colorScheme.background
+                )
             }
         }
     }

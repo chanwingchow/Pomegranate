@@ -5,7 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AcademicAlertParserTest {
-    @Test fun readsPageCountAndUsesTheRequestedPageWhenTheInputIsBlank() = runTest {
+    @Test
+    fun readsPageCountAndUsesTheRequestedPageWhenTheInputIsBlank() = runTest {
         val html = """
             <table class="Nsb_r_list Nsb_table"><tbody><tr><th>学业预警</th></tr></tbody></table>
             <div class="Nsb_r_list_fy"><label>当前页 <input name="pageIndex" value=""></label><span>共 3 页</span></div>

@@ -20,7 +20,8 @@ internal const val TIMETABLE_DETAIL_METADATA = "pomegranate.timetableCourse"
 
 @Composable
 internal fun rememberTimetableCourseSceneStrategy(): TimetableCourseSceneStrategy {
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= 1100.dp }
+    val wide =
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= 1100.dp }
     return remember(wide) { TimetableCourseSceneStrategy(wide) }
 }
 
@@ -48,8 +49,12 @@ private data class TimetableSupportingScene(
                 CompositionLocalProvider(LocalTimetableDetailPane provides (detail != null)) { main.Content() }
             }
             detail?.let { entry ->
-                Surface(Modifier.width(340.dp).fillMaxHeight().padding(end = 16.dp, top = 16.dp, bottom = 16.dp),
-                    shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Surface(
+                    Modifier.width(340.dp).fillMaxHeight()
+                        .padding(end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
                     CompositionLocalProvider(LocalTimetableDetailPane provides true) { entry.Content() }
                 }
             }

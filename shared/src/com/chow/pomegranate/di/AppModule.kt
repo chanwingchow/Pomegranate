@@ -59,8 +59,11 @@ class AppModule {
     fun webVpnRouter(): WebVpnUrlRouter = WebVpnUrlRouter()
 
     @Singleton
-    fun webVpnSession(preferences: com.chow.pomegranate.repository.AppPreferenceRepository, secureStore: SecureStore,
-        router: WebVpnUrlRouter): WebVpnSession = WebVpnSession(PreferenceWebVpnPersistence(preferences, secureStore), router)
+    fun webVpnSession(
+        preferences: com.chow.pomegranate.repository.AppPreferenceRepository,
+        secureStore: SecureStore,
+        router: WebVpnUrlRouter
+    ): WebVpnSession = WebVpnSession(PreferenceWebVpnPersistence(preferences, secureStore), router)
 
     /**
      * 原始客户端，用于登录、登出与会话校验，避免递归重新登录。
@@ -128,8 +131,15 @@ class AppModule {
         academicAffairs.academic
 
     @Singleton
-    fun extracurricularActivity(mode: DemoModeRepository, webVpn: WebVpnSession): ExtracurricularActivity =
-        SwitchingExtracurricularActivity(ExtracurricularActivity(webVpn), MockExtracurricularActivity(), mode)
+    fun extracurricularActivity(
+        mode: DemoModeRepository,
+        webVpn: WebVpnSession
+    ): ExtracurricularActivity =
+        SwitchingExtracurricularActivity(
+            ExtracurricularActivity(webVpn),
+            MockExtracurricularActivity(),
+            mode
+        )
 
     @Singleton
     fun academicNotice(): AcademicNotice = AcademicNotice()

@@ -21,10 +21,19 @@ import kotlin.time.Clock
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimetableViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun teardown() { Dispatchers.resetMain() }
 
-    @Test fun aNewSessionStartsOnTodayInsteadOfThePreviouslyBrowsedWeek() = runTest(dispatcher) {
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterTest
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun aNewSessionStartsOnTodayInsteadOfThePreviouslyBrowsedWeek() = runTest(dispatcher) {
         withFixture { preferences, service, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
             val owner = service.enrollment.getTimetable(Semester.now()).ownerKey()
@@ -45,7 +54,8 @@ class TimetableViewModelTest {
         }
     }
 
-    @Test fun refreshKeepsTemporaryNavigationAndReturningToTodayResetsIt() = runTest(dispatcher) {
+    @Test
+    fun refreshKeepsTemporaryNavigationAndReturningToTodayResetsIt() = runTest(dispatcher) {
         withFixture { preferences, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
             val viewModel = model()
@@ -65,28 +75,31 @@ class TimetableViewModelTest {
         }
     }
 
-    @Test fun crossingIntoAnotherWeekUpdatesTheCalendarWithoutSavingTemporaryBrowsing() = runTest(dispatcher) {
-        withFixture { preferences, _, model ->
-            val today = LocalDate(2026, 11, 8)
-            AcademicWeekRepository(preferences).set(8, today)
-            val viewModel = model()
-            viewModel.updateDate(today)
-            advanceUntilIdle()
-            viewModel.setWeek(12)
-            val nextWeek = today.plus(DatePeriod(days = 7))
-            viewModel.updateDate(nextWeek)
-            advanceUntilIdle()
-            assertEquals(9, viewModel.currentWeek.value)
-            assertEquals(9, viewModel.week.value)
-            assertEquals(nextWeek, viewModel.focusedDate.value)
-            assertEquals(8, AcademicWeekRepository(preferences).get(today))
+    @Test
+    fun crossingIntoAnotherWeekUpdatesTheCalendarWithoutSavingTemporaryBrowsing() =
+        runTest(dispatcher) {
+            withFixture { preferences, _, model ->
+                val today = LocalDate(2026, 11, 8)
+                AcademicWeekRepository(preferences).set(8, today)
+                val viewModel = model()
+                viewModel.updateDate(today)
+                advanceUntilIdle()
+                viewModel.setWeek(12)
+                val nextWeek = today.plus(DatePeriod(days = 7))
+                viewModel.updateDate(nextWeek)
+                advanceUntilIdle()
+                assertEquals(9, viewModel.currentWeek.value)
+                assertEquals(9, viewModel.week.value)
+                assertEquals(nextWeek, viewModel.focusedDate.value)
+                assertEquals(8, AcademicWeekRepository(preferences).get(today))
+            }
         }
-    }
 
     private suspend fun withFixture(block: suspend (AppPreferenceRepository, MockAcademicAffairs, () -> TimetableViewModel) -> Unit) {
         val file = Files.createTempFile("timetable-navigation-", ".db")
-        val database = Room.databaseBuilder<AppDatabase>(file.toString()).setDriver(BundledSQLiteDriver())
-            .setQueryCoroutineContext(dispatcher).build()
+        val database =
+            Room.databaseBuilder<AppDatabase>(file.toString()).setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(dispatcher).build()
         val preferences = AppPreferenceRepository(database)
         val service = MockAcademicAffairs(0, 0)
         val session = LoggedInTimetableSession()
@@ -94,8 +107,13 @@ class TimetableViewModelTest {
         val models = mutableListOf<TimetableViewModel>()
         try {
             block(preferences, service) {
-                TimetableViewModel(repository, preferences, session,
-                    TimetableCustomizationRepository(preferences), AcademicWeekRepository(preferences)).also(models::add)
+                TimetableViewModel(
+                    repository,
+                    preferences,
+                    session,
+                    TimetableCustomizationRepository(preferences),
+                    AcademicWeekRepository(preferences)
+                ).also(models::add)
             }
         } finally {
             models.forEach { it.viewModelScope.cancel() }
@@ -113,7 +131,13 @@ private class LoggedInTimetableSession : SessionManager {
     override suspend fun awaitLogin(): Boolean = false
     override suspend fun getCaptcha(): ByteArray = error("Unused")
     override suspend fun signIn(request: LoginRequest) = Unit
-    override suspend fun login(userId: String, password: String, secondClassroomPassword: String, captcha: String) = Unit
+    override suspend fun login(
+        userId: String,
+        password: String,
+        secondClassroomPassword: String,
+        captcha: String
+    ) = Unit
+
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

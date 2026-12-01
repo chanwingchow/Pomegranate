@@ -23,16 +23,30 @@ private const val ACADEMIC_AFFAIRS_URL = "http://jwxt.gdufe.edu.cn"
  *
  * @param cookieStorage Cookie 仓库，由会话层统一持久化
  */
-private fun HttpClientConfig<*>.configureAcademicAffairs(cookieStorage: CookiesStorage, webVpn: WebVpnSession? = null) {
+private fun HttpClientConfig<*>.configureAcademicAffairs(
+    cookieStorage: CookiesStorage,
+    webVpn: WebVpnSession? = null
+) {
     // 默认请求
     defaultRequest {
         url(ACADEMIC_AFFAIRS_URL)
     }
     // Cookie
     install(HttpCookies) {
-        storage = if (webVpn != null && cookieStorage is CookieStorage) ServiceCookieStorage(cookieStorage, webVpn.cookies, webVpn.router) else cookieStorage
+        storage = if (webVpn != null && cookieStorage is CookieStorage) ServiceCookieStorage(
+            cookieStorage,
+            webVpn.cookies,
+            webVpn.router
+        ) else cookieStorage
     }
-    if (webVpn != null) installServiceTransport(webVpn.router, webVpn::connection, { webVpn.identity }, webVpn::fallback, webVpn::expired, webVpn::saveCookies)
+    if (webVpn != null) installServiceTransport(
+        webVpn.router,
+        webVpn::connection,
+        { webVpn.identity },
+        webVpn::fallback,
+        webVpn::expired,
+        webVpn::saveCookies
+    )
     // 超时：Ktor 默认不设超时，慢响应或连接挂死时界面会一直转圈。
     // 教务是校园网内网服务，整体 20 秒足够；个别大接口按需单独放宽。
     install(HttpTimeout) {
@@ -62,7 +76,10 @@ private fun HttpClientConfig<*>.configureAcademicAffairs(cookieStorage: CookiesS
  *
  * @param cookieStorage Cookie 仓库
  */
-fun baseAcademicAffairsHttpClient(cookieStorage: CookiesStorage, webVpn: WebVpnSession? = null): HttpClient = HttpClient {
+fun baseAcademicAffairsHttpClient(
+    cookieStorage: CookiesStorage,
+    webVpn: WebVpnSession? = null
+): HttpClient = HttpClient {
     configureAcademicAffairs(cookieStorage, webVpn)
 }
 

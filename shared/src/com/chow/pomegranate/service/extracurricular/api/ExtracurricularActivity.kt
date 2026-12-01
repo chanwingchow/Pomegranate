@@ -28,8 +28,17 @@ fun ExtracurricularActivity(webVpn: WebVpnSession? = null): ExtracurricularActiv
                 url("http://2ketang.gdufe.edu.cn")
             }
             if (webVpn != null) {
-                install(HttpCookies) { storage = ServiceCookieStorage(CookieStorage(), webVpn.cookies, webVpn.router) }
-                installServiceTransport(webVpn.router, webVpn::connection, { webVpn.identity }, webVpn::fallback, webVpn::expired, webVpn::saveCookies)
+                install(HttpCookies) {
+                    storage = ServiceCookieStorage(CookieStorage(), webVpn.cookies, webVpn.router)
+                }
+                installServiceTransport(
+                    webVpn.router,
+                    webVpn::connection,
+                    { webVpn.identity },
+                    webVpn::fallback,
+                    webVpn::expired,
+                    webVpn::saveCookies
+                )
             }
             install(HttpTimeout) {
                 requestTimeoutMillis = 20_000

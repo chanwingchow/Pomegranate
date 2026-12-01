@@ -17,7 +17,10 @@ class TimetableRepository(
     private val session: SessionManager,
 ) {
     private data class Owner(val userId: String?, val demo: Boolean)
-    private fun owner() = Owner(session.userId.value, session.accounts.value.any { it.isActive && it.isDemo })
+
+    private fun owner() =
+        Owner(session.userId.value, session.accounts.value.any { it.isActive && it.isDemo })
+
     private val mutex = Mutex()
     private val cache = mutableMapOf<Pair<Owner, Semester>, Timetable>()
     val current: StateFlow<Timetable?>
@@ -28,7 +31,10 @@ class TimetableRepository(
      *
      * @param semester 学期，默认为当前学期
      */
-    suspend fun getTimetable(semester: Semester = Semester.now(), refresh: Boolean = false): Timetable = mutex.withLock {
+    suspend fun getTimetable(
+        semester: Semester = Semester.now(),
+        refresh: Boolean = false
+    ): Timetable = mutex.withLock {
         val owner = owner()
         check(!owner.userId.isNullOrBlank()) { "请先登录。" }
         val key = owner to semester

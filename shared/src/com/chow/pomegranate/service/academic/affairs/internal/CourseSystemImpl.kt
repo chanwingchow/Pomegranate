@@ -59,7 +59,8 @@ internal class CourseSystemImpl(
 
     override suspend fun getSelectedCourseTimetable() =
         SelectedCourseTimetableParser.parse(
-            httpClient.get("/jsxsd/xsxkjg/xsxkkb").bodyAsText())
+            httpClient.get("/jsxsd/xsxkjg/xsxkkb").bodyAsText()
+        )
 
     override suspend fun getCourseDropLogs(): List<CourseDropLog> {
         val html = httpClient.get("/jsxsd/xsxkjg/getTkrzList").bodyAsText()
@@ -111,13 +112,14 @@ internal class CourseSystemImpl(
         category: CourseSelectCategory,
         priority: CourseSelectPriority?,
     ): CourseOperateResult = httpClient.get("/jsxsd/xsxkkc/${category.operateRoute}xkOper") {
-            parameter("jx0404id", id)
-            parameter("xkzy", priority?.id ?: "")
-            parameter("trjf", "")
-            parameter("cxxdlx", "1")
-        }.body()
+        parameter("jx0404id", id)
+        parameter("xkzy", priority?.id ?: "")
+        parameter("trjf", "")
+        parameter("cxxdlx", "1")
+    }.body()
 
-    override suspend fun dropCourse(id: String): CourseOperateResult = httpClient.get("/jsxsd/xsxkjg/xstkOper") {
+    override suspend fun dropCourse(id: String): CourseOperateResult =
+        httpClient.get("/jsxsd/xsxkjg/xstkOper") {
             parameter("jx0404id", id)
         }.body()
 }

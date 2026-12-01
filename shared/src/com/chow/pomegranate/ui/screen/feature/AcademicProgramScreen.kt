@@ -129,8 +129,10 @@ private fun AcademicProgramContent(
     ) { innerPadding ->
         val contentPadding = innerPadding + PaddingValues(16.dp)
 
-        PomPullToRefreshBox(refreshing && uiState is AcademicProgramUiState.Success, { viewModel?.refresh() },
-            contentPadding = innerPadding, enabled = uiState is AcademicProgramUiState.Success) {
+        PomPullToRefreshBox(
+            refreshing && uiState is AcademicProgramUiState.Success, { viewModel?.refresh() },
+            contentPadding = innerPadding, enabled = uiState is AcademicProgramUiState.Success
+        ) {
             when (uiState) {
                 is AcademicProgramUiState.NotLoggedIn -> {
                     // 未登录，不请求受保护接口，直接引导登录
@@ -151,19 +153,23 @@ private fun AcademicProgramContent(
                 is AcademicProgramUiState.Success -> {
                     // 培养方案内容
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    if (uiState.html.isBlank()) EmptyContent(contentPadding = contentPadding, message = stringResource(Res.string.no_degree_plan))
-                    else LazyColumn(
-                        modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(), state = listState,
-                        contentPadding = contentPadding,
-                    ) {
-                        item {
-                            HtmlText(
-                                text = uiState.html,
-                                style = MaterialTheme.typography.bodyLarge,
-                                onUriClick = { uriHandler.openUri(it) },
-                            )
+                        if (uiState.html.isBlank()) EmptyContent(
+                            contentPadding = contentPadding,
+                            message = stringResource(Res.string.no_degree_plan)
+                        )
+                        else LazyColumn(
+                            modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
+                            state = listState,
+                            contentPadding = contentPadding,
+                        ) {
+                            item {
+                                HtmlText(
+                                    text = uiState.html,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    onUriClick = { uriHandler.openUri(it) },
+                                )
+                            }
                         }
-                    }
                     }
                 }
 

@@ -15,7 +15,12 @@ import kotlin.test.assertTrue
 class CampusCalendarTest {
     @Test
     fun officialDaysOffAndMakeupWorkdaysStayDistinct() {
-        val marks = holidayMarkers(listOfNotNull(bundledNationalHoliday(2026), bundledNationalHoliday(2027)))
+        val marks = holidayMarkers(
+            listOfNotNull(
+                bundledNationalHoliday(2026),
+                bundledNationalHoliday(2027)
+            )
+        )
 
         assertTrue(marks.getValue(LocalDate(2026, 10, 1)).isOffDay)
         assertFalse(marks.getValue(LocalDate(2026, 9, 20)).isOffDay)
@@ -27,8 +32,10 @@ class CampusCalendarTest {
     @Test
     fun followingYearsNoticeCanMarkDatesInDecember() {
         val date = LocalDate(2026, 12, 31)
-        val earlier = NationalHolidayYear(2026, emptyList(), listOf(NationalHoliday("元旦", date, false)))
-        val later = NationalHolidayYear(2027, emptyList(), listOf(NationalHoliday("元旦", date, true)))
+        val earlier =
+            NationalHolidayYear(2026, emptyList(), listOf(NationalHoliday("元旦", date, false)))
+        val later =
+            NationalHolidayYear(2027, emptyList(), listOf(NationalHoliday("元旦", date, true)))
 
         assertEquals(2026..2027, holidayScheduleYears(YearMonth(2026, 9), YearMonth(2026, 12)))
         assertEquals(2027..2027, holidayScheduleYears(YearMonth(2027, 2), YearMonth(2027, 7)))

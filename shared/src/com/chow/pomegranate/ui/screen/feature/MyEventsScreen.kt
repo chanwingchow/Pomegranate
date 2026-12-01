@@ -60,7 +60,12 @@ private val eventFilters = listOf(
 )
 
 @Composable
-internal fun MyEventsContent(gridState: LazyGridState, refreshToken: Int, onRefresh: () -> Unit, bottomPadding: Dp) {
+internal fun MyEventsContent(
+    gridState: LazyGridState,
+    refreshToken: Int,
+    onRefresh: () -> Unit,
+    bottomPadding: Dp
+) {
     val repository = koinInject<StudyCatalogRepository>()
     val backStack = LocalBackStack.current
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -78,11 +83,19 @@ internal fun MyEventsContent(gridState: LazyGridState, refreshToken: Int, onRefr
                         if (selected != index) {
                             gridState.requestScrollToItem(0)
                             selected = index
-                            if (backStack.lastOrNull().studyDetailRoute()?.eventId != null) backStack.removeLastOrNull()
+                            if (backStack.lastOrNull()
+                                    .studyDetailRoute()?.eventId != null
+                            ) backStack.removeLastOrNull()
                         }
                     },
                     label = { Text(stringResource(text)) },
-                    leadingIcon = if (selected == index) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
+                    leadingIcon = if (selected == index) ({
+                        Icon(
+                            Icons.Rounded.Check,
+                            null,
+                            Modifier.size(18.dp)
+                        )
+                    }) else null,
                 )
             }
         }
@@ -92,18 +105,34 @@ internal fun MyEventsContent(gridState: LazyGridState, refreshToken: Int, onRefr
                 load = { repository.myEvents(state) },
             ) { records ->
                 if (records.isEmpty()) {
-                    EmptyContent(message = stringResource(Res.string.no_events_with_status, stringResource(label)))
+                    EmptyContent(
+                        message = stringResource(
+                            Res.string.no_events_with_status,
+                            stringResource(label)
+                        )
+                    )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                            columns = GridCells.Adaptive(
+                                300.dp * LocalDensity.current.fontScale.coerceAtLeast(
+                                    1f
+                                )
+                            ),
                             modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                             state = gridState,
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + bottomPadding),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 16.dp + bottomPadding
+                            ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            itemsIndexed(records, key = { _, record -> record.id }) { index, record ->
+                            itemsIndexed(
+                                records,
+                                key = { _, record -> record.id }) { index, record ->
                                 StudyRecordCard(record, Icons.Rounded.Groups, index) {
                                     backStack.openAdaptiveStudyDetail(record.detail)
                                 }
