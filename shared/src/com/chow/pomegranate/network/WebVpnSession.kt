@@ -361,7 +361,7 @@ class WebVpnSession(
     }
 
     suspend fun forgetAccount(account: String) = mutex.withLock {
-        load(); persistence.forget(account)
+        load(); persistence.forget(account, requireRemoval = true)
         if (state.value.account == account) {
             cookies.clear(); state.value = state.value.copy(
                 stage = WebVpnStage.Disconnected,

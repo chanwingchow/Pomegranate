@@ -119,6 +119,7 @@ ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 html-text = { module = "de.charlex.compose:html-text-material3", version.ref = "htmlText" }
 moon-ocr = { module = "io.github.moondev-studio:moon-ocr-kmp", version.ref = "moonKmp" }
 tess4j = { module = "net.sourceforge.tess4j:tess4j", version.ref = "tess4j" }
+java-keyring = { module = "com.github.javakeyring:java-keyring", version = "1.0.4" }
 
 
 koin-compiler-plugin = { module = "io.insert-koin:koin-compiler-plugin", version.ref = "koinCompiler" }

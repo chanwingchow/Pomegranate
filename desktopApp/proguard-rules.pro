@@ -5,6 +5,10 @@
     native <methods>;
 }
 
+# Keyring backends use reflection and native bindings. D-Bus uses Java interface names.
+-keep class com.github.javakeyring.internal.** { *; }
+-keep class org.freedesktop.dbus.** { *; }
+
 # Kotlin serialization and service loaders need their runtime metadata.
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
 -keepclassmembers class **$Companion {

@@ -71,6 +71,7 @@ dependencies@jvm:
   - $libs.cryptography.jdk
   - $libs.ktor.client.okhttp
   - $libs.tess4j
+  - $libs.java.keyring
   - $libs.zxing.core
 
 dependencies@ios:

@@ -150,14 +150,14 @@ internal class MemoryVpnPersistence : WebVpnPersistence {
         this.account = account; this.cookies = cookies
     }
 
-    override suspend fun forget(account: String?) {
+    override suspend fun forget(account: String?, requireRemoval: Boolean) {
         if (account == this.account) {
             this.account = null; cookies = null
         }
     }
 }
 
-private class GatewayFixture(private val captcha: Boolean = false) {
+internal class GatewayFixture(private val captcha: Boolean = false) {
     val router = WebVpnUrlRouter()
     var passwordSubmitted = false
     var otpAccepted = false

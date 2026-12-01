@@ -173,12 +173,12 @@ class SessionManagerImpl(
     override suspend fun deleteAccount(userId: String) {
         val wasActive = this.userId.value == userId || userDao.user(userId)?.isActive == true
 
-        userDao.remove(userId)
         secureStore.remove(userId)
         secureStore.remove(cookieKey(userId))
         secureStore.remove(secondClassroomPasswordKey(userId))
         secureStore.remove(loginTargetKey(userId))
         webVpn?.forgetAccount(userId)
+        userDao.remove(userId)
         extracurricularSessionDao.remove(userId)
 
         if (!wasActive) return
@@ -383,18 +383,16 @@ class SessionManagerImpl(
         target: LoginTarget = LoginTarget.Both,
     ) {
         val saved = userDao.user(userId)
-        if (target.academic) secureStore.put(userId, password)
-        secureStore.put(
-            loginTargetKey(userId),
-            mergeTargets(saved?.let { savedTarget(userId) }, target).name
-        )
-        if (secondClassroomPassword.isNotBlank()) {
-            secureStore.put(secondClassroomPasswordKey(userId), secondClassroomPassword)
-        }
-        if (target.academic) secureStore.put(
-            cookieKey(userId),
-            encodeCookies(cookieStorage.snapshot())
-        )
+        secureStore.putAll(buildMap {
+            put(loginTargetKey(userId), mergeTargets(saved?.let { savedTarget(userId) }, target).name)
+            if (target.academic) {
+                put(userId, password)
+                put(cookieKey(userId), encodeCookies(cookieStorage.snapshot()))
+            }
+            if (secondClassroomPassword.isNotBlank()) {
+                put(secondClassroomPasswordKey(userId), secondClassroomPassword)
+            }
+        })
 
         userDao.save(
             UserEntity(
