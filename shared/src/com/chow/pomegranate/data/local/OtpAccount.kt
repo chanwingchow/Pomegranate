@@ -20,12 +20,21 @@ data class OtpAccountEntity(
     val periodSeconds: Long = 30,
 )
 
+/** 供选择器显示的 OTP 账户标签。 */
+data class OtpAccountLabel(val id: Long, val issuer: String, val accountName: String)
+
 /** OTP 账户 DAO。 */
 @Dao
 interface OtpAccountDao {
     /** 按名称观察全部账户。 */
     @Query("SELECT * FROM otp_accounts ORDER BY issuer COLLATE NOCASE, accountName COLLATE NOCASE, id")
     fun observeAll(): Flow<List<OtpAccountEntity>>
+
+    @Query(
+        "SELECT id, issuer, accountName FROM otp_accounts WHERE digits = 6 " +
+            "ORDER BY issuer COLLATE NOCASE, accountName COLLATE NOCASE, id"
+    )
+    fun observeSixDigitLabels(): Flow<List<OtpAccountLabel>>
 
     /** 返回指定账户。 */
     @Query("SELECT * FROM otp_accounts WHERE id = :id LIMIT 1")

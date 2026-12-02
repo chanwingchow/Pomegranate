@@ -468,6 +468,7 @@
     <string name="share_pdf">分享 PDF</string>
     <string name="show_courses_outside_week">顯示非本週課程</string>
     <string name="sign_in_all_services">全部登入</string>
+    <string name="sign_in_through_webvpn">需要 WebVPN 時，應用程式會先連線 WebVPN，再繼續登入。</string>
     <string name="sign_in_and_save">登入並儲存帳號</string>
     <string name="sign_in_second_classroom_only">僅第二課堂</string>
     <string name="skip_version">跳過此版本</string>
@@ -539,6 +540,12 @@
     <string name="view_release_page">檢視釋出頁</string>
     <string name="view_update">檢視更新</string>
     <string name="webvpn_auth_failed">WebVPN 認證未完成，請檢查網路及統一身分認證密碼後重試。</string>
+    <string name="webvpn_choose_otp">從現有 OTP 選擇</string>
+    <string name="webvpn_otp_picker_title">選擇動態驗證碼</string>
+    <string name="webvpn_otp_picker_instruction">選擇帳號後，驗證碼會填入登入頁。</string>
+    <string name="webvpn_otp_fill">填入</string>
+    <string name="webvpn_otp_empty">沒有已儲存的六位動態驗證碼，可返回手動輸入。</string>
+    <string name="webvpn_otp_unavailable">此 OTP 項目已無法使用，請重新選擇。</string>
     <string name="webvpn_auth_incomplete">統一認證未完成，可能需要其他驗證方式，請稍後重試。</string>
     <string name="webvpn_captcha_failed">認證失敗，請重新連線並檢查驗證碼。</string>
     <string name="webvpn_connection_description">始終透過 WebVPN 訪問</string>

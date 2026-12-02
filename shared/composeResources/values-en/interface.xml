@@ -468,6 +468,7 @@
     <string name="share_pdf">Share PDF</string>
     <string name="show_courses_outside_week">Show courses outside this week</string>
     <string name="sign_in_all_services">All services</string>
+    <string name="sign_in_through_webvpn">When required, the app connects to WebVPN before continuing sign-in.</string>
     <string name="sign_in_and_save">Sign in and save account</string>
     <string name="sign_in_second_classroom_only">Second Classroom only</string>
     <string name="skip_version">Skip this version</string>
@@ -539,6 +540,12 @@
     <string name="view_release_page">View release page</string>
     <string name="view_update">View update</string>
     <string name="webvpn_auth_failed">Couldn’t sign in to WebVPN. Check your connection and campus password, then try again.</string>
+    <string name="webvpn_choose_otp">Choose a saved OTP</string>
+    <string name="webvpn_otp_picker_title">Choose a verification code</string>
+    <string name="webvpn_otp_picker_instruction">Choose an account to fill in its code on the sign-in screen.</string>
+    <string name="webvpn_otp_fill">Fill in</string>
+    <string name="webvpn_otp_empty">There are no saved six-digit codes. Go back to enter a code manually.</string>
+    <string name="webvpn_otp_unavailable">This OTP entry is unavailable. Choose another entry.</string>
     <string name="webvpn_auth_incomplete">Campus sign-in did not complete. Another verification method may be required. Try again later.</string>
     <string name="webvpn_captcha_failed">Verification failed. Reconnect and check the verification code.</string>
     <string name="webvpn_connection_description">Always use WebVPN</string>

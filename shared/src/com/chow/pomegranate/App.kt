@@ -111,6 +111,7 @@ import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
 import com.chow.pomegranate.ui.screen.login.LoginErrorRoute
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
+import com.chow.pomegranate.ui.screen.login.WebVpnOtpPickerRoute
 import com.chow.pomegranate.ui.screen.login.loginEntry
 import com.chow.pomegranate.ui.screen.main.MainRoute
 import com.chow.pomegranate.ui.screen.main.mainEntry
@@ -195,6 +196,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(ConnectionSettingsRoute::class)
             subclass(LoginErrorRoute::class)
             subclass(SecondClassLoginRoute::class)
+            subclass(WebVpnOtpPickerRoute::class)
             subclass(OtpRoute::class)
             subclass(ContactRoute::class)
             subclass(NoticeRoute::class)

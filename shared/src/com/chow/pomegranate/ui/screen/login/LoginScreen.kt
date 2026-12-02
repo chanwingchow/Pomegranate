@@ -31,22 +31,25 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.*
 import com.chow.pomegranate.Res
-import com.chow.pomegranate.academic_affairs_password
 import com.chow.pomegranate.captcha
 import com.chow.pomegranate.captcha_autofill_hint
 import com.chow.pomegranate.captcha_display_failed
 import com.chow.pomegranate.captcha_load_failed
 import com.chow.pomegranate.captcha_refresh_hint
 import com.chow.pomegranate.choose_saved_account
-import com.chow.pomegranate.enter_academic_affairs_password
 import com.chow.pomegranate.enter_student_id
 import com.chow.pomegranate.extracurricular_password
 import com.chow.pomegranate.forget_password
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.logging_in
+import com.chow.pomegranate.network.WebVpnStage
+import com.chow.pomegranate.network.WebVpnState
+import com.chow.pomegranate.network.needsSignInFor
+import com.chow.pomegranate.repository.OtpAccountRepository
 import com.chow.pomegranate.login
 import com.chow.pomegranate.optional_student_id_password
 import com.chow.pomegranate.password_reset_open_failed
@@ -64,11 +67,13 @@ import com.chow.pomegranate.ui.navigation.popDestination
 import com.chow.pomegranate.use_saved_password
 import com.chow.pomegranate.username
 import com.chow.pomegranate.view_details
+import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
@@ -84,6 +89,7 @@ fun EntryProviderScope<NavKey>.loginEntry() {
     entry<LoginRoute> { LoginScreen() }
     entry<SecondClassLoginRoute> { LoginScreen(initialTarget = LoginTarget.SecondClassroom) }
     entry<ConnectionSettingsRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { ConnectionSettingsSheet() }
+    entry<WebVpnOtpPickerRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { WebVpnOtpPickerSheet(it) }
     entry<LoginErrorRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { route ->
         val backStack = LocalBackStack.current
         Column(
@@ -131,17 +137,27 @@ private fun LoginScreen(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var accountMenu by remember { mutableStateOf(false) }
     val accounts by viewModel.accounts.collectAsState()
-    val hasSavedAccount = accounts.any { it.userId == username.text.toString() }
+    val selectedAccount = accounts.firstOrNull { it.userId == username.text.toString().trim() }
     val loggingIn by viewModel.isLoggingIn.collectAsState()
+    val verifyingWebVpn by viewModel.isVerifyingWebVpn.collectAsState()
+    val formLocked = loggingIn || verifyingWebVpn
     val loadingCaptcha by viewModel.isLoadingCaptcha.collectAsState()
     val bytes by viewModel.captcha.collectAsState()
-    val connection = org.koin.compose.koinInject<com.chow.pomegranate.network.WebVpnSession>()
-    val connectionState by connection.state.collectAsState()
-    LaunchedEffect(
-        target,
-        connectionState.policy,
-        connectionState.stage == com.chow.pomegranate.network.WebVpnStage.Connected
-    ) { viewModel.connectionChanged(target) }
+    val connectionState by viewModel.connectionState.collectAsState()
+    val needsWebVpn = connectionState.needsSignInFor(username.text.toString().trim())
+    LaunchedEffect(target, connectionState.policy, connectionState.stage == WebVpnStage.Connected) {
+        viewModel.connectionChanged(target)
+    }
+    LaunchedEffect(bytes, connectionState.revision) {
+        captcha.edit { replace(0, length, "") }
+    }
+    DisposableEffect(viewModel, scope) {
+        onDispose {
+            viewModel.discardPendingWebVpnLogin()?.let { revision ->
+                scope.launch { viewModel.cancelWebVpnChallenge(revision) }
+            }
+        }
+    }
     LaunchedEffect(viewModel, language) {
         viewModel.errors.collectLatest { error ->
             val message =
@@ -167,7 +183,7 @@ private fun LoginScreen(
         focus.clearFocus()
         viewModel.login(
             username.text.toString(), password.text.toString(), secondPassword.text.toString(),
-            captcha.text.toString(), target, saveAccount
+            captcha.text.toString(), target, saveAccount,
         ) { backStack.popDestination() }
     }
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
@@ -195,8 +211,8 @@ private fun LoginScreen(
                     val option = if (index == 0) LoginTarget.Both else LoginTarget.SecondClassroom
                     FilterChip(
                         target == option,
-                        onClick = { if (!loggingIn) targetIndex = option.ordinal },
-                        enabled = !loggingIn,
+                        onClick = { targetIndex = option.ordinal },
+                        enabled = !formLocked,
                         label = {
                             Text(
                                 if (index == 0) stringResource(Res.string.sign_in_all_services) else stringResource(
@@ -229,7 +245,36 @@ private fun LoginScreen(
                 contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item { ConnectionModeCard() }
+                item { ConnectionModeCard(enabled = !formLocked) }
+                if (verifyingWebVpn) {
+                    item(key = "webVpnVerification") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (connectionState.stage == WebVpnStage.Otp || connectionState.stage == WebVpnStage.Captcha) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    WebVpnVerificationFields(connectionState, enabled = !loggingIn) { code ->
+                                        focus.clearFocus()
+                                        viewModel.submitWebVpnVerification(code) { backStack.popDestination() }
+                                    }
+                                }
+                            }
+                            TextButton(onClick = viewModel::cancelWebVpnVerification, enabled = !loggingIn) {
+                                Text(stringResource(Res.string.cancel))
+                            }
+                        }
+                    }
+                    return@LazyColumn
+                }
+                if (needsWebVpn) item {
+                    Text(
+                        stringResource(Res.string.sign_in_through_webvpn),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 item {
                     Box {
                         PomStateTextField(
@@ -243,12 +288,12 @@ private fun LoginScreen(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
                             ),
-                            enabled = !loggingIn,
+                            enabled = !formLocked,
                             leadingIcon = { Icon(Icons.Rounded.PersonOutline, null) },
                             trailingIcon = {
                                 if (accounts.isNotEmpty()) IconButton(onClick = {
                                     accountMenu = true
-                                }, enabled = !loggingIn) {
+                                }, enabled = !formLocked) {
                                     Icon(
                                         Icons.Rounded.ExpandMore,
                                         stringResource(Res.string.choose_saved_account)
@@ -267,18 +312,16 @@ private fun LoginScreen(
                         }
                     }
                 }
-                if (target.academic) {
+                if (target.academic || needsWebVpn) {
                     item {
                         PomStateTextField(
                             password,
                             fieldModifier(1),
-                            label = stringResource(Res.string.academic_affairs_password),
-                            placeholder = if (hasSavedAccount) stringResource(Res.string.use_saved_password) else stringResource(
-                                Res.string.enter_academic_affairs_password
-                            ),
+                            label = stringResource(Res.string.sso_password),
+                            placeholder = if (selectedAccount?.target?.academic == true) stringResource(Res.string.use_saved_password) else "",
                             secure = true,
                             visible = passwordVisible,
-                            enabled = !loggingIn,
+                            enabled = !formLocked,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password,
                                 imeAction = ImeAction.Next
@@ -290,13 +333,13 @@ private fun LoginScreen(
                                     { passwordVisible = it })
                             })
                     }
-                    item {
+                    if (target.academic && !needsWebVpn) item {
                         PomStateTextField(
                             captcha,
                             fieldModifier(2),
                             label = stringResource(Res.string.captcha),
                             placeholder = stringResource(Res.string.captcha_autofill_hint),
-                            enabled = !loggingIn,
+                            enabled = !formLocked,
                             inputTransformation = InputTransformation.maxLength(4),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Ascii,
@@ -306,7 +349,7 @@ private fun LoginScreen(
                             leadingContent = {
                                 Surface(
                                     onClick = viewModel::refreshCaptcha,
-                                    enabled = !loadingCaptcha && !loggingIn,
+                                    enabled = !loadingCaptcha && !formLocked,
                                     shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                     modifier = Modifier.padding(vertical = 4.dp).width(96.dp)
@@ -341,6 +384,7 @@ private fun LoginScreen(
                 if (target.secondClassroom) item {
                     if (target == LoginTarget.Both) TextButton(
                         onClick = { expanded = !expanded },
+                        enabled = !formLocked,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(Res.string.set_second_classroom_password)); Spacer(
@@ -356,12 +400,12 @@ private fun LoginScreen(
                             secondPassword,
                             fieldModifier(3),
                             label = stringResource(Res.string.extracurricular_password),
-                            placeholder = if (hasSavedAccount) stringResource(Res.string.use_saved_password) else stringResource(
+                            placeholder = if (selectedAccount?.target?.secondClassroom == true) stringResource(Res.string.use_saved_password) else stringResource(
                                 Res.string.optional_student_id_password
                             ),
                             secure = true,
                             visible = secondVisible,
-                            enabled = !loggingIn,
+                            enabled = !formLocked,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password,
                                 imeAction = ImeAction.Done
@@ -384,12 +428,12 @@ private fun LoginScreen(
                         Row(
                             Modifier.toggleable(
                                 saveAccount,
-                                enabled = !loggingIn,
+                                enabled = !formLocked,
                                 role = Role.Checkbox,
                                 onValueChange = { saveAccount = it }),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(saveAccount, onCheckedChange = null, enabled = !loggingIn)
+                            Checkbox(saveAccount, onCheckedChange = null, enabled = !formLocked)
                             Text(
                                 stringResource(Res.string.save_account),
                                 style = MaterialTheme.typography.bodyMedium
@@ -420,4 +464,88 @@ private fun LoginScreen(
             }
         }
     }
+}
+
+@Composable
+private fun WebVpnVerificationFields(
+    state: WebVpnState,
+    enabled: Boolean,
+    onVerify: (String) -> Unit,
+) {
+    val otp = state.stage == WebVpnStage.Otp
+    val code = remember(state.stage, state.revision) { TextFieldState() }
+    var filling by remember(state.revision) { mutableStateOf(false) }
+    val canVerify = enabled && !filling && code.text.isNotBlank()
+    val verify = { if (canVerify) onVerify(code.text.toString()) }
+    if (otp) {
+        val repository = koinInject<OtpAccountRepository>()
+        val snackbar = LocalSnackbarHostState.current
+        val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
+        val scope = rememberCoroutineScope()
+        ResultEffect<WebVpnOtpSelection> { selection ->
+            if (state.revision == selection.challengeRevision && !filling) {
+                filling = true
+                scope.launch {
+                    val value = try {
+                        runSuspendCatching { repository.sixDigitCode(selection.id) }.getOrNull()
+                    } finally {
+                        filling = false
+                    }
+                    if (value == null) snackbar.showSnackbar(unavailable)
+                    else code.setTextAndPlaceCursorAtEnd(value)
+                }
+            }
+        }
+    }
+    Text(
+        stringResource(if (otp) Res.string.sso_otp_instruction else Res.string.sso_captcha_instruction),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    state.captcha?.let { bytes ->
+        val bitmap = remember(bytes) { runCatching { bytes.decodeToImageBitmap() }.getOrNull() }
+        bitmap?.let {
+            Image(
+                it,
+                stringResource(Res.string.sso_verification_code),
+                Modifier.height(56.dp).fillMaxWidth(),
+            )
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        PomStateTextField(
+            code,
+            Modifier.fillMaxWidth(),
+            label = stringResource(if (otp) Res.string.otp_code else Res.string.image_verification_code),
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (otp) KeyboardType.Number else KeyboardType.Ascii,
+                imeAction = ImeAction.Done,
+            ),
+            onKeyboardAction = KeyboardActionHandler { verify() },
+        )
+        if (otp) {
+            val backStack = LocalBackStack.current
+            val focus = LocalFocusManager.current
+            TextButton(
+                onClick = {
+                    val route = WebVpnOtpPickerRoute(state.revision)
+                    if (backStack.lastOrNull() != route) {
+                        focus.clearFocus()
+                        backStack.add(route)
+                    }
+                },
+                modifier = Modifier.align(Alignment.End),
+                enabled = enabled && !filling,
+            ) {
+                Icon(Icons.Rounded.VpnKey, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.webvpn_choose_otp))
+            }
+        }
+    }
+    Button(
+        onClick = verify,
+        enabled = canVerify,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(Res.string.verify_and_connect)) }
 }

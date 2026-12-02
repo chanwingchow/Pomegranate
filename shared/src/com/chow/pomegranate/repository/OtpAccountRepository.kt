@@ -6,6 +6,7 @@ import com.chow.pomegranate.data.local.OtpAccountEntity
 import com.chow.pomegranate.tool.otp.TotpGenerator
 import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.Single
+import kotlin.time.Clock
 
 /** OTP 账户仓库。 */
 @Single
@@ -14,6 +15,15 @@ class OtpAccountRepository(database: AppDatabase) {
 
     /** 观察全部账户。 */
     fun observeAll(): Flow<List<OtpAccountEntity>> = dao.observeAll()
+
+    /** 选择六位验证码条目时只读取显示名称。 */
+    internal fun observeSixDigitLabels() = dao.observeSixDigitLabels()
+
+    /** 根据显式选择的条目生成一次口令。条目已删除或位数已改变时返回 null。 */
+    internal suspend fun sixDigitCode(id: Long, epochSeconds: Long = Clock.System.now().epochSeconds): String? {
+        val account = dao.account(id)?.takeIf { it.digits == 6 } ?: return null
+        return TotpGenerator(account.secret, account.digits, account.periodSeconds).generate(epochSeconds)
+    }
 
     /** 返回指定账户。 */
     suspend fun get(id: Long): OtpAccountEntity? = dao.account(id)

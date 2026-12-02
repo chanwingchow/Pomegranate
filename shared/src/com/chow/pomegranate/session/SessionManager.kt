@@ -86,6 +86,9 @@ interface SessionManager {
 
     suspend fun signIn(request: LoginRequest)
 
+    /** 使用本次输入或该账号已保存的教务密码连接 WebVPN。无可用凭据时返回 false。 */
+    suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean = true): Boolean = false
+
     suspend fun awaitSecondClassroomLogin(): Boolean? =
         if (secondClassroomState.value == SessionState.Active) false else null
 

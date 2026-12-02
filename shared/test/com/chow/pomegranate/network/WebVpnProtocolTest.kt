@@ -4,6 +4,7 @@ import io.ktor.client.engine.mock.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.http.content.OutgoingContent
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
@@ -157,18 +158,26 @@ internal class MemoryVpnPersistence : WebVpnPersistence {
     }
 }
 
-internal class GatewayFixture(private val captcha: Boolean = false) {
+internal class GatewayFixture(
+    private val captcha: Boolean = false,
+    private val expectedUserId: String = "demo-user",
+) {
     val router = WebVpnUrlRouter()
     var passwordSubmitted = false
     var otpAccepted = false
     val formServices = mutableListOf<String?>()
-    fun engine() = MockEngine { request ->
+    fun engine(dispatcher: CoroutineDispatcher? = null) = MockEngine(MockEngineConfig().apply {
+        this.dispatcher = dispatcher
+        addHandler { request -> handleRequest(request) }
+    })
+
+    private suspend fun MockRequestHandleScope.handleRequest(request: HttpRequestData): HttpResponseData {
         assertEquals(router.gateway.host, request.url.host, "认证链不能跳回直连地址")
         val logical = router.original(request.url)
         val path = logical.encodedPath
         val html = headersOf(HttpHeaders.ContentType, "text/html;charset=UTF-8")
         val json = headersOf(HttpHeaders.ContentType, "application/json")
-        when {
+        return when {
             path == "/rump_frontend/login/" -> respond(
                 """<html><a id="url" href="http://authserver.gdufe.edu.cn/authserver/login?service=${router.callback}">登录</a></html>""",
                 headers = headersOf(
@@ -201,7 +210,7 @@ internal class GatewayFixture(private val captcha: Boolean = false) {
                 val fields = parseQueryString(
                     (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
                 )
-                assertEquals("demo-user", fields["username"])
+                assertEquals(expectedUserId, fields["username"])
                 assertTrue(fields["password"].orEmpty().length > 80)
                 if (captcha) assertEquals("abcd", fields["captcha"])
                 formServices += request.url.parameters["service"]

@@ -50,6 +50,14 @@ data class WebVpnState(
     val revision: Long = 0
 )
 
+internal class WebVpnAccountMismatchException :
+    IllegalStateException("WebVPN 与登录账号不同，请先连接对应账号的 WebVPN。")
+
+internal fun WebVpnState.needsSignInFor(userId: String): Boolean =
+    policy != ConnectionPolicy.Direct && (policy == ConnectionPolicy.Proxy || viaProxy) &&
+        (stage != WebVpnStage.Connected && stage != WebVpnStage.Restoring ||
+            userId.isNotBlank() && account != userId)
+
 /** 门户认证独立于教务登录，不保存门户密码或 OTP；仅加密保存已验证的网关 Cookie。 */
 class WebVpnSession(
     private val persistence: WebVpnPersistence,
@@ -62,6 +70,7 @@ class WebVpnSession(
     private val mutex = Mutex()
     private var loaded = false
     private var businessAccount: String? = null
+    private var saveGatewayCookies = true
     private var pendingForm: Pair<Url, Map<String, String>>? = null
     private val json = Json { ignoreUnknownKeys = true }
     val identity: String get() = state.value.let { "${it.revision}:${it.viaProxy}:${it.account}:${businessAccount.orEmpty()}" }
@@ -126,17 +135,18 @@ class WebVpnSession(
         ServiceConnection(ConnectionMode.WebVpn, identity)
     }
 
-    suspend fun requireAccount(account: String) = mutex.withLock {
+    suspend fun requireAccount(account: String, saveCookies: Boolean? = null) = mutex.withLock {
         load()
         if (state.value.policy == ConnectionPolicy.Proxy || state.value.viaProxy) {
             ensureGateway()
             checkAccount(account)
         }
+        if (state.value.account == account && saveCookies != null) saveGatewayCookies = saveCookies
         businessAccount = account
     }
 
     private fun checkAccount(account: String? = businessAccount) {
-        check(account == null || state.value.account == account) { "WebVPN 与登录账号不同，请先连接对应账号的 WebVPN。" }
+        if (account != null && state.value.account != account) throw WebVpnAccountMismatchException()
     }
 
     fun releaseAccount() {
@@ -164,11 +174,12 @@ class WebVpnSession(
         false
     }
 
-    suspend fun begin(account: String, password: String) = mutex.withLock {
+    suspend fun begin(account: String, password: String, saveCookies: Boolean = true) = mutex.withLock {
         load()
         require(account.isNotBlank() && password.isNotBlank()) { "请输入学号和统一身份认证密码。" }
         persistence.forget(state.value.account.takeIf(String::isNotBlank)); cookies.clear()
         businessAccount = null; pendingForm = null
+        saveGatewayCookies = saveCookies
         state.value = state.value.copy(
             account = account.trim(),
             stage = WebVpnStage.Connecting,
@@ -331,14 +342,15 @@ class WebVpnSession(
             viaProxy = state.value.policy == ConnectionPolicy.Proxy || state.value.policy == ConnectionPolicy.Automatic && state.value.viaProxy,
             revision = state.value.revision + 1
         )
-        persistence.save(state.value.account, encodeCookies(cookies.snapshot()))
+        persistGatewayCookies()
     }
 
     suspend fun saveCookies() = mutex.withLock {
-        if (state.value.stage == WebVpnStage.Connected) persistence.save(
-            state.value.account,
-            encodeCookies(cookies.snapshot())
-        )
+        if (state.value.stage == WebVpnStage.Connected) persistGatewayCookies()
+    }
+
+    private suspend fun persistGatewayCookies() {
+        if (saveGatewayCookies) persistence.save(state.value.account, encodeCookies(cookies.snapshot()))
     }
 
     suspend fun expired() = mutex.withLock { expireInternal() }
@@ -371,8 +383,10 @@ class WebVpnSession(
         }
     }
 
-    suspend fun cancelChallenge() = mutex.withLock {
-        cancelChallengeInternal()
+    suspend fun cancelChallenge(expectedRevision: Long? = null) = mutex.withLock {
+        if (expectedRevision == null || state.value.revision == expectedRevision) {
+            cancelChallengeInternal()
+        }
     }
 
     private suspend fun cancelChallengeInternal() {

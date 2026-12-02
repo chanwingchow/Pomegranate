@@ -28,6 +28,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
+import com.chow.pomegranate.network.WebVpnAccountMismatchException
+import com.chow.pomegranate.network.WebVpnLoginRequiredException
 import com.chow.pomegranate.network.WebVpnSession
 
 /**
@@ -87,7 +89,7 @@ class SessionManagerImpl(
     override suspend fun signIn(request: LoginRequest) {
         require(request.userId.isNotBlank()) { "请输入学号。" }
         mutex.withLock {
-            webVpn?.requireAccount(request.userId)
+            webVpn?.requireAccount(request.userId, saveCookies = request.saveAccount)
             val previous = activeLogin?.takeIf { it.userId == request.userId }
             val saved = userDao.user(request.userId)
             val resolved = request.copy(
@@ -124,6 +126,17 @@ class SessionManagerImpl(
                 secondClassroomPassword = if (resolved.target.secondClassroom) resolved.secondClassroomPassword else previous?.secondClassroomPassword.orEmpty(),
                 saveAccount = resolved.saveAccount && previous?.saveAccount != false,
             )
+        }
+    }
+
+    override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean {
+        val vpn = webVpn ?: return false
+        return mutex.withLock {
+            val resolvedPassword = password.ifBlank { secureStore.get(userId).orEmpty() }
+            if (resolvedPassword.isBlank()) return@withLock false
+            logout(requireCookieRemoval = false)
+            vpn.begin(userId, resolvedPassword, saveCookies = saveAccount)
+            true
         }
     }
 
@@ -223,7 +236,9 @@ class SessionManagerImpl(
         }
     }
 
-    override suspend fun logout() {
+    override suspend fun logout() = logout(requireCookieRemoval = true)
+
+    private suspend fun logout(requireCookieRemoval: Boolean) {
         val loggedOutUserId = userId.value
 
         // 服务端登出失败不应阻塞本地登出
@@ -240,7 +255,11 @@ class SessionManagerImpl(
         // 同时清掉持久化的 Cookie：只清内存罐的话，下次启动会拿旧 Cookie
         // 直接恢复成已登录，公共设备上等于没登出。
         if (loggedOutUserId != null) {
-            secureStore.remove(cookieKey(loggedOutUserId))
+            try {
+                secureStore.remove(cookieKey(loggedOutUserId))
+            } catch (failure: SecureStoreUnavailableException) {
+                if (requireCookieRemoval) throw failure
+            }
         }
     }
 
@@ -353,9 +372,10 @@ class SessionManagerImpl(
                 }
             }
 
-            is LoginResult.Fail.Unknow -> throw LoginException(
-                result.throwable.message ?: "登录失败，请稍后重试。",
-            )
+            is LoginResult.Fail.Unknow -> when (val failure = result.throwable) {
+                is WebVpnLoginRequiredException, is WebVpnAccountMismatchException -> throw failure
+                else -> throw LoginException(failure.message ?: "登录失败，请稍后重试。")
+            }
         }
     }
 

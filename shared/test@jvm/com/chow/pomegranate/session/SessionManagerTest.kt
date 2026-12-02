@@ -3,6 +3,11 @@ package com.chow.pomegranate.session
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.chow.pomegranate.data.local.AppDatabase
+import com.chow.pomegranate.network.ConnectionPolicy
+import com.chow.pomegranate.network.GatewayFixture
+import com.chow.pomegranate.network.MemoryVpnPersistence
+import com.chow.pomegranate.network.WebVpnSession
+import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.LoginParam
 import com.chow.pomegranate.service.academic.affairs.model.LoginResult
@@ -25,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
@@ -36,6 +42,33 @@ import kotlin.test.assertNull
 class SessionManagerTest {
     private var managerJob: Job? = null
     private val clients = mutableListOf<HttpClient>()
+
+    @Test
+    fun webVpnCanReuseTheSavedAcademicCredentialOnlyForItsAccount() = runBlocking<Unit> {
+        val account = "202400000009"
+        val fixture = GatewayFixture(expectedUserId = account)
+        val vpn = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        val db = createDatabase()
+        try {
+            val store = FakeSecureStore()
+            val manager = createManager(db, FakeAuth(), store, webVpn = vpn)
+            manager.signIn(LoginRequest(account, "campus-password", captcha = "abcd", target = LoginTarget.Academic))
+            vpn.setPolicy(ConnectionPolicy.Proxy)
+
+            assertFalse(manager.beginWebVpnForLogin("202400000008", ""))
+            assertFalse(fixture.passwordSubmitted)
+            assertTrue(manager.beginWebVpnForLogin(account, ""))
+            assertEquals(WebVpnStage.Otp, vpn.state.value.stage)
+            assertEquals("campus-password", store.get(account))
+            vpn.submitOtp("123456")
+            manager.signIn(LoginRequest(account, captcha = "abcd", target = LoginTarget.Academic))
+            assertEquals(SessionState.Active, manager.state.value)
+        } finally {
+            closeManager()
+            vpn.close()
+            db.close()
+        }
+    }
 
     @Test
     fun secondClassroomOnlyPersistsAndRestoresWithoutAcademicRequests() = runBlocking<Unit> {
@@ -361,6 +394,7 @@ class SessionManagerTest {
         auth: AcademicAffairs.Auth,
         secureStore: SecureStore = FakeSecureStore(),
         extra: FakeExtracurricularActivity = FakeExtracurricularActivity(),
+        webVpn: WebVpnSession? = null,
     ): SessionManager = SessionManagerImpl(
         auth = auth,
         extracurricularActivity = extra,
@@ -370,6 +404,7 @@ class SessionManagerTest {
         extracurricularSessionDao = database.extracurricularSessionDao(),
         ocrEngine = FakeOcrEngine(),
         secureStore = secureStore,
+        webVpn = webVpn,
     ).also { manager ->
         // The application singleton owns a private, application-lifetime scope.
         // This short-lived fixture must stop its Room observer before closing the DB.

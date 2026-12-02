@@ -1,11 +1,8 @@
 package com.chow.pomegranate.ui.screen.login
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
@@ -19,7 +16,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,12 +27,9 @@ import com.chow.pomegranate.connection_proxy
 import com.chow.pomegranate.connection_setting_failed
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
-import com.chow.pomegranate.network.WebVpnMessage
-import com.chow.pomegranate.webvpn_credentials_required
+import com.chow.pomegranate.login
 import com.chow.pomegranate.automatic_connection_description
-import com.chow.pomegranate.connect_webvpn
 import com.chow.pomegranate.connected_as
-import com.chow.pomegranate.connecting
 import com.chow.pomegranate.connection_change_sign_in_again
 import com.chow.pomegranate.connection_method
 import com.chow.pomegranate.connection_required_suffix
@@ -45,21 +38,13 @@ import com.chow.pomegranate.direct_connection_description
 import com.chow.pomegranate.direct_suffix
 import com.chow.pomegranate.disconnect
 import com.chow.pomegranate.done
-import com.chow.pomegranate.image_verification_code
 import com.chow.pomegranate.network.*
-import com.chow.pomegranate.otp_code
 import com.chow.pomegranate.proxy_suffix
-import com.chow.pomegranate.reconnect
 import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.sso_captcha_instruction
-import com.chow.pomegranate.sso_otp_instruction
-import com.chow.pomegranate.sso_password
-import com.chow.pomegranate.sso_verification_code
+import com.chow.pomegranate.sign_in_through_webvpn
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
-import com.chow.pomegranate.username
-import com.chow.pomegranate.verify_and_connect
 import com.chow.pomegranate.webvpn_connection_description
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -67,7 +52,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -115,19 +99,6 @@ class ConnectionSettingsViewModel(
         }
     }
 
-    fun connect(account: String, password: String) = run {
-        if (demo.isEnabled()) {
-            events.send(Res.string.demo_no_connection); return@run
-        }
-        if (account.isBlank() || password.isBlank()) {
-            events.send(Res.string.webvpn_credentials_required); return@run
-        }
-        session.logout()
-        vpn.begin(account, password)
-    }
-
-    fun otp(value: String) = run { vpn.submitOtp(value) }
-    fun captcha(value: String) = run { vpn.submitCaptcha(value) }
     fun disconnect() = run {
         if (!demo.isEnabled()) session.logout()
         vpn.disconnect()
@@ -144,13 +115,13 @@ internal fun connectionPolicyLabel(policy: ConnectionPolicy): String = stringRes
 )
 
 @Composable
-internal fun ConnectionModeCard(modifier: Modifier = Modifier) {
+internal fun ConnectionModeCard(modifier: Modifier = Modifier, enabled: Boolean = true) {
     val vpn = koinInject<WebVpnSession>()
     val state by vpn.state.collectAsState()
     val stack = LocalBackStack.current
     LaunchedEffect(vpn) { vpn.initialize() }
     Surface(
-        onClick = { stack.add(ConnectionSettingsRoute) }, modifier = modifier.fillMaxWidth(),
+        onClick = { stack.add(ConnectionSettingsRoute) }, enabled = enabled, modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(
@@ -191,21 +162,6 @@ internal fun ConnectionSettingsSheet(viewModel: ConnectionSettingsViewModel = ko
     val stack = LocalBackStack.current
     // ModalBottomSheet 使用独立窗口，提示需在当前弹层中显示；沿用统一的安全间距。
     val snackbar = remember { SnackbarHostState() }
-    val vpn = koinInject<WebVpnSession>()
-    val cleanupScope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
-    val username = androidx.compose.foundation.text.input.rememberTextFieldState()
-    val password = remember { TextFieldState() }
-    val code = remember { TextFieldState() }
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(state.account) {
-        if (username.text.isEmpty() && state.account.isNotEmpty()) username.edit {
-            replace(
-                0,
-                length,
-                state.account
-            )
-        }
-    }
     val language = LocalAppLanguage.current
     LaunchedEffect(viewModel, language) {
         viewModel.messages.collect {
@@ -222,17 +178,6 @@ internal fun ConnectionSettingsSheet(viewModel: ConnectionSettingsViewModel = ko
         }
         snackbar.showSnackbar(text)
     }
-    LaunchedEffect(state.stage) {
-        code.edit { replace(0, length, "") }
-        if (state.stage in setOf(
-                WebVpnStage.Otp,
-                WebVpnStage.Captcha,
-                WebVpnStage.Connected,
-                WebVpnStage.Failed
-            )
-        ) password.edit { replace(0, length, "") }
-    }
-    DisposableEffect(vpn) { onDispose { cleanupScope.launch { vpn.cancelChallenge() } } }
     val height =
         with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .85f }
     Box(Modifier.fillMaxWidth()) {
@@ -318,84 +263,21 @@ internal fun ConnectionSettingsSheet(viewModel: ConnectionSettingsViewModel = ko
                         }
                     }
 
-                    WebVpnStage.Otp, WebVpnStage.Captcha -> {
-                        val otp = state.stage == WebVpnStage.Otp
+                    else -> if (demo != true) {
                         Text(
-                            if (otp) stringResource(Res.string.sso_otp_instruction) else stringResource(
-                                Res.string.sso_captcha_instruction
-                            ), style = MaterialTheme.typography.bodyMedium
-                        )
-                        state.captcha?.let { bytes ->
-                            val bitmap =
-                                remember(bytes) { runCatching { bytes.decodeToImageBitmap() }.getOrNull() }
-                            bitmap?.let {
-                                Image(
-                                    it,
-                                    stringResource(Res.string.sso_verification_code),
-                                    Modifier.height(56.dp).fillMaxWidth()
-                                )
-                            }
-                        }
-                        PomStateTextField(
-                            code,
-                            Modifier.fillMaxWidth(),
-                            label = if (otp) stringResource(Res.string.otp_code) else stringResource(
-                                Res.string.image_verification_code
-                            ),
-                            enabled = !busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = if (otp) KeyboardType.Number else KeyboardType.Ascii)
+                            stringResource(Res.string.sign_in_through_webvpn),
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Button(
                             onClick = {
-                                if (otp) viewModel.otp(code.text.toString()) else viewModel.captcha(
-                                    code.text.toString()
-                                )
-                            }, enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(Res.string.verify_and_connect)) }
-                        TextButton(onClick = viewModel::disconnect, enabled = !busy) {
-                            Text(
-                                stringResource(Res.string.reconnect)
-                            )
-                        }
-                    }
-
-                    else -> {
-                        PomStateTextField(
-                            username,
-                            Modifier.fillMaxWidth(),
-                            label = stringResource(Res.string.username),
+                                stack.removeLastOrNull()
+                                if (stack.lastOrNull() != LoginRoute && stack.lastOrNull() != SecondClassLoginRoute) {
+                                    stack.add(LoginRoute)
+                                }
+                            },
                             enabled = !busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                        )
-                        PomStateTextField(
-                            password,
-                            Modifier.fillMaxWidth(),
-                            label = stringResource(Res.string.sso_password),
-                            secure = true,
-                            visible = visible,
-                            enabled = !busy,
-                            trailingIcon = { VisibilityIconButton(visible, { visible = it }) })
-                        Button(
-                            onClick = {
-                                viewModel.connect(
-                                    username.text.toString().trim(),
-                                    password.text.toString()
-                                )
-                            }, enabled = !busy && demo != true,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (busy) {
-                                PomLoadingIndicator(size = InlineLoadingIndicatorSize); Spacer(
-                                    Modifier.width(8.dp)
-                                )
-                            }
-                            Text(
-                                if (busy) stringResource(Res.string.connecting) else stringResource(
-                                    Res.string.connect_webvpn
-                                )
-                            )
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(Res.string.login)) }
                     }
                 }
             }
