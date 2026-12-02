@@ -18,7 +18,7 @@ settings:
     minSdk: 30
     targetSdk: 37
     buildToolsVersion: 36.0.0
-    versionCode: 7
+    versionCode: 8
     versionName: "1.2.0"
     resourcePackaging:
       excludes:
