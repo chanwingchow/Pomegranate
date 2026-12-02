@@ -79,7 +79,7 @@ private class CacheTestSession : SessionManager {
     override val accounts = MutableStateFlow(emptyList<Account>())
     override suspend fun awaitLogin(): Boolean = false
     override suspend fun getCaptcha(): ByteArray = error("unused")
-    override suspend fun signIn(request: LoginRequest) = Unit
+    override suspend fun signIn(request: LoginRequest) = SignInResult.Complete
     override suspend fun login(
         userId: String,
         password: String,

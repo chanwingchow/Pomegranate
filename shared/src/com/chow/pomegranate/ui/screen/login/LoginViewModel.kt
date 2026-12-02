@@ -3,7 +3,9 @@ package com.chow.pomegranate.ui.screen.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.captcha
+import com.chow.pomegranate.login_account_not_saved
 import com.chow.pomegranate.login_failed
 import com.chow.pomegranate.network.WebVpnAccountMismatchException
 import com.chow.pomegranate.network.WebVpnLoginRequiredException
@@ -11,9 +13,11 @@ import com.chow.pomegranate.network.WebVpnMessage
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.password_required
+import com.chow.pomegranate.second_classroom_sign_in_partial
 import com.chow.pomegranate.session.LoginRequest
 import com.chow.pomegranate.session.LoginTarget
 import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.session.SignInResult
 import com.chow.pomegranate.username_required
 import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.webvpn_auth_failed
@@ -27,7 +31,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.annotation.KoinViewModel
 
-data class LoginError(val message: StringResource, val detail: String? = null)
+data class LoginError(
+    val message: StringResource,
+    val detail: String? = null,
+    val detailResource: StringResource? = null,
+)
+
+internal data class SecondClassroomRetry(val userId: String, val error: LoginError)
 
 /** 登录页 ViewModel。 */
 @KoinViewModel
@@ -40,6 +50,9 @@ class LoginViewModel(
 
     val isVerifyingWebVpn: StateFlow<Boolean>
         field = MutableStateFlow(false)
+
+    internal val secondClassroomRetry: StateFlow<SecondClassroomRetry?>
+        field = MutableStateFlow(null)
 
     private val errorEvents = Channel<LoginError>(Channel.BUFFERED)
     val errors = errorEvents.receiveAsFlow()
@@ -97,7 +110,7 @@ class LoginViewModel(
                         if (version == captchaVersion &&
                             failure !is WebVpnLoginRequiredException && failure !is WebVpnAccountMismatchException
                         ) {
-                            errorEvents.trySend(LoginError(Res.string.captcha, failure.message))
+                            errorEvents.trySend(failure.toLoginError(Res.string.captcha))
                         }
                     }
             } finally {
@@ -114,18 +127,20 @@ class LoginViewModel(
         captcha: String,
         target: LoginTarget = this.target,
         saveAccount: Boolean = true,
-        onSuccess: () -> Unit,
+        onSuccess: (saveFailed: Boolean) -> Unit,
     ) {
         if (isLoggingIn.value || pendingLogin != null) return
-        this.target = target
-        val account = userId.trim()
+        val retry = secondClassroomRetry.value
+        val loginTarget = if (retry == null) target else LoginTarget.SecondClassroom
+        this.target = loginTarget
+        val account = retry?.userId ?: userId.trim()
         when {
             account.isBlank() -> {
                 errorEvents.trySend(LoginError(Res.string.username_required))
                 return
             }
 
-            target.academic && password.isBlank() && accounts.value.none {
+            loginTarget.academic && password.isBlank() && accounts.value.none {
                 it.userId == account && it.target.academic
             } -> {
                 errorEvents.trySend(LoginError(Res.string.password_required))
@@ -135,16 +150,15 @@ class LoginViewModel(
 
         val request = LoginRequest(
             userId = account,
-            password = if (target.academic) password else "",
+            password = if (loginTarget.academic) password else "",
             secondClassroomPassword = secondClassroomPassword,
-            captcha = captcha,
-            target = target,
+            captcha = if (loginTarget.academic) captcha else "",
+            target = loginTarget,
             saveAccount = saveAccount,
         )
         runLogin(onSuccess) {
             try {
-                sessionManager.signIn(request)
-                true
+                signIn(request)
             } catch (_: WebVpnLoginRequiredException) {
                 beginWebVpn(request, password)
             } catch (_: WebVpnAccountMismatchException) {
@@ -153,23 +167,35 @@ class LoginViewModel(
         }
     }
 
-    private suspend fun beginWebVpn(request: LoginRequest, password: String): Boolean {
+    private suspend fun signIn(request: LoginRequest): SignInResult {
+        val result = sessionManager.signIn(request)
+        if (result is SignInResult.SecondClassroomFailed) {
+            selectTarget(LoginTarget.SecondClassroom)
+            secondClassroomRetry.value = SecondClassroomRetry(
+                request.userId,
+                result.reason.toLoginError(Res.string.second_classroom_sign_in_partial),
+            )
+        }
+        return result
+    }
+
+    private suspend fun beginWebVpn(request: LoginRequest, password: String): SignInResult? {
         if (!sessionManager.beginWebVpnForLogin(request.userId, password, request.saveAccount)) {
             errorEvents.trySend(LoginError(Res.string.webvpn_credentials_required))
-            return false
+            return null
         }
         // 切换网关后，原教务会话的验证码已失效。
         return continueAfterWebVpn(request.copy(captcha = ""))
     }
 
-    fun submitWebVpnVerification(code: String, onSuccess: () -> Unit) {
+    fun submitWebVpnVerification(code: String, onSuccess: (saveFailed: Boolean) -> Unit) {
         val pending = pendingLogin ?: return
         runLogin(onSuccess) {
             val state = webVpn.state.value
             if (state.revision != pending.revision || state.account != pending.request.userId) {
                 discardPendingWebVpnLogin()
                 errorEvents.trySend(LoginError(Res.string.webvpn_auth_failed))
-                return@runLogin false
+                return@runLogin null
             }
 
             when (state.stage) {
@@ -178,28 +204,27 @@ class LoginViewModel(
                 else -> {
                     discardPendingWebVpnLogin()
                     errorEvents.trySend(LoginError(Res.string.webvpn_auth_failed))
-                    return@runLogin false
+                    return@runLogin null
                 }
             }
             continueAfterWebVpn(pending.request)
         }
     }
 
-    private suspend fun continueAfterWebVpn(request: LoginRequest): Boolean {
+    private suspend fun continueAfterWebVpn(request: LoginRequest): SignInResult? {
         val state = webVpn.state.value
         if (state.account == request.userId) {
             when (state.stage) {
                 WebVpnStage.Connected -> {
                     discardPendingWebVpnLogin()
-                    sessionManager.signIn(request)
-                    return true
+                    return signIn(request)
                 }
 
                 WebVpnStage.Captcha, WebVpnStage.Otp -> {
                     pendingLogin = PendingWebVpnLogin(request, state.revision)
                     isVerifyingWebVpn.value = true
                     state.message?.let { errorEvents.trySend(it.toLoginError()) }
-                    return false
+                    return null
                 }
 
                 else -> Unit
@@ -207,7 +232,7 @@ class LoginViewModel(
         }
         discardPendingWebVpnLogin()
         errorEvents.trySend(state.message?.toLoginError() ?: LoginError(Res.string.webvpn_auth_failed))
-        return false
+        return null
     }
 
     fun cancelWebVpnVerification() {
@@ -228,26 +253,43 @@ class LoginViewModel(
         return revision
     }
 
-    private fun runLogin(onSuccess: () -> Unit, block: suspend () -> Boolean) {
+    private fun runLogin(onSuccess: (saveFailed: Boolean) -> Unit, block: suspend () -> SignInResult?) {
         if (isLoggingIn.value) return
         isLoggingIn.value = true
         clearCaptcha()
         viewModelScope.launch {
             var refreshAfterFailure = false
             try {
-                runSuspendCatching { block() }.onSuccess { signedIn ->
-                    if (signedIn) onSuccess()
+                runSuspendCatching { block() }.onSuccess { result ->
+                    if (result == SignInResult.Complete || result == SignInResult.CompleteWithoutSaving) {
+                        secondClassroomRetry.value = null
+                        onSuccess(result == SignInResult.CompleteWithoutSaving)
+                    } else if (result is SignInResult.SecondClassroomFailed && result.saveFailed) {
+                        errorEvents.trySend(LoginError(Res.string.login_account_not_saved))
+                    }
                 }.onFailure { failure ->
                     val revision = discardPendingWebVpnLogin()
                     if (revision != null) webVpn.cancelChallenge(revision)
-                    errorEvents.trySend(LoginError(Res.string.login_failed, failure.message))
-                    refreshAfterFailure = true
+                    val retry = secondClassroomRetry.value
+                    if (retry == null) {
+                        errorEvents.trySend(failure.toLoginError(Res.string.login_failed))
+                        refreshAfterFailure = true
+                    } else {
+                        secondClassroomRetry.value = retry.copy(
+                            error = failure.toLoginError(Res.string.second_classroom_sign_in_partial)
+                        )
+                    }
                 }
             } finally {
                 isLoggingIn.value = false
             }
             if (refreshAfterFailure) refreshCaptcha()
         }
+    }
+
+    private fun Throwable.toLoginError(title: StringResource): LoginError {
+        val resource = loginMessageResource
+        return if (resource == null) LoginError(title, message) else LoginError(title, detailResource = resource)
     }
 
     private fun WebVpnMessage.toLoginError(): LoginError = when (this) {

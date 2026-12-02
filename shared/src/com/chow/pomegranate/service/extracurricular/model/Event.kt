@@ -1,8 +1,10 @@
 package com.chow.pomegranate.service.extracurricular.model
 
 import com.chow.pomegranate.service.utils.IntBooleanSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * 事件。
@@ -34,9 +36,10 @@ import kotlinx.serialization.Serializable
  * @property statusAll 总体状态
  * @property attachments 附件
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Event(
-    @SerialName("actId") val id: Int,
+    @SerialName("actId") val id: Int? = null,
     val name: String,
     @SerialName("introduce") val description: String,
     @SerialName("className") val category: String,
@@ -51,7 +54,7 @@ data class Event(
     @SerialName("typeName") val eventType: String,
     val startTime: String,
     val endTime: String,
-    val enrollEndTime: String,
+    @JsonNames("senrollEndTime") val enrollEndTime: String? = null,
     @SerialName("classHours") val trainingHours: Double,
     @Serializable(IntBooleanSerializer::class)
     @SerialName("subJob")
@@ -61,11 +64,11 @@ data class Event(
     @SerialName("remark") val note: String? = null,
     @Serializable(IntBooleanSerializer::class)
     @SerialName("finish")
-    val isFinished: Boolean,
+    val isFinished: Boolean? = null,
     @SerialName("apply_status")
-    val applyStatus: Int,
+    val applyStatus: Int? = null,
     @SerialName("creditStatus")
-    val creditStatus: Int,
-    @SerialName("statusAll") val statusAll: Int,
+    val creditStatus: Int? = null,
+    @SerialName("statusAll") val statusAll: Int? = null,
     @SerialName("fuJianList") val attachments: List<String>? = null,
 )

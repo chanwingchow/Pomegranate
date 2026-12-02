@@ -7,12 +7,12 @@ import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.extracurricular.model.MyEvent
 import com.chow.pomegranate.service.extracurricular.model.Transcript
 import com.chow.pomegranate.service.extracurricular.model.TranscriptLogs
+import com.chow.pomegranate.service.extracurricular.model.response.secondClassroomJson
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 import com.chow.pomegranate.network.*
 import com.chow.pomegranate.session.CookieStorage
 import io.ktor.client.plugins.cookies.HttpCookies
@@ -46,13 +46,7 @@ fun ExtracurricularActivity(webVpn: WebVpnSession? = null): ExtracurricularActiv
                 socketTimeoutMillis = 20_000
             }
             install(ContentNegotiation) {
-                // Json 解析
-                val json = Json {
-                    encodeDefaults = true
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                }
-                json(json)
+                json(secondClassroomJson)
             }
         },
     )
@@ -79,10 +73,8 @@ interface ExtracurricularActivity {
         suspend fun login(userId: String, password: String): String
 
         /**
-         * 恢复已有会话。
-         *
-         * @param userId 学号
-         * @param sessionId 会话 ID
+         * 保留匹配的内存会话。空标识或不同账号会清除会话。
+         * 新会话必须通过 [login] 获取令牌。
          */
         fun restore(userId: String, sessionId: String)
     }

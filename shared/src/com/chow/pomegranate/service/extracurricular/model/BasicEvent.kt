@@ -23,5 +23,5 @@ data class BasicEvent(
     @Serializable(IntBooleanSerializer::class)
     @SerialName("oto")
     override val isOnline: Boolean,
-    @SerialName("canyuNum") val participantCount: Double,
+    @SerialName("canyuNum") val participantCount: Double? = null,
 ) : IBasicEvent

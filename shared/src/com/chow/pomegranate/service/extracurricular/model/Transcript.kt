@@ -32,13 +32,13 @@ data class Transcript(
  */
 @Serializable
 data class ExtracurricularGrade(
-    @SerialName("id") val categoryId: Int,
+    @SerialName("id") val categoryId: Int? = null,
     @SerialName("classifyName") val name: String,
     @SerialName("classifyHours") val score: Double,
     @SerialName("classifySchoolMinHours") val requiredScore: Double,
-    @SerialName("classifySumHours") val totalScore: Double,
-    @SerialName("classActHours") val activityScore: Double,
-    @SerialName("classProHours") val projectScore: Double,
+    @SerialName("classifySumHours") val totalScore: Double? = null,
+    @SerialName("classActHours") val activityScore: Double? = null,
+    @SerialName("classProHours") val projectScore: Double? = null,
     @SerialName("classAwardHours") val awardScore: Double? = null,
     @SerialName("average") val averageScore: Double? = null,
     @SerialName("required") val isRequired: Int? = null,

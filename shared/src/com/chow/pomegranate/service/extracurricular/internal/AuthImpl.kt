@@ -1,55 +1,56 @@
 package com.chow.pomegranate.service.extracurricular.internal
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.second_classroom_login_missing_session
+import com.chow.pomegranate.second_classroom_login_missing_token
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
-import com.chow.pomegranate.service.extracurricular.model.response.LoginResponse
+import com.chow.pomegranate.service.extracurricular.model.response.SecondClassroomResponseException
+import com.chow.pomegranate.service.extracurricular.model.response.secondClassroomData
+import com.chow.pomegranate.service.extracurricular.model.response.secondClassroomJson
+import com.chow.pomegranate.session.SessionExpiredException
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
 import io.ktor.http.parameters
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
 
-/**
- * 第二课堂认证模块实现。
- */
 internal class AuthImpl(
     private val httpClient: HttpClient,
-    private val userId: MutableStateFlow<String?>,
-    private val sessionId: MutableStateFlow<String?>,
+    private val session: MutableStateFlow<SecondClassroomSession>,
 ) : ExtracurricularActivity.Auth {
     override suspend fun login(userId: String, password: String): String {
+        val previous = session.value
         val response = httpClient.submitForm(
             "/apps/common/login",
             parameters {
                 append(
                     "para",
-                    Json.encodeToString(
-                        mapOf(
-                            "account" to userId,
-                            "password" to password,
-                            "school" to "10018",
-                        ),
+                    secondClassroomJson.encodeToString(
+                        mapOf("account" to userId, "password" to password, "school" to "10018")
                     ),
                 )
             },
         )
-        val body = response.body<LoginResponse>()
+        val data = response.secondClassroomData<LoginData>(Res.string.second_classroom_login_missing_session)
+        val id = data.id?.takeIf { it.isNotBlank() }
+            ?: throw SecondClassroomResponseException(Res.string.second_classroom_login_missing_session)
+        val token = response.headers["X-Token"]?.takeIf { it.isNotBlank() }
+            ?: throw SecondClassroomResponseException(Res.string.second_classroom_login_missing_token)
 
-        check(body.code == 200) { body.msg }
-
-        val id = body.data?.id ?: error("第二课堂登录未返回会话 ID。")
-
-        this.userId.value = userId
-        sessionId.value = id
-
+        if (!session.compareAndSet(previous, SecondClassroomSession(userId, id, token))) {
+            throw SessionExpiredException()
+        }
         return id
     }
 
-    override fun restore(
-        userId: String,
-        sessionId: String,
-    ) {
-        this.userId.value = userId
-        this.sessionId.value = sessionId
+    override fun restore(userId: String, sessionId: String) {
+        session.update { current ->
+            if (userId.isNotBlank() && current.userId == userId && current.id == sessionId) current
+            else SecondClassroomSession()
+        }
     }
 }
+
+@Serializable
+private data class LoginData(val id: String? = null)

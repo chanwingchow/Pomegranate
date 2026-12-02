@@ -1,5 +1,7 @@
 package com.chow.pomegranate.session
 
+import org.jetbrains.compose.resources.StringResource
+
 /**
  * 会话已过期。
  *
@@ -13,4 +15,13 @@ class SessionExpiredException : IllegalStateException("登录状态已过期，�
  *
  * @param message 失败原因
  */
-class LoginException(message: String) : IllegalStateException(message)
+class LoginException private constructor(
+    message: String?,
+    internal val messageResource: StringResource?,
+) : IllegalStateException(message) {
+    constructor(message: String) : this(message, null)
+
+    internal constructor(messageResource: StringResource) : this(null, messageResource)
+}
+
+internal class LoginInputException(val messageResource: StringResource) : IllegalArgumentException()

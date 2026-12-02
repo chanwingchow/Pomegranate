@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.refresh
 import com.chow.pomegranate.refresh_failed
@@ -160,7 +161,8 @@ internal fun <T : Any> AcademicQueryContent(
             LaunchedEffect(refreshFailure) {
                 refreshFailure?.let {
                     snackbar.showSnackbar(
-                        it.message ?: language.text(Res.string.refresh_failed)
+                        it.loginMessageResource?.let { resource -> language.text(resource) }
+                            ?: it.message ?: language.text(Res.string.refresh_failed)
                     )
                 }
             }

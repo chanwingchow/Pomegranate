@@ -45,6 +45,7 @@ import com.chow.pomegranate.extracurricular_password
 import com.chow.pomegranate.forget_password
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.login_account_not_saved
 import com.chow.pomegranate.logging_in
 import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.network.WebVpnState
@@ -126,11 +127,23 @@ private fun LoginScreen(
     val password = remember { TextFieldState() }
     val secondPassword = remember { TextFieldState() }
     val captcha = rememberTextFieldState()
+    val secondClassroomRetry by viewModel.secondClassroomRetry.collectAsState()
+    val retry = secondClassroomRetry
     var targetIndex by rememberSaveable { mutableIntStateOf(initialTarget.ordinal) }
-    val target =
-        if (targetIndex == LoginTarget.SecondClassroom.ordinal) LoginTarget.SecondClassroom else LoginTarget.Both
+    val target = if (retry != null || targetIndex == LoginTarget.SecondClassroom.ordinal) {
+        LoginTarget.SecondClassroom
+    } else LoginTarget.Both
     val targetListState = rememberLazyListState()
-    LaunchedEffect(target) { targetListState.animateScrollToItem(if (target == LoginTarget.SecondClassroom) 1 else 0) }
+    LaunchedEffect(target, retry?.userId) {
+        if (retry == null) targetListState.animateScrollToItem(if (target == LoginTarget.SecondClassroom) 1 else 0)
+    }
+    LaunchedEffect(retry?.userId) {
+        if (retry != null) {
+            username.setTextAndPlaceCursorAtEnd(retry.userId)
+            password.edit { replace(0, length, "") }
+            secondPassword.edit { replace(0, length, "") }
+        }
+    }
     var saveAccount by rememberSaveable { mutableStateOf(true) }
     var passwordVisible by remember { mutableStateOf(false) }
     var secondVisible by remember { mutableStateOf(false) }
@@ -164,7 +177,8 @@ private fun LoginScreen(
                 if (error.message == Res.string.captcha) language.text(Res.string.captcha_load_failed) else language.text(
                     error.message
                 )
-            val detail = error.detail?.takeIf { it.isNotBlank() }
+            val detail = error.detailResource?.let { language.text(it) }
+                ?: error.detail?.takeIf { it.isNotBlank() }
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(
                 message,
@@ -179,12 +193,18 @@ private fun LoginScreen(
     }
     val bitmap =
         remember(bytes) { bytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+    val completeLogin: (Boolean) -> Unit = { saveFailed ->
+        if (saveFailed) scope.launch {
+            snackbar.showSnackbar(language.text(Res.string.login_account_not_saved), withDismissAction = true)
+        }
+        backStack.popDestination()
+    }
     val submit = {
         focus.clearFocus()
         viewModel.login(
             username.text.toString(), password.text.toString(), secondPassword.text.toString(),
-            captcha.text.toString(), target, saveAccount,
-        ) { backStack.popDestination() }
+            captcha.text.toString(), target, saveAccount, onSuccess = completeLogin,
+        )
     }
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         Column {
@@ -202,7 +222,7 @@ private fun LoginScreen(
                         )
                     }
                 })
-            LazyRow(
+            if (retry == null) LazyRow(
                 state = targetListState,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -257,7 +277,7 @@ private fun LoginScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     WebVpnVerificationFields(connectionState, enabled = !loggingIn) { code ->
                                         focus.clearFocus()
-                                        viewModel.submitWebVpnVerification(code) { backStack.popDestination() }
+                                        viewModel.submitWebVpnVerification(code, onSuccess = completeLogin)
                                     }
                                 }
                             }
@@ -267,6 +287,25 @@ private fun LoginScreen(
                         }
                     }
                     return@LazyColumn
+                }
+                if (retry != null) item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                stringResource(retry.error.message),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            val detail = retry.error.detailResource?.let { stringResource(it) } ?: retry.error.detail
+                            if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
                 if (needsWebVpn) item {
                     Text(
@@ -288,10 +327,10 @@ private fun LoginScreen(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
                             ),
-                            enabled = !formLocked,
+                            enabled = !formLocked && retry == null,
                             leadingIcon = { Icon(Icons.Rounded.PersonOutline, null) },
                             trailingIcon = {
-                                if (accounts.isNotEmpty()) IconButton(onClick = {
+                                if (retry == null && accounts.isNotEmpty()) IconButton(onClick = {
                                     accountMenu = true
                                 }, enabled = !formLocked) {
                                     Icon(
@@ -419,7 +458,7 @@ private fun LoginScreen(
                             })
                     }
                 }
-                item {
+                if (retry == null) item {
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -455,9 +494,14 @@ private fun LoginScreen(
                             )
                         }
                         Text(
-                            if (loggingIn) stringResource(Res.string.logging_in) else if (saveAccount) stringResource(
-                                Res.string.sign_in_and_save
-                            ) else stringResource(Res.string.login)
+                            stringResource(
+                                when {
+                                    loggingIn -> Res.string.logging_in
+                                    retry != null -> Res.string.retry_second_classroom_sign_in
+                                    saveAccount -> Res.string.sign_in_and_save
+                                    else -> Res.string.login
+                                }
+                            )
                         )
                     }
                 }

@@ -289,8 +289,9 @@ private suspend fun withDatabase(block: suspend (AppDatabase) -> Unit) {
 }
 
 private class RecordingSessionManager : SessionManager {
-    override suspend fun signIn(request: com.chow.pomegranate.session.LoginRequest) {
+    override suspend fun signIn(request: com.chow.pomegranate.session.LoginRequest): SignInResult {
         calls++
+        return SignInResult.Complete
     }
 
     var calls = 0

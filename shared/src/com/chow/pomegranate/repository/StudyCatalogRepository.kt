@@ -119,8 +119,9 @@ class StudyCatalogRepository(
                     0 -> StudyGroup(
                         "成绩",
                         extracurricular.achievement.getTranscript().items.sortedBy { it.score >= it.requiredScore }
-                            .map { grade ->
-                                val id = "extracurricular:grade:${grade.categoryId}"
+                            .mapIndexed { index, grade ->
+                                val categoryKey = grade.categoryId?.toString() ?: "${grade.name}:$index"
+                                val id = "extracurricular:grade:$categoryKey"
                                 StudyRecord(
                                     id,
                                     grade.name,
@@ -141,10 +142,10 @@ class StudyCatalogRepository(
                                                             grade.requiredScore
                                                         )
                                                     }",
-                                                    "活动分数" to credit(grade.activityScore),
-                                                    "项目分数" to credit(grade.projectScore),
+                                                    "活动分数" to grade.activityScore?.let(::credit),
+                                                    "项目分数" to grade.projectScore?.let(::credit),
                                                     "奖励分数" to grade.awardScore?.let(::credit),
-                                                    "分数上限" to credit(grade.totalScore),
+                                                    "分数上限" to grade.totalScore?.let(::credit),
                                                     "学期最低分数" to grade.termMinScore?.let(::credit)
                                                 )
                                             )

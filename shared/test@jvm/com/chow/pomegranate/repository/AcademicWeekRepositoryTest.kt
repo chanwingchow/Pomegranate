@@ -8,6 +8,7 @@ import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.session.Account
 import com.chow.pomegranate.session.LoginRequest
 import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.session.SignInResult
 import com.chow.pomegranate.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -140,7 +141,7 @@ private class CalendarWeekSession : SessionManager {
         captcha: String
     ) = Unit
 
-    override suspend fun signIn(request: LoginRequest) = Unit
+    override suspend fun signIn(request: LoginRequest) = SignInResult.Complete
     override suspend fun autoLogin() = Unit
     override suspend fun switchAccount(userId: String) = Unit
     override suspend fun deleteAccount(userId: String) = Unit

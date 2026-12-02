@@ -539,6 +539,17 @@
     <string name="view_github_releases">查看 GitHub 发布页</string>
     <string name="view_release_page">查看发布页</string>
     <string name="view_update">查看更新</string>
+    <string name="login_captcha_invalid">验证码错误，请重试。</string>
+    <string name="login_captcha_manual_entry_required">当前平台无法自动识别验证码，请手动输入。</string>
+    <string name="second_classroom_sign_in_partial">教务已登录，第二课堂登录失败</string>
+    <string name="retry_second_classroom_sign_in">重试第二课堂登录</string>
+    <string name="second_classroom_login_missing_session">第二课堂登录未返回会话 ID，请稍后重试。</string>
+    <string name="second_classroom_login_missing_token">第二课堂登录未返回访问令牌，请重新登录。</string>
+    <string name="second_classroom_missing_response_data">第二课堂没有返回数据，请稍后重试。</string>
+    <string name="login_credential_store_unavailable">无法访问本地凭据存储。请解锁系统凭据库后重试，或取消保存账号。</string>
+    <string name="login_account_not_saved">本次账号未保存。请检查系统凭据库。</string>
+    <string name="webvpn_connection_changed">直连不可用，已切换到 WebVPN。请重新操作。</string>
+    <string name="webvpn_account_mismatch">WebVPN 和登录账号不同，请先用对应账号连接 WebVPN。</string>
     <string name="webvpn_auth_failed">WebVPN 认证未完成，请检查网络和统一身份认证密码后重试。</string>
     <string name="webvpn_choose_otp">从已有 OTP 选择</string>
     <string name="webvpn_otp_picker_title">选择动态验证码</string>

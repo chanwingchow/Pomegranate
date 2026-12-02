@@ -539,6 +539,17 @@
     <string name="view_github_releases">檢視 GitHub 釋出頁</string>
     <string name="view_release_page">檢視釋出頁</string>
     <string name="view_update">檢視更新</string>
+    <string name="login_captcha_invalid">驗證碼錯誤，請重試。</string>
+    <string name="login_captcha_manual_entry_required">此平台無法自動辨識驗證碼，請手動輸入。</string>
+    <string name="second_classroom_sign_in_partial">教務已登入，第二課堂登入失敗</string>
+    <string name="retry_second_classroom_sign_in">重試第二課堂登入</string>
+    <string name="second_classroom_login_missing_session">第二課堂登入未傳回工作階段 ID，請稍後重試。</string>
+    <string name="second_classroom_login_missing_token">第二課堂登入未傳回存取權杖，請重新登入。</string>
+    <string name="second_classroom_missing_response_data">第二課堂未傳回資料，請稍後重試。</string>
+    <string name="login_credential_store_unavailable">無法存取本機憑證儲存空間。請解鎖系統憑證庫後重試，或取消儲存帳號。</string>
+    <string name="login_account_not_saved">本次帳號未儲存。請檢查系統憑證庫。</string>
+    <string name="webvpn_connection_changed">無法直接連線，已切換至 WebVPN。請重新操作。</string>
+    <string name="webvpn_account_mismatch">WebVPN 和登入帳號不同，請先用相符帳號連線 WebVPN。</string>
     <string name="webvpn_auth_failed">WebVPN 認證未完成，請檢查網路及統一身分認證密碼後重試。</string>
     <string name="webvpn_choose_otp">從現有 OTP 選擇</string>
     <string name="webvpn_otp_picker_title">選擇動態驗證碼</string>

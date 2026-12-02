@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.error
+import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.no_academic_data
 import org.jetbrains.compose.resources.stringResource
 
@@ -101,11 +102,9 @@ fun ErrorContent(
         }
 
         item {
-            // 错误信息
-            Text(
-                throwable.message ?: "$throwable",
-                textAlign = TextAlign.Center,
-            )
+            val message = throwable.loginMessageResource?.let { stringResource(it) }
+                ?: throwable.message ?: throwable.toString()
+            Text(message, textAlign = TextAlign.Center)
         }
     }
 }

@@ -1,8 +1,17 @@
 package com.chow.pomegranate.session
 
+import com.chow.pomegranate.Res
 import com.chow.pomegranate.data.local.ExtracurricularSessionDao
 import com.chow.pomegranate.data.local.UserDao
 import com.chow.pomegranate.data.local.UserEntity
+import com.chow.pomegranate.login_captcha_invalid
+import com.chow.pomegranate.login_captcha_manual_entry_required
+import com.chow.pomegranate.network.ConnectionChangedException
+import com.chow.pomegranate.network.WebVpnAccountMismatchException
+import com.chow.pomegranate.network.WebVpnLoginRequiredException
+import com.chow.pomegranate.network.WebVpnSession
+import com.chow.pomegranate.password_required
+import com.chow.pomegranate.please_retry
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.internal.decodeCookies
 import com.chow.pomegranate.service.academic.affairs.internal.encodeCookies
@@ -11,6 +20,7 @@ import com.chow.pomegranate.service.academic.affairs.model.LoginResult
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.tool.ocr.OcrEngine
+import com.chow.pomegranate.username_required
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -28,9 +38,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
-import com.chow.pomegranate.network.WebVpnAccountMismatchException
-import com.chow.pomegranate.network.WebVpnLoginRequiredException
-import com.chow.pomegranate.network.WebVpnSession
 
 /**
  * 会话管理器实现。
@@ -83,12 +90,13 @@ class SessionManagerImpl(
         password: String,
         secondClassroomPassword: String,
         captcha: String
-    ) =
+    ) {
         signIn(LoginRequest(userId, password, secondClassroomPassword, captcha))
+    }
 
-    override suspend fun signIn(request: LoginRequest) {
-        require(request.userId.isNotBlank()) { "请输入学号。" }
-        mutex.withLock {
+    override suspend fun signIn(request: LoginRequest): SignInResult {
+        if (request.userId.isBlank()) throw LoginInputException(Res.string.username_required)
+        return mutex.withLock {
             webVpn?.requireAccount(request.userId, saveCookies = request.saveAccount)
             val previous = activeLogin?.takeIf { it.userId == request.userId }
             val saved = userDao.user(request.userId)
@@ -104,8 +112,10 @@ class SessionManagerImpl(
                     )
                 }.ifBlank { request.userId } else "",
             )
-            if (resolved.target.academic) require(resolved.password.isNotBlank()) { "请输入教务系统密码。" }
-            establish(
+            if (resolved.target.academic && resolved.password.isBlank()) {
+                throw LoginInputException(Res.string.password_required)
+            }
+            val result = establish(
                 resolved.userId,
                 resolved.password,
                 resolved.secondClassroomPassword,
@@ -113,28 +123,43 @@ class SessionManagerImpl(
                 resolved.captcha,
                 resolved.target
             )
-            if (resolved.saveAccount) persist(
-                resolved.userId,
-                resolved.password,
-                resolved.secondClassroomPassword,
-                resolved.target
+            val signedIn = if (result is SignInResult.SecondClassroomFailed) {
+                resolved.copy(target = LoginTarget.Academic, secondClassroomPassword = "")
+            } else resolved
+            var saveFailed = false
+            if (signedIn.saveAccount) {
+                try {
+                    persist(signedIn.userId, signedIn.password, signedIn.secondClassroomPassword, signedIn.target)
+                } catch (_: SecureStoreUnavailableException) {
+                    saveFailed = true
+                }
+            }
+            if (!signedIn.saveAccount || saveFailed) userDao.setActive("")
+            activeLogin = signedIn.copy(
+                captcha = "", target = mergeTargets(previous?.target, signedIn.target),
+                password = if (signedIn.target.academic) signedIn.password else previous?.password.orEmpty(),
+                secondClassroomPassword = if (signedIn.target.secondClassroom) {
+                    signedIn.secondClassroomPassword
+                } else previous?.secondClassroomPassword.orEmpty(),
+                saveAccount = signedIn.saveAccount && !saveFailed && previous?.saveAccount != false,
             )
-            else userDao.setActive("")
-            activeLogin = resolved.copy(
-                captcha = "", target = mergeTargets(previous?.target, resolved.target),
-                password = if (resolved.target.academic) resolved.password else previous?.password.orEmpty(),
-                secondClassroomPassword = if (resolved.target.secondClassroom) resolved.secondClassroomPassword else previous?.secondClassroomPassword.orEmpty(),
-                saveAccount = resolved.saveAccount && previous?.saveAccount != false,
-            )
+            when {
+                !saveFailed -> result
+                result is SignInResult.SecondClassroomFailed -> result.copy(saveFailed = true)
+                else -> SignInResult.CompleteWithoutSaving
+            }
         }
     }
 
     override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean {
         val vpn = webVpn ?: return false
         return mutex.withLock {
-            val resolvedPassword = password.ifBlank { secureStore.get(userId).orEmpty() }
+            val activePassword = activeLogin?.takeIf { it.userId == userId }?.password.orEmpty()
+            val resolvedPassword = password.ifBlank { activePassword.ifBlank { secureStore.get(userId).orEmpty() } }
             if (resolvedPassword.isBlank()) return@withLock false
-            logout(requireCookieRemoval = false)
+            if (this.userId.value != userId || state.value != SessionState.Active) {
+                logout(requireCookieRemoval = false)
+            }
             vpn.begin(userId, resolvedPassword, saveCookies = saveAccount)
             true
         }
@@ -280,12 +305,16 @@ class SessionManagerImpl(
     }
 
     override suspend fun awaitSecondClassroomLogin(): Boolean? {
-        if (secondClassroomState.value == SessionState.Active) return false
+        when (secondClassroomState.value) {
+            SessionState.Active -> return false
+            SessionState.Expired -> return null
+            SessionState.Inactive -> Unit
+        }
         val credentials =
             activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: return null
         if (!credentials.target.secondClassroom) return null
-        secondClassroomState.first { it == SessionState.Active }
-        return true
+        val completed = secondClassroomState.first { it != SessionState.Inactive }
+        return if (completed == SessionState.Active) true else null
     }
 
     /**
@@ -304,7 +333,7 @@ class SessionManagerImpl(
         savedCookies: String,
         captcha: String = "",
         target: LoginTarget = LoginTarget.Both,
-    ) {
+    ): SignInResult {
         val sameUser = this.userId.value == userId
         if (target == LoginTarget.SecondClassroom) {
             // 第二课堂完全独立：不获取验证码、不校验教务 Cookie、不调用教务认证。
@@ -315,7 +344,7 @@ class SessionManagerImpl(
             this.userId.value = userId
             secondClassroomState.value = SessionState.Active
             userDao.setActive(userId)
-            return
+            return SignInResult.Complete
         }
         // 恢复 Cookie
         cookieStorage.restore(decodeCookies(savedCookies))
@@ -330,19 +359,23 @@ class SessionManagerImpl(
 
         userDao.setActive(userId)
 
+        if (!sameUser) {
+            extracurricularActivity.auth.restore("", "")
+            secondClassroomState.value = SessionState.Inactive
+        }
         this.userId.value = userId
         state.value = SessionState.Active
 
-        if (!sameUser) secondClassroomState.value = SessionState.Inactive
-        if (target.secondClassroom) {
-            try {
-                loginSecondClassroom(userId, secondClassroomPassword)
-                secondClassroomState.value = SessionState.Active
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                secondClassroomState.value = SessionState.Expired
-            }
+        if (!target.secondClassroom) return SignInResult.Complete
+        return try {
+            loginSecondClassroom(userId, secondClassroomPassword)
+            secondClassroomState.value = SessionState.Active
+            SignInResult.Complete
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            secondClassroomState.value = SessionState.Expired
+            SignInResult.SecondClassroomFailed(failure)
         }
     }
 
@@ -368,13 +401,18 @@ class SessionManagerImpl(
                 if (retryOnCaptchaError) {
                     attemptLogin(userId, password, retryOnCaptchaError = false)
                 } else {
-                    throw LoginException("验证码错误，请重试。")
+                    throw LoginException(Res.string.login_captcha_invalid)
                 }
             }
 
             is LoginResult.Fail.Unknow -> when (val failure = result.throwable) {
-                is WebVpnLoginRequiredException, is WebVpnAccountMismatchException -> throw failure
-                else -> throw LoginException(failure.message ?: "登录失败，请稍后重试。")
+                is WebVpnLoginRequiredException, is WebVpnAccountMismatchException,
+                is ConnectionChangedException, is LoginException -> throw failure
+
+                else -> {
+                    val detail = failure.message?.takeIf { it.isNotBlank() }
+                    throw if (detail == null) LoginException(Res.string.please_retry) else LoginException(detail)
+                }
             }
         }
     }
@@ -387,7 +425,7 @@ class SessionManagerImpl(
     private suspend fun resolveCaptcha(captcha: String): String {
         if (captcha.isNotBlank()) return captcha.filter { it.isLetterOrDigit() }
 
-        check(ocrEngine.isAvailable()) { "当前平台不支持验证码识别，请手动填写验证码。" }
+        if (!ocrEngine.isAvailable()) throw LoginException(Res.string.login_captcha_manual_entry_required)
 
         val image = auth.getCaptcha()
 
@@ -434,6 +472,7 @@ class SessionManagerImpl(
      * @return 校验通过返回 `true`
      */
     private suspend fun restoreAndValidate(user: UserEntity): Boolean {
+        val sameUser = userId.value == user.userId
         cookieStorage.restore(decodeCookies(cookiesFor(user)))
 
         this.userId.value = user.userId
@@ -447,6 +486,7 @@ class SessionManagerImpl(
         }
 
         userDao.setActive(user.userId)
+        if (!sameUser) extracurricularActivity.auth.restore("", "")
         state.value = SessionState.Active
 
         val credentials = credentialsFor(user)
@@ -476,7 +516,7 @@ class SessionManagerImpl(
         password: String,
     ) {
         webVpn?.requireAccount(userId)
-        val sessionId = extracurricularActivity.auth.login(userId, password)
+        extracurricularActivity.auth.login(userId, password)
 
         // 会话 ID 只在本次进程内由客户端使用，重启后仍须重新登录；不落盘。
         extracurricularSessionDao.remove(userId)
@@ -544,7 +584,11 @@ class SessionManagerImpl(
 
         val password = user.secondClassroomPassword.ifBlank { userId }
         if (user.secondClassroomPassword.isNotBlank()) {
-            secureStore.put(secondClassroomPasswordKey(userId), password)
+            try {
+                secureStore.put(secondClassroomPasswordKey(userId), password)
+            } catch (_: SecureStoreUnavailableException) {
+                return password
+            }
             userDao.save(user.copy(secondClassroomPassword = ""))
         }
         return password
@@ -555,7 +599,11 @@ class SessionManagerImpl(
         val userId = user?.userId ?: return ""
         secureStore.get(cookieKey(userId))?.let { return it }
         if (user.cookies.isNotBlank()) {
-            secureStore.put(cookieKey(userId), user.cookies)
+            try {
+                secureStore.put(cookieKey(userId), user.cookies)
+            } catch (_: SecureStoreUnavailableException) {
+                return user.cookies
+            }
             userDao.save(user.copy(cookies = ""))
         }
         return user.cookies

@@ -43,6 +43,16 @@ data class LoginRequest(
     val saveAccount: Boolean = true,
 )
 
+sealed interface SignInResult {
+    data object Complete : SignInResult
+
+    /** 登录成功，凭据库不可用，本次会话保留在内存中。 */
+    data object CompleteWithoutSaving : SignInResult
+
+    /** 教务已登录，第二课堂仍需要重试。 */
+    data class SecondClassroomFailed(val reason: Exception, val saveFailed: Boolean = false) : SignInResult
+}
+
 /**
  * 会话管理器。
  *
@@ -84,7 +94,7 @@ interface SessionManager {
         captcha: String = "",
     )
 
-    suspend fun signIn(request: LoginRequest)
+    suspend fun signIn(request: LoginRequest): SignInResult
 
     /** 使用本次输入或该账号已保存的教务密码连接 WebVPN。无可用凭据时返回 false。 */
     suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean = true): Boolean = false

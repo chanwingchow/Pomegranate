@@ -4,9 +4,11 @@ import com.chow.pomegranate.Res
 import com.chow.pomegranate.service.academic.affairs.internal.decodeCookies
 import com.chow.pomegranate.service.academic.affairs.internal.encodeCookies
 import com.chow.pomegranate.session.CookieStorage
+import com.chow.pomegranate.session.LoginInputException
 import com.chow.pomegranate.webvpn_auth_failed
 import com.chow.pomegranate.webvpn_auth_incomplete
 import com.chow.pomegranate.webvpn_captcha_failed
+import com.chow.pomegranate.webvpn_credentials_required
 import com.chow.pomegranate.webvpn_expired
 import com.chow.pomegranate.webvpn_otp_failed
 import com.chow.pomegranate.webvpn_otp_invalid
@@ -176,7 +178,9 @@ class WebVpnSession(
 
     suspend fun begin(account: String, password: String, saveCookies: Boolean = true) = mutex.withLock {
         load()
-        require(account.isNotBlank() && password.isNotBlank()) { "请输入学号和统一身份认证密码。" }
+        if (account.isBlank() || password.isBlank()) {
+            throw LoginInputException(Res.string.webvpn_credentials_required)
+        }
         persistence.forget(state.value.account.takeIf(String::isNotBlank)); cookies.clear()
         businessAccount = null; pendingForm = null
         saveGatewayCookies = saveCookies
@@ -240,7 +244,7 @@ class WebVpnSession(
     }
 
     suspend fun submitCaptcha(code: String) = mutex.withLock {
-        check(state.value.stage == WebVpnStage.Captcha) { "验证码已失效，请重新连接。" }
+        if (state.value.stage != WebVpnStage.Captcha) throw WebVpnLoginRequiredException()
         try {
             state.value = state.value.copy(message = null); submitPassword(code.trim())
         } catch (cancelled: CancellationException) {
@@ -285,7 +289,7 @@ class WebVpnSession(
     }
 
     suspend fun submitOtp(code: String) = mutex.withLock {
-        check(state.value.stage == WebVpnStage.Otp) { "验证已失效，请重新连接。" }
+        if (state.value.stage != WebVpnStage.Otp) throw WebVpnLoginRequiredException()
         if (!code.matches(Regex("\\d{6}"))) {
             state.value =
                 state.value.copy(message = WebVpnMessage.Local(Res.string.webvpn_otp_required)); return@withLock

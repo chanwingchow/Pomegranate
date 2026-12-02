@@ -1,14 +1,39 @@
 package com.chow.pomegranate.service.extracurricular.model.response
 
-/**
- * 第二课堂响应。
- *
- * @property code 状态码
- * @property msg 消息
- * @property data 数据
- */
-interface ExtracurricularResponse<T> {
-    val code: Int
-    val msg: String
-    val data: T?
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.second_classroom_missing_response_data
+import io.ktor.client.call.body
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import org.jetbrains.compose.resources.StringResource
+
+internal val secondClassroomJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+}
+
+@Serializable
+internal data class ExtracurricularResponse(
+    val code: Int,
+    val msg: String,
+    val data: JsonElement? = null,
+)
+
+internal class SecondClassroomResponseException(val messageResource: StringResource) : IllegalStateException()
+
+/** 先读取学校返回的状态和消息。失败响应里的 data 可以为空，也可以有不同的结构。 */
+internal suspend inline fun <reified T> HttpResponse.secondClassroomData(
+    missingData: StringResource = Res.string.second_classroom_missing_response_data,
+): T {
+    val envelope = body<ExtracurricularResponse>()
+    check(envelope.code == 200 && status.isSuccess()) { envelope.msg }
+
+    val payload = envelope.data?.takeUnless { it == JsonNull }
+        ?: throw SecondClassroomResponseException(missingData)
+    return secondClassroomJson.decodeFromJsonElement(payload)
 }

@@ -173,7 +173,7 @@ private class LoggedInCatalogSession : SessionManager {
     var loginAvailable: Boolean? = false
     override suspend fun awaitLogin(): Boolean? = loginAvailable
     override suspend fun getCaptcha(): ByteArray = error("Unused")
-    override suspend fun signIn(request: LoginRequest) = Unit
+    override suspend fun signIn(request: LoginRequest) = SignInResult.Complete
     override suspend fun login(
         userId: String,
         password: String,

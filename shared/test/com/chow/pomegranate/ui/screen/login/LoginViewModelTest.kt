@@ -1,11 +1,15 @@
 package com.chow.pomegranate.ui.screen.login
 
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.i18n.AppLanguage
+import com.chow.pomegranate.i18n.text
+import com.chow.pomegranate.login_failed
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.GatewayFixture
 import com.chow.pomegranate.network.MemoryVpnPersistence
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.network.WebVpnStage
+import com.chow.pomegranate.second_classroom_login_missing_session
 import com.chow.pomegranate.session.*
 import com.chow.pomegranate.webvpn_credentials_required
 import kotlinx.coroutines.Dispatchers
@@ -193,6 +197,86 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun partialSignInStaysOnTheFormAndRetriesOnlySecondClassroomForTheSameAccount() = runTest {
+        val session = FakeLoginSession().apply {
+            result = SignInResult.SecondClassroomFailed(IllegalStateException("原始二课登录报错"))
+        }
+        val model = LoginViewModel(session, vpn)
+        var completed = false
+        model.login("20240000001", "campus-password", "wrong", "ABCD") { completed = true }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(completed)
+        assertEquals(LoginTarget.Both, session.request?.target)
+        val partial = assertNotNull(model.secondClassroomRetry.value)
+        assertEquals("20240000001", partial.userId)
+        assertEquals("原始二课登录报错", partial.error.detail)
+
+        session.failure = IllegalStateException("校验失败")
+        model.login("other-user", "unused", "retry", "EFGH", target = LoginTarget.Both) {
+            error("Failed retry must stay on the form")
+        }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(
+            LoginRequest("20240000001", secondClassroomPassword = "retry", target = LoginTarget.SecondClassroom),
+            session.request,
+        )
+        assertEquals("校验失败", model.secondClassroomRetry.value?.error?.detail)
+        assertEquals(0, session.captchaRequests)
+
+        session.failure = null
+        session.result = SignInResult.Complete
+        model.login("20240000001", "", "correct", "") { completed = true }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(LoginTarget.SecondClassroom, session.request?.target)
+        assertTrue(completed)
+        assertNull(model.secondClassroomRetry.value)
+    }
+
+    @Test
+    fun aSuccessfulSignInReportsThatTheAccountCouldNotBeSaved() = runTest {
+        val session = FakeLoginSession().apply { result = SignInResult.CompleteWithoutSaving }
+        val model = LoginViewModel(session, vpn)
+        var saveFailed: Boolean? = null
+
+        model.login("20240000001", "campus-password", "", "ABCD") { saveFailed = it }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(true, saveFailed)
+        assertFalse(model.isLoggingIn.value)
+        assertEquals(0, session.captchaRequests)
+    }
+
+    @Test
+    fun localLoginDetailsFollowTheAppLanguageAndRemoteDetailsKeepTheirOriginalText() = runTest {
+        val resource = Res.string.second_classroom_login_missing_session
+        val session = FakeLoginSession().apply { failure = LoginException(resource) }
+        val model = LoginViewModel(session, vpn)
+        model.login("20240000001", "", "second", "", target = LoginTarget.SecondClassroom) {
+            error("The simulated login must fail")
+        }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val local = model.errors.first()
+        assertEquals(Res.string.login_failed, local.message)
+        assertEquals(resource, local.detailResource)
+        assertNull(local.detail)
+        val translations = AppLanguage.entries.map { it.text(resource) }
+        assertEquals(3, translations.toSet().size)
+
+        val schoolMessage = "此帳號暫停使用"
+        session.failure = IllegalStateException(schoolMessage)
+        model.login("20240000001", "", "second", "", target = LoginTarget.SecondClassroom) {
+            error("The simulated login must fail")
+        }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val remote = model.errors.first()
+        assertNull(remote.detailResource)
+        assertEquals(schoolMessage, remote.detail)
+    }
+
+    @Test
     fun repeatedValidationFailuresAreDeliveredAsSeparateSnackbarEvents() = runTest {
         val model = LoginViewModel(FakeLoginSession(), vpn)
         repeat(2) {
@@ -209,20 +293,24 @@ private class FakeLoginSession(private val vpn: WebVpnSession? = null) : Session
     var request: LoginRequest? = null
     var captchaRequests = 0
     var fail = false
+    var failure: Throwable? = null
+    var result: SignInResult = SignInResult.Complete
     var fallBackOnNextLogin = false
     var vpnCredentials: Pair<String, String>? = null
     override suspend fun getCaptcha(): ByteArray {
         captchaRequests++; return byteArrayOf()
     }
 
-    override suspend fun signIn(request: LoginRequest) {
+    override suspend fun signIn(request: LoginRequest): SignInResult {
         if (fallBackOnNextLogin) {
             fallBackOnNextLogin = false
             vpn?.fallback()
         }
         vpn?.requireAccount(request.userId, saveCookies = request.saveAccount)
         this.request = request
+        failure?.let { throw it }
         if (fail) error("登录失败")
+        return result
     }
 
     override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean {

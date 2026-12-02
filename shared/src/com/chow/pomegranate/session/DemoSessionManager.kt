@@ -54,9 +54,8 @@ class DemoSessionManager(
             if (enabled == true) SessionState.Active else if (enabled == false) state else SessionState.Inactive
         }.stateIn(scope, SharingStarted.Eagerly, SessionState.Inactive)
 
-    override suspend fun signIn(request: LoginRequest) {
-        if (!mode.isEnabled()) real.signIn(request)
-    }
+    override suspend fun signIn(request: LoginRequest): SignInResult =
+        if (mode.isEnabled()) SignInResult.Complete else real.signIn(request)
 
     override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean =
         !mode.isEnabled() && real.beginWebVpnForLogin(userId, password, saveAccount)

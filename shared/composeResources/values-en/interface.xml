@@ -539,6 +539,17 @@
     <string name="view_github_releases">View GitHub releases</string>
     <string name="view_release_page">View release page</string>
     <string name="view_update">View update</string>
+    <string name="login_captcha_invalid">The verification code is incorrect. Try again.</string>
+    <string name="login_captcha_manual_entry_required">Automatic verification code recognition is unavailable. Enter the code manually.</string>
+    <string name="second_classroom_sign_in_partial">Academic Affairs signed in. Second Classroom sign-in failed.</string>
+    <string name="retry_second_classroom_sign_in">Retry Second Classroom sign-in</string>
+    <string name="second_classroom_login_missing_session">Second Classroom did not return a session ID. Try again later.</string>
+    <string name="second_classroom_login_missing_token">Second Classroom did not return an access token. Sign in again.</string>
+    <string name="second_classroom_missing_response_data">Second Classroom did not return any data. Try again later.</string>
+    <string name="login_credential_store_unavailable">The local credential store is unavailable. Unlock it and try again, or sign in without saving the account.</string>
+    <string name="login_account_not_saved">The account was not saved. Check your system credential store.</string>
+    <string name="webvpn_connection_changed">A direct connection is unavailable. The app switched to WebVPN. Try again.</string>
+    <string name="webvpn_account_mismatch">The WebVPN account differs from the sign-in account. Connect to WebVPN with the matching account.</string>
     <string name="webvpn_auth_failed">Couldn’t sign in to WebVPN. Check your connection and campus password, then try again.</string>
     <string name="webvpn_choose_otp">Choose a saved OTP</string>
     <string name="webvpn_otp_picker_title">Choose a verification code</string>

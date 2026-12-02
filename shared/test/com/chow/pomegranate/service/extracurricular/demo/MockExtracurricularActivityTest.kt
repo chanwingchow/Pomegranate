@@ -21,7 +21,7 @@ class MockExtracurricularActivityTest {
         assertEquals(7, transcript.items.map { it.categoryId }.toSet().size)
         assertTrue(transcript.items.any { it.score >= it.requiredScore })
         assertTrue(transcript.items.any { it.score < it.requiredScore })
-        assertTrue(transcript.items.all { it.score == it.activityScore + it.projectScore })
+        assertTrue(transcript.items.all { it.score == requireNotNull(it.activityScore) + requireNotNull(it.projectScore) })
         val logs = api.achievement.getTranscriptLogs()
         assertEquals(transcript.userId, logs.userId)
         assertTrue(logs.items.size >= 40)
@@ -65,7 +65,7 @@ class MockExtracurricularActivityTest {
         val finished = api.getMyEvents(EventState.Finished)
         assertTrue(pending.size >= 20 && ongoing.size >= 20 && finished.size >= 20)
         assertTrue(pending.all { it.startTime > ongoing.maxOf { it.startTime } })
-        assertTrue(finished.all { api.getEvent(it.id).isFinished })
+        assertTrue(finished.all { api.getEvent(it.id).isFinished == true })
         assertTrue(api.getMyEvents(EventState.Enrolled).map { it.id }
             .containsAll(pending.map { it.id }))
         assertFailsWith<IllegalStateException> { api.getEvent(-1) }

@@ -36,6 +36,7 @@ import com.chow.pomegranate.demo_account_name
 import com.chow.pomegranate.edit_account_nickname
 import com.chow.pomegranate.extracurricular
 import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.logout
 import com.chow.pomegranate.logout_failed
@@ -138,7 +139,8 @@ private fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
                             color = MaterialTheme.colorScheme.errorContainer
                         ) {
                             Text(
-                                failure.message
+                                failure.loginMessageResource?.let { stringResource(it) }
+                                    ?: failure.message
                                     ?: stringResource(Res.string.account_operation_failed),
                                 Modifier.fillMaxWidth().padding(14.dp),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -306,7 +308,9 @@ private fun AccountConfirmDialog(
                             if (route.userId == null) language.text(Res.string.logout_failed) else language.text(
                                 Res.string.delete_failed
                             )
-                        snackbar.showSnackbar("$action：${failure.message ?: language.text(Res.string.please_retry)}")
+                        val detail = failure.loginMessageResource?.let { language.text(it) }
+                            ?: failure.message ?: language.text(Res.string.please_retry)
+                        snackbar.showSnackbar("$action：$detail")
                     }
                 }
                 if (route.userId == null) viewModel.logout(onResult) else viewModel.deleteAccount(

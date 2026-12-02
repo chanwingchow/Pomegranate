@@ -37,9 +37,9 @@ data class MyEvent(
     @Serializable(IntBooleanSerializer::class)
     @SerialName("oto")
     override val isOnline: Boolean,
-    val enrollEndTime: Long,
-    @SerialName("audit_status") val auditStatus: Int,
-    @SerialName("audit_remark") val auditNote: String?,
+    val enrollEndTime: Long? = null,
+    @SerialName("audit_status") val auditStatus: Int? = null,
+    @SerialName("audit_remark") val auditNote: String? = null,
     val role: Int? = null,
     val identity: Int? = null,
     val star: Int? = null,
