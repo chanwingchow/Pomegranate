@@ -7,6 +7,8 @@ import com.chow.pomegranate.data.local.UserDao
 import com.chow.pomegranate.data.local.createAppDatabase
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.internal.AcademicAffairsImpl
+import com.chow.pomegranate.service.academic.affairs.internal.AuthImpl
 import com.chow.pomegranate.service.academic.affairs.internal.SwitchingAcademicAffairs
 import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.session.DemoSessionManager
@@ -29,12 +31,8 @@ import com.chow.pomegranate.tool.ocr.createCaptchaOcrEngine
 import io.ktor.client.HttpClient
 import org.koin.core.annotation.ComponentScan
 import org.koin.core.annotation.Module
-import org.koin.core.annotation.Named
 import org.koin.core.annotation.Singleton
 import com.chow.pomegranate.network.*
-
-/** 认证用的教务客户端限定符，见 [AppModule.authAcademicAffairs]。 */
-const val AUTH_ACADEMIC_AFFAIRS = "authAcademicAffairs"
 
 @Module
 @ComponentScan("com.chow.pomegranate")
@@ -93,7 +91,10 @@ class AppModule {
         client: HttpClient,
         demo: MockAcademicAffairs,
         mode: DemoModeRepository,
-    ): AcademicAffairs = SwitchingAcademicAffairs(AcademicAffairs(client), demo, mode)
+        session: SessionManagerImpl,
+        auth: AcademicAffairs.Auth,
+    ): AcademicAffairs =
+        SwitchingAcademicAffairs(AcademicAffairsImpl(client, session.userId, auth), demo, mode)
 
     @Singleton
     fun mockAcademicAffairs(): MockAcademicAffairs = MockAcademicAffairs()
@@ -105,25 +106,10 @@ class AppModule {
         mode: DemoModeRepository,
     ): SessionManager = DemoSessionManager(real, demo, mode)
 
-    /**
-     * 供登录、登出与验证码使用的教务客户端实例。
-     *
-     * 必须走 [SessionApiClient] 里的原始客户端：登录与会话校验本身如果经过会话插件，
-     * 插件会先等待登录成功再放行请求，而登录又依赖这些请求，形成自锁——
-     * 表现为验证码迟迟加载不出来（等满 15 秒后报错），重新登录永远无法完成。
-     *
-     * 与业务实例共用同一个 [CookieStorage]，保证验证码下发的 Cookie 能被后续登录复用。
-     */
+    /** 登录请求使用共享 Cookie 的原始客户端，避免等待由登录本身建立的会话。 */
     @Singleton
-    @Named(value = AUTH_ACADEMIC_AFFAIRS)
-    fun authAcademicAffairs(cookieStorage: CookieStorage, webVpn: WebVpnSession): AcademicAffairs =
-        AcademicAffairs(baseAcademicAffairsHttpClient(cookieStorage, webVpn))
-
-    /** 认证模块，供会话管理器使用；必须绕过会话校验插件。 */
-    @Singleton
-    fun academicAffairsAuth(
-        @Named(value = AUTH_ACADEMIC_AFFAIRS) academicAffairs: AcademicAffairs,
-    ): AcademicAffairs.Auth = academicAffairs.auth
+    fun academicAffairsAuth(sessionApiClient: SessionApiClient): AcademicAffairs.Auth =
+        AuthImpl(sessionApiClient.client)
 
     /** 学业模块，供培养方案等仓库使用。 */
     @Singleton

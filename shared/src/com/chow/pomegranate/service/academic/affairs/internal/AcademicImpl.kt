@@ -21,20 +21,20 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.client.statement.request
 import io.ktor.http.parameters
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 教务系统学业模块实现。
  */
 internal class AcademicImpl(
     private val httpClient: HttpClient,
-    private val userId: MutableStateFlow<String?>,
+    private val userId: StateFlow<String?>,
 ) : AcademicAffairs.Academic {
     override suspend fun getAcademicPlan(): AcademicPlan {
         val html = httpClient.get("/jsxsd/pyfa/pyfa_query")
             .bodyAsText()
 
-        return AcademicPlanParser.parse(html, userId = userId.value!!)
+        return AcademicPlanParser.parse(html, userId = userId.requireAcademicUserId())
     }
 
     override suspend fun getAcademicProgress(isPrimary: Boolean): AcademicProgress {
@@ -50,7 +50,7 @@ internal class AcademicImpl(
 
         return AcademicProgressParser.parse(
             html,
-            userId = userId.value!!,
+            userId = userId.requireAcademicUserId(),
             isPrimary = isPrimary,
         )
     }
@@ -65,7 +65,7 @@ internal class AcademicImpl(
 
         return AcademicAlertParser.parse(
             html,
-            userId = userId.value!!,
+            userId = userId.requireAcademicUserId(),
             requestedPageIndex = pageIndex
         )
     }
@@ -74,7 +74,7 @@ internal class AcademicImpl(
         val html = httpClient.get("/jsxsd/pyfa/pyfazd_query")
             .bodyAsText()
 
-        return AcademicProgramParser.parse(html, userId = userId.value!!)
+        return AcademicProgramParser.parse(html, userId = userId.requireAcademicUserId())
     }
 
     override suspend fun getGraduationAudit(isPrimary: Boolean): GraduationAudit {
@@ -93,7 +93,7 @@ internal class AcademicImpl(
 
             batches.size == 1 -> batches.first().takeIf { isPrimary }
             else -> batches.getOrNull(if (isPrimary) 1 else 0)
-        } ?: return GraduationAudit(userId.value!!, emptyList())
+        } ?: return GraduationAudit(userId.requireAcademicUserId(), emptyList())
 
         val response = httpClient.submitForm(
             "/jsxsd/bygl/bybmcz.do",
@@ -103,7 +103,7 @@ internal class AcademicImpl(
         )
         val html = response.bodyAsText()
 
-        return GraduationAuditParser.parse(html, userId = userId.value!!) {
+        return GraduationAuditParser.parse(html, userId = userId.requireAcademicUserId()) {
             response.request.url
         }
     }

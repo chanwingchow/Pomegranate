@@ -6,7 +6,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.chow.pomegranate.data.local.AppDatabase
 import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.di.AppModule
-import com.chow.pomegranate.di.AUTH_ACADEMIC_AFFAIRS
 import com.chow.pomegranate.repository.AcademicProgramRepository
 import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.NationalHolidayRepository
@@ -15,7 +14,6 @@ import com.chow.pomegranate.ui.screen.settings.SettingsViewModel
 import com.chow.pomegranate.tool.ocr.OcrEngine
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.core.qualifier.named
 import org.koin.plugin.module.dsl.modules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,6 +23,7 @@ import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.internal.AuthImpl
 import com.chow.pomegranate.service.academic.affairs.internal.SwitchingAcademicAffairs
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
@@ -85,7 +84,7 @@ class DemoModeIntegrationTest {
                     extracurricular.achievement.getTranscript().userId
                 )
                 // 真实会话使用独立认证客户端，不允许被演示认证污染。
-                assertFalse(koin.get<AcademicAffairs>(named(AUTH_ACADEMIC_AFFAIRS)) is SwitchingAcademicAffairs)
+                assertIs<AuthImpl>(koin.get<AcademicAffairs.Auth>())
                 koin.get<SettingsViewModel>().viewModelScope.cancel()
                 session.autoLogin()
                 assertEquals(false, session.awaitLogin())

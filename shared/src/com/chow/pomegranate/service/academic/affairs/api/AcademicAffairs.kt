@@ -1,6 +1,8 @@
 package com.chow.pomegranate.service.academic.affairs.api
 
 import com.chow.pomegranate.service.academic.affairs.internal.AcademicAffairsImpl
+import com.chow.pomegranate.service.academic.affairs.internal.AuthImpl
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
 import com.chow.pomegranate.service.academic.affairs.model.AcademicPlan
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
@@ -43,9 +45,8 @@ import kotlinx.serialization.json.Json
  * @param client Http 客户端，由会话层提供，登录失效时会自动重新登录
  */
 fun AcademicAffairs(client: HttpClient): AcademicAffairs {
-    return AcademicAffairsImpl(
-        httpClient = client,
-    )
+    val userId = MutableStateFlow<String?>(null)
+    return AcademicAffairsImpl(client, userId, AuthImpl(client, userId))
 }
 
 /**

@@ -28,7 +28,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.parameters
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.time.measureTime
 
 /**
  * 教务系统修读模块实现。
@@ -43,19 +42,9 @@ internal class EnrollmentImpl(
             parameter("xnxq01id", semester)
         }.bodyAsText()
 
-        measureTime {
-            TimetableParser.parse(
-                html,
-                userId = userId.value!!,
-                semester = semester,
-            )
-        }.also {
-            print(it)
-        }
-
         return TimetableParser.parse(
             html,
-            userId = userId.value!!,
+            userId = userId.requireAcademicUserId(),
             semester = semester,
         )
     }
@@ -93,7 +82,7 @@ internal class EnrollmentImpl(
 
         return ExamScheduleParser.parse(
             html,
-            userId = userId.value!!,
+            userId = userId.requireAcademicUserId(),
             semester = semester,
         )
     }
@@ -102,14 +91,14 @@ internal class EnrollmentImpl(
         val html = httpClient.get("/jsxsd/kscj/cjcx_list")
             .bodyAsText()
 
-        return CourseTranscriptParser.parse(html, userId = userId.value!!)
+        return CourseTranscriptParser.parse(html, userId = userId.requireAcademicUserId())
     }
 
     override suspend fun getLevelTranscript(): LevelTranscript {
         val html = httpClient.get("/jsxsd/kscj/djkscj_list")
             .bodyAsText()
 
-        return LevelTranscriptParser.parse(html, userId = userId.value!!)
+        return LevelTranscriptParser.parse(html, userId = userId.requireAcademicUserId())
     }
 
     override suspend fun getExemption(semester: Semester): Exemption {
@@ -122,7 +111,7 @@ internal class EnrollmentImpl(
 
         return ExemptionParser.parse(
             html,
-            userId = userId.value!!,
+            userId = userId.requireAcademicUserId(),
             semester = semester,
         )
     }

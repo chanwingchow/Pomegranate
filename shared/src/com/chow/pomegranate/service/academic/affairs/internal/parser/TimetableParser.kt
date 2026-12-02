@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DayOfWeek
 
+internal class TimetableFormatException : IllegalStateException()
+
 /**
  * 课表解析器。
  */
@@ -26,39 +28,40 @@ internal object TimetableParser {
         userId: String,
         semester: Semester,
     ): Timetable = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "kbtable"))
+        val table = Ksoup.parse(html).getElementById("kbtable")
+            ?.takeIf { it.nameIs("table") }
+            ?: throw TimetableFormatException()
+        val rows = table.children().flatMap { section ->
+            when {
+                section.nameIs("tr") -> listOf(section)
+                section.nameIs("tbody") || section.nameIs("tfoot") ->
+                    section.children().filter { it.nameIs("tr") }
+                else -> emptyList()
+            }
+        }.map { row -> row.children().filter { it.nameIs("td") || it.nameIs("th") } }
+        val dayCount = DayOfWeek.entries.size
+        val classRows = rows.filter { cells -> cells.count { it.nameIs("td") } >= dayCount }
+        if (classRows.isEmpty()) throw TimetableFormatException()
 
-        // #kbtable > tbody
-        val tbody = document.getElementById("kbtable")!!
-            .firstElementChild()!!
-
-        // 课程
         val courses = ArrayList<TimetableCourse>(24)
-
-        val rowLastIndex = 6
-        val columnLastIndex = 7
-
-        // #kbtable > tbody > tr，跳过表头星期
-        for (rowIndex in 1..rowLastIndex) {
-            val tr = tbody.child(rowIndex)
-
-            // #kbtable > tbody > tr > td，跳过表头节次
-            for (columnIndex in 1..columnLastIndex) {
-                // #kbtable > tbody > tr > td > div.kbcontent
-                val div = tr.child(columnIndex).child(3)
-
-                // 跳过空项
-                if (div.childrenSize() == 0) continue
-
-                courses.addAllCourses(div, dayOfWeek = DayOfWeek(columnIndex))
+        for (cells in classRows) {
+            // 每行的末七列为周一到周日，前面的时段或节次标题可以占多列。
+            cells.takeLast(dayCount).forEachIndexed { index, cell ->
+                val div = cell.children().getOrNull(3)?.takeIf { it.hasClass("kbcontent") }
+                    ?: cell.getElementsByClass("kbcontent").firstOrNull()
+                if (div != null && div.childrenSize() != 0) {
+                    courses.addAllCourses(div, dayOfWeek = DayOfWeek(index + 1))
+                }
             }
         }
+        val note = rows.lastOrNull()?.takeIf { it.size < dayCount }?.lastOrNull()?.text()
+            ?.takeIf { it.isNotBlank() && it != "未安排时间课程：" && it != "未安排时间课程:" }
 
         return@withContext Timetable(
             userId = userId,
             semester = semester,
             courses = courses,
-            note = tbody.lastElementChild()!!.child(1).text().takeIf { it != "未安排时间课程：" },
+            note = note,
         )
     }
 
@@ -116,7 +119,7 @@ internal object TimetableParser {
                     // 节次：[03-04]节
                     if (text.startsWith("[") && text.endsWith("]节")) {
                         val raw = text.substring(1, text.length - 2) // 去掉 '[' 和 "]节"
-                        sections = raw.split('-').map { it.toInt() }.toSet()
+                        sections = raw.split('-').mapNotNull { it.trim().toIntOrNull() }.toSet()
                         continue
                     }
                     // 课程名：段内第一个非空、非节次的 TextNode

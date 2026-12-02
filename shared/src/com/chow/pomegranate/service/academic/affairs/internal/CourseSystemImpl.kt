@@ -36,7 +36,7 @@ internal class CourseSystemImpl(
     override suspend fun getEntrances(): List<CourseSystemEntrance> {
         val html = httpClient.get("/jsxsd/xsxk/xklc_list").bodyAsText()
 
-        return CourseSystemEntranceParser.parse(html, userId = userId.value!!)
+        return CourseSystemEntranceParser.parse(html, userId = userId.requireAcademicUserId())
     }
 
     override suspend fun enterCourseSystem(id: String) {

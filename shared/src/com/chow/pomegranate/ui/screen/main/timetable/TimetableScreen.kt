@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.personal_timetable_invalid_response
+import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableFormatException
 import com.chow.pomegranate.back_to_current_week
 import com.chow.pomegranate.back_to_today
 import com.chow.pomegranate.courses_outside_week_hint
@@ -218,8 +220,12 @@ fun TimetableScreen(
             ) {
                 ErrorContent(
                     value.throwable,
-                    Modifier.weight(1f)
-                ); TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
+                    Modifier.weight(1f),
+                    message = if (value.throwable is TimetableFormatException) {
+                        stringResource(Res.string.personal_timetable_invalid_response)
+                    } else null,
+                )
+                TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
             }
 
             is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {

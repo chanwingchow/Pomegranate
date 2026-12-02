@@ -361,6 +361,7 @@
     <string name="periods">Periods</string>
     <string name="phone">Phone</string>
     <string name="planned_courses">Planned courses</string>
+    <string name="personal_timetable_invalid_response">Academic Affairs did not return a readable timetable. Refresh to try again.</string>
     <string name="please_retry">Please try again.</string>
     <string name="point_limit">Point limit</string>
     <string name="point_score">Points</string>

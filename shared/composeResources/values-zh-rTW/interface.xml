@@ -361,6 +361,7 @@
     <string name="periods">節次</string>
     <string name="phone">電話</string>
     <string name="planned_courses">計劃開設課程</string>
+    <string name="personal_timetable_invalid_response">教務系統沒有傳回可讀取的課表，請重新整理。</string>
     <string name="please_retry">請重試。</string>
     <string name="point_limit">分數上限</string>
     <string name="point_score">分數</string>

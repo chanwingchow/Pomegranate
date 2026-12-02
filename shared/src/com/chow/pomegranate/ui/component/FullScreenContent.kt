@@ -82,6 +82,7 @@ fun ErrorContent(
     throwable: Throwable,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
+    message: String? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -102,9 +103,9 @@ fun ErrorContent(
         }
 
         item {
-            val message = throwable.loginMessageResource?.let { stringResource(it) }
+            val text = message ?: throwable.loginMessageResource?.let { stringResource(it) }
                 ?: throwable.message ?: throwable.toString()
-            Text(message, textAlign = TextAlign.Center)
+            Text(text, textAlign = TextAlign.Center)
         }
     }
 }

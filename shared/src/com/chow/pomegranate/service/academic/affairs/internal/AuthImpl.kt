@@ -19,7 +19,7 @@ import kotlin.time.Clock
  */
 internal class AuthImpl(
     private val httpClient: HttpClient,
-    private val userId: MutableStateFlow<String?>,
+    private val userId: MutableStateFlow<String?>? = null,
 ) : AcademicAffairs.Auth {
     override suspend fun getCaptcha(): ByteArray {
         val bytes = httpClient.get("/jsxsd/verifycode.servlet")
@@ -47,7 +47,7 @@ internal class AuthImpl(
 
             if (text.isEmpty()) {
                 // 登录成功
-                userId.value = param.username
+                userId?.value = param.username
                 LoginResult.Success
             } else {
                 // 解析 HTML
@@ -66,9 +66,13 @@ internal class AuthImpl(
     }
 
     override suspend fun logout() {
-        httpClient.get("/jsxsd/xk/LoginToXk") {
-            parameter("method", "exit")
-            parameter("tktime", Clock.System.now().toEpochMilliseconds())
+        try {
+            httpClient.get("/jsxsd/xk/LoginToXk") {
+                parameter("method", "exit")
+                parameter("tktime", Clock.System.now().toEpochMilliseconds())
+            }
+        } finally {
+            userId?.value = null
         }
     }
 }
