@@ -48,6 +48,7 @@ import com.chow.pomegranate.score
 import com.chow.pomegranate.search_instructor_name
 import com.chow.pomegranate.search_teaching_plan
 import com.chow.pomegranate.search_timetable
+import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.teachers
 import com.chow.pomegranate.ui.component.*
@@ -62,6 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
@@ -216,7 +218,6 @@ private fun StudyCatalogScreen(
     var query by rememberSaveable { mutableStateOf(if (feature == AcademicFeature.CourseTimetable) state.query else initialQuery) }
     var initialTermSelected by rememberSaveable { mutableStateOf(false) }
     val remoteSearch = feature == AcademicFeature.Teachers
-    LaunchedEffect(feature) { viewModel.ensureLoaded(feature, initialQuery) }
     LaunchedEffect(query) {
         if (remoteSearch) {
             delay(400)
@@ -248,6 +249,18 @@ private fun StudyCatalogScreen(
         stringResource(Res.string.my_events)
     ) else groups.map { it.title }
     val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
+    if (feature == AcademicFeature.Extracurricular) {
+        val session = koinInject<SessionManager>()
+        val owner by session.userId.collectAsState()
+        val loginState by session.secondClassroomState.collectAsState()
+        val settledPage = pager.settledPage
+        LaunchedEffect(feature, owner, loginState, settledPage) {
+            val tab = if (settledPage == MY_EVENTS_TAB) viewModel.state.value.tab else settledPage
+            viewModel.ensureLoaded(feature, initialQuery, tab)
+        }
+    } else {
+        LaunchedEffect(feature) { viewModel.ensureLoaded(feature, initialQuery) }
+    }
     val isMyEventsPage =
         feature == AcademicFeature.Extracurricular && pager.currentPage == MY_EVENTS_TAB
     var myEventsRefresh by remember { mutableIntStateOf(0) }
@@ -284,7 +297,6 @@ private fun StudyCatalogScreen(
                 backStack.removeLastOrNull()
             }
             previousExtracurricularPage = pager.settledPage
-            if (pager.settledPage != MY_EVENTS_TAB) viewModel.selectTab(pager.settledPage)
         }
     }
     LaunchedEffect(

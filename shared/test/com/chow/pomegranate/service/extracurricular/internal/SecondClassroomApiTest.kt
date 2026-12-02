@@ -105,6 +105,35 @@ class SecondClassroomApiTest {
     }
 
     @Test
+    fun missingOptionalFieldsDoNotDiscardEventsOrTranscriptLogs() = runTest {
+        val eventWithoutLogo = event.replace(""""logo":"",""", "")
+        withApi({ request ->
+            when (request.url.encodedPath) {
+                "/apps/common/login" -> reply("""{"id":"session-id"}""", token = "test-token")
+                "/apps/activityImpl/list/getActivityByUser",
+                "/apps/activityImpl/getmyjoinactivitylist" -> reply("""{"records":[$eventWithoutLogo]}""")
+                "/apps/user/achievement/by-classify-list-detail" -> reply(
+                    """[{"proName":"Test project","className":"Service","score":2.0,
+                         "sendTime":1700000000000,"xueqiName":"Test term"}]"""
+                )
+                else -> error("Unexpected request ${request.url.encodedPath}")
+            }
+        }) { api ->
+            api.auth.login("student", "test-password")
+            val activity = api.activity.getEvents().single()
+            assertEquals("Test event", activity.name)
+            assertNull(activity.imageUrl)
+            val myActivity = api.activity.getMyEvents(EventState.Ongoing).single()
+            assertEquals("Test event", myActivity.name)
+            assertNull(myActivity.imageUrl)
+            val log = api.achievement.getTranscriptLogs().items.single()
+            assertEquals("Test project", log.displayName)
+            assertNull(log.activityName)
+            assertNull(log.optionName)
+        }
+    }
+
+    @Test
     fun loginRequiresBothSessionIdAndTokenBeforeSendingProtectedRequests() = runTest {
         var loginCount = 0
         withApi({ request ->

@@ -30,9 +30,9 @@ data class TranscriptLogs(
  */
 @Serializable
 data class TranscriptLog(
-    @SerialName("actName") val activityName: String?,
-    @SerialName("proName") val projectName: String?,
-    @SerialName("optName") val optionName: String?,
+    @SerialName("actName") val activityName: String? = null,
+    @SerialName("proName") val projectName: String? = null,
+    @SerialName("optName") val optionName: String? = null,
     @SerialName("className") val category: String,
     val score: Double,
     @SerialName("sendTime") val time: Long,

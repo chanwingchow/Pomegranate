@@ -53,13 +53,20 @@ class StudyCatalogViewModel(
     private var page = 1
 
     /** 返回列表时复用已有状态；登录成功或切换账号后重新获取对应账号的数据。 */
-    fun ensureLoaded(feature: AcademicFeature, initialQuery: String? = null) {
-        val loggedIn =
-            if (feature == AcademicFeature.Extracurricular) session.secondClassroomState.value else session.state.value
-        if (this.feature == feature && loadedForUser == session.userId.value &&
-            !(state.value.notLoggedIn && loggedIn == SessionState.Active)
-        ) return
-        load(feature, query = initialQuery ?: state.value.query)
+    fun ensureLoaded(feature: AcademicFeature, initialQuery: String? = null, tab: Int = state.value.tab) {
+        val secondClassroom = feature == AcademicFeature.Extracurricular
+        val loginState = if (secondClassroom) session.secondClassroomState.value else session.state.value
+        val signedIn = loginState == SessionState.Active
+        val lostSecondClassroomSession = secondClassroom && !signedIn &&
+            tabStates.value.values.any { it.catalog != null }
+        if (lostSecondClassroomSession) tabStates.value = emptyMap()
+        val canReuseState = this.feature == feature && loadedForUser == session.userId.value &&
+            !lostSecondClassroomSession && !(state.value.notLoggedIn && signedIn)
+        if (canReuseState) {
+            selectTab(tab)
+        } else {
+            load(feature, query = initialQuery ?: state.value.query, tab = tab)
+        }
     }
 
     private fun publish(value: StudyCatalogState) {
@@ -71,14 +78,15 @@ class StudyCatalogViewModel(
     fun selectTab(tab: Int) {
         val feature = feature ?: return
         if (feature != AcademicFeature.Extracurricular || state.value.tab == tab) return
-        request?.cancel()
         val cached = tabStates.value[tab]
-        if (cached != null && !cached.loading) publish(
-            cached.copy(
-                refreshing = false,
-                loadingMore = false
-            )
-        ) else load(feature, tab = tab)
+        if (cached?.catalog != null && !cached.loading && !cached.notLoggedIn &&
+            loadedForUser == session.userId.value && session.secondClassroomState.value == SessionState.Active
+        ) {
+            request?.cancel()
+            publish(cached.copy(refreshing = false, loadingMore = false))
+        } else {
+            load(feature, tab = tab)
+        }
     }
 
     fun refresh() {

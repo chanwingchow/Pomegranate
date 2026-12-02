@@ -18,7 +18,7 @@ data class BasicEvent(
     @SerialName("startTime") override val startTime: Long,
     @SerialName("endTime") override val endTime: Long,
     @SerialName("orgName") override val organizer: String,
-    @SerialName("logo") override val imageUrl: String?,
+    @SerialName("logo") override val imageUrl: String? = null,
     @SerialName("typeName") override val eventType: String,
     @Serializable(IntBooleanSerializer::class)
     @SerialName("oto")

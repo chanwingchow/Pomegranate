@@ -106,6 +106,34 @@ class StudyCatalogViewModelTest {
     }
 
     @Test
+    fun secondClassroomTabsLoadedBeforeSignInRetryWhenReopened() = runTest {
+        val session = LoggedInCatalogSession()
+        session.state.value = SessionState.Inactive
+        val model = StudyCatalogViewModel(
+            StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0)),
+            session, testSchoolTimetables(session)
+        )
+        model.ensureLoaded(AcademicFeature.Extracurricular)
+        dispatcher.scheduler.advanceUntilIdle()
+        for (tab in listOf(1, 2, 0)) {
+            model.selectTab(tab)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertTrue(model.tabStates.value.getValue(tab).notLoggedIn)
+        }
+
+        session.state.value = SessionState.Active
+        model.ensureLoaded(AcademicFeature.Extracurricular)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("成绩", model.state.value.catalog?.groups?.single()?.title)
+        for ((tab, title) in listOf(1 to "活动", 2 to "记录")) {
+            model.selectTab(tab)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertFalse(model.state.value.notLoggedIn)
+            assertEquals(title, model.state.value.catalog?.groups?.single()?.title)
+        }
+    }
+
+    @Test
     fun tabDataStaysSeparateAndLoadedPagesAreReused() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)
