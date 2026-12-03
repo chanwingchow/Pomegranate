@@ -226,6 +226,33 @@
     <string name="gdufe_name">廣財通</string>
     <string name="open_in_browser">在瀏覽器開啟</string>
     <string name="open_link_failed">無法開啟連結，請檢查是否已安裝瀏覽器或相關應用。</string>
+
+    <string name="library_search_hint">搜尋館藏</string>
+    <string name="library_search_intro">輸入書名、作者或 ISBN，查看館藏位置和可借狀態。</string>
+    <string name="library_keyword">關鍵字</string>
+    <string name="library_title">書名</string>
+    <string name="library_author">作者</string>
+    <string name="library_isbn">ISBN</string>
+    <string name="library_available_count">%1$d 冊可借</string>
+    <string name="library_no_results">找不到相符的館藏。</string>
+    <string name="library_load_more">載入更多</string>
+    <string name="library_detail">書目詳情</string>
+    <string name="library_holdings">紙本館藏</string>
+    <string name="library_no_holdings">暫無紙本館藏。</string>
+    <string name="library_other_locations">其他館藏地</string>
+    <string name="library_available">可借</string>
+    <string name="library_borrowed">已借出</string>
+    <string name="library_status_unknown">狀態不明</string>
+    <string name="library_due_date">應還日期 %1$s</string>
+    <string name="library_copy_call_number">複製索書號</string>
+    <string name="library_call_number_copied">索書號已複製。</string>
+    <string name="library_publication">出版資訊</string>
+    <string name="library_edition">版次</string>
+    <string name="library_description">載體形態</string>
+    <string name="library_classification">中圖分類號</string>
+    <string name="library_summary">內容簡介</string>
+    <string name="library_access_unavailable">目前無法存取圖書館，請稍後重試。</string>
+
     <string-array name="days_of_week">
         <item>星期一</item>
         <item>星期二</item>

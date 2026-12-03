@@ -226,6 +226,33 @@
     <string name="gdufe_name">GDUFE Connect</string>
     <string name="open_in_browser">Open in browser</string>
     <string name="open_link_failed">Couldn’t open the link. Check that a browser or compatible app is installed.</string>
+
+    <string name="library_search_hint">Search the catalog</string>
+    <string name="library_search_intro">Search by title, author, or ISBN to see where a book is held and whether it’s available.</string>
+    <string name="library_keyword">Keyword</string>
+    <string name="library_title">Title</string>
+    <string name="library_author">Author</string>
+    <string name="library_isbn">ISBN</string>
+    <string name="library_available_count">%1$d available</string>
+    <string name="library_no_results">No matching records.</string>
+    <string name="library_load_more">Load more</string>
+    <string name="library_detail">Book details</string>
+    <string name="library_holdings">Print holdings</string>
+    <string name="library_no_holdings">No print holdings.</string>
+    <string name="library_other_locations">Other locations</string>
+    <string name="library_available">Available</string>
+    <string name="library_borrowed">On loan</string>
+    <string name="library_status_unknown">Status unknown</string>
+    <string name="library_due_date">Due %1$s</string>
+    <string name="library_copy_call_number">Copy call number</string>
+    <string name="library_call_number_copied">Call number copied.</string>
+    <string name="library_publication">Publication</string>
+    <string name="library_edition">Edition</string>
+    <string name="library_description">Physical description</string>
+    <string name="library_classification">CLC classification</string>
+    <string name="library_summary">Summary</string>
+    <string name="library_access_unavailable">The library is temporarily unavailable. Try again later.</string>
+
     <string-array name="days_of_week">
         <item>Monday</item>
         <item>Tuesday</item>

@@ -1,5 +1,6 @@
 package com.chow.pomegranate.network
 
+import com.chow.pomegranate.service.library.LIBRARY_HOST
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.DelicateCryptographyApi
 import dev.whyoleg.cryptography.algorithms.MD5
@@ -14,7 +15,7 @@ class WebVpnUrlRouter(val gatewayAuthority: String = "sec.gdufe.edu.cn:443") {
     val origin = gateway.toString().trimEnd('/')
     val callback = "https://${gateway.host}/rump_frontend/loginFromCas/"
     private val targets =
-        setOf("jwxt.gdufe.edu.cn", "authserver.gdufe.edu.cn", "2ketang.gdufe.edu.cn")
+        setOf("jwxt.gdufe.edu.cn", "authserver.gdufe.edu.cn", "2ketang.gdufe.edu.cn", LIBRARY_HOST)
     private var cachedKey: ByteArray? = null
 
     @OptIn(DelicateCryptographyApi::class)

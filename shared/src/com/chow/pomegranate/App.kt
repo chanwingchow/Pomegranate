@@ -136,6 +136,9 @@ import com.chow.pomegranate.ui.screen.main.timetable.rememberTimetableCourseScen
 import com.chow.pomegranate.ui.screen.notice.NoticeDetailRoute
 import com.chow.pomegranate.ui.screen.notice.NoticeRoute
 import com.chow.pomegranate.ui.screen.notice.noticeDetailEntry
+import com.chow.pomegranate.ui.screen.library.LibraryDetailRoute
+import com.chow.pomegranate.ui.screen.library.LibraryRoute
+import com.chow.pomegranate.ui.screen.library.libraryEntries
 import com.chow.pomegranate.ui.screen.notice.noticeEntry
 import com.chow.pomegranate.ui.screen.otp.OtpDeleteRoute
 import com.chow.pomegranate.ui.screen.otp.OtpEditorRoute
@@ -211,6 +214,8 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(OtpRoute::class)
             subclass(ContactRoute::class)
             subclass(NoticeRoute::class)
+            subclass(LibraryRoute::class)
+            subclass(LibraryDetailRoute::class)
             subclass(CareerTalkRoute::class)
             subclass(CareerTalkDetailRoute::class)
             subclass(CareerTalkImageRoute::class)
@@ -421,6 +426,7 @@ fun App(
                             noticeEntry()
                             // 教学通知详情页
                             noticeDetailEntry()
+                            libraryEntries()
                             // 宣讲会及详情
                             careerTalkEntries()
                             // 常用网站页

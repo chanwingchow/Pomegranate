@@ -2,6 +2,8 @@ package com.chow.pomegranate.network
 
 import com.chow.pomegranate.session.CookieStorage
 import com.chow.pomegranate.service.academic.affairs.model.CourseSelectCategory
+import com.chow.pomegranate.service.library.LIBRARY_HOST
+import com.chow.pomegranate.service.library.LIBRARY_SEARCH_PATH
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.api.*
@@ -103,7 +105,10 @@ internal fun HttpClientConfig<*>.installServiceTransport(
                     request.method in setOf(HttpMethod.Get, HttpMethod.Head) && !isCourseMutation(
                         logical
                     ) ||
-                            request.method == HttpMethod.Post && logical.encodedPath in courseSearchPaths
+                            request.method == HttpMethod.Post && (
+                                logical.encodedPath in courseSearchPaths ||
+                                    logical.host == LIBRARY_HOST && logical.encodedPath == LIBRARY_SEARCH_PATH
+                                )
                 val certificateFailure =
                     generateSequence<Throwable>(error) { it.cause }.take(12).any {
                         it::class.simpleName.orEmpty()
@@ -130,7 +135,7 @@ internal fun HttpClientConfig<*>.installServiceTransport(
                 val location = call.response.headers[HttpHeaders.Location]
                 val target = location?.let { router.redirect(call.request.url, it, mode) }
                 val protectedRequest =
-                    logical.host in setOf("jwxt.gdufe.edu.cn", "2ketang.gdufe.edu.cn")
+                    logical.host in setOf("jwxt.gdufe.edu.cn", "2ketang.gdufe.edu.cn", LIBRARY_HOST)
                 val loginTarget = target?.let { router.original(it) }?.let {
                     it.host == "authserver.gdufe.edu.cn" || router.isGateway(it) && it.encodedPath.contains(
                         "/rump_frontend/login"

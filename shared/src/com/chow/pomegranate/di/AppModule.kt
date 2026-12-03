@@ -20,6 +20,8 @@ import com.chow.pomegranate.service.cet.api.CET
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.internal.SwitchingExtracurricularActivity
+import com.chow.pomegranate.service.library.LibraryCatalog
+import com.chow.pomegranate.service.library.libraryCatalog
 import com.chow.pomegranate.service.wallpaper.Wallpaper
 import com.chow.pomegranate.session.CookieStorage
 import com.chow.pomegranate.session.SecureStore
@@ -137,6 +139,9 @@ class AppModule {
 
     @Singleton
     internal fun careerTalks(): CareerTalks = CareerTalks()
+
+    @Singleton
+    internal fun catalog(webVpn: WebVpnSession): LibraryCatalog = libraryCatalog(webVpn)
 
     @Singleton
     fun wallpaper(): Wallpaper = Wallpaper()

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.Assignment
 import androidx.compose.material.icons.automirrored.twotone.MenuBook
 import androidx.compose.material.icons.automirrored.twotone.TrendingUp
+import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.twotone.CalendarMonth
 import androidx.compose.material.icons.twotone.Campaign
 import androidx.compose.material.icons.twotone.ContactPage
@@ -34,6 +35,7 @@ import com.chow.pomegranate.exam_schedule
 import com.chow.pomegranate.exemption
 import com.chow.pomegranate.extracurricular
 import com.chow.pomegranate.graduation_audit
+import com.chow.pomegranate.library
 import com.chow.pomegranate.otp
 import com.chow.pomegranate.teachers
 import com.chow.pomegranate.transcript
@@ -78,6 +80,11 @@ enum class Module(
     CampusMap(
         label = Res.string.campus_map,
         icon = Icons.TwoTone.Map,
+    ),
+
+    Library(
+        label = Res.string.library,
+        icon = Icons.Outlined.LocalLibrary,
     ),
 
     /** 考试安排 */
