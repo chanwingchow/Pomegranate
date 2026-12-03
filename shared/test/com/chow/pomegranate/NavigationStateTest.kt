@@ -3,6 +3,9 @@ package com.chow.pomegranate
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.ui.component.StudyField
 import com.chow.pomegranate.ui.component.StudySection
+import com.chow.pomegranate.ui.screen.career.CareerTalkDetailRoute
+import com.chow.pomegranate.ui.screen.career.CareerTalkImageRoute
+import com.chow.pomegranate.ui.screen.career.CareerTalkRoute
 import com.chow.pomegranate.ui.screen.cet.CetNoteRoute
 import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
@@ -111,6 +114,9 @@ class NavigationStateTest {
             LoginErrorRoute("登录失败", "服务错误\n请稍后重试"),
             SecondClassLoginRoute,
             CetNoteRoute("第一条\n\n第二条"),
+            CareerTalkRoute,
+            CareerTalkDetailRoute(734417, "校园招聘宣讲会"),
+            CareerTalkImageRoute("https://grad.gdufe.edu.cn/recruitment.png", "招聘二维码"),
             CourseInstructionsRoute(StudySection("", listOf(StudyField("注意事项", "选课说明"))))
         )
             .forEach { route ->

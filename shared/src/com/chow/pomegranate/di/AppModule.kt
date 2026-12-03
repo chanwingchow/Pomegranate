@@ -14,6 +14,7 @@ import com.chow.pomegranate.repository.DemoModeRepository
 import com.chow.pomegranate.session.DemoSessionManager
 import com.chow.pomegranate.session.SessionManagerImpl
 import com.chow.pomegranate.service.academic.notice.api.AcademicNotice
+import com.chow.pomegranate.service.career.CareerTalks
 import com.chow.pomegranate.service.cet.api.CET
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
@@ -129,6 +130,9 @@ class AppModule {
 
     @Singleton
     fun academicNotice(): AcademicNotice = AcademicNotice()
+
+    @Singleton
+    internal fun careerTalks(): CareerTalks = CareerTalks()
 
     @Singleton
     fun wallpaper(): Wallpaper = Wallpaper()

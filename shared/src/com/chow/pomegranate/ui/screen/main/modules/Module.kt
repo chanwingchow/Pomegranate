@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.twotone.Assignment
 import androidx.compose.material.icons.automirrored.twotone.MenuBook
 import androidx.compose.material.icons.automirrored.twotone.TrendingUp
 import androidx.compose.material.icons.twotone.CalendarMonth
+import androidx.compose.material.icons.twotone.Campaign
 import androidx.compose.material.icons.twotone.ContactPage
 import androidx.compose.material.icons.twotone.Groups
 import androidx.compose.material.icons.twotone.Map
@@ -24,6 +25,7 @@ import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.academic_notice
 import com.chow.pomegranate.campus_calendar
 import com.chow.pomegranate.campus_map
+import com.chow.pomegranate.career_talks
 import com.chow.pomegranate.cet
 import com.chow.pomegranate.course_selection
 import com.chow.pomegranate.course_timetable
@@ -160,5 +162,11 @@ enum class Module(
     AcademicProgram(
         label = Res.string.academic_program,
         icon = Icons.AutoMirrored.TwoTone.MenuBook,
+    ),
+
+    /** 宣讲会 */
+    CareerTalks(
+        label = Res.string.career_talks,
+        icon = Icons.TwoTone.Campaign,
     ),
 }

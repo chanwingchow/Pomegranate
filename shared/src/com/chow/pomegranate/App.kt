@@ -77,6 +77,10 @@ import com.chow.pomegranate.ui.screen.account.accountEntry
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapPanelRoute
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapRoute
 import com.chow.pomegranate.ui.screen.campusmap.campusMapEntry
+import com.chow.pomegranate.ui.screen.career.CareerTalkDetailRoute
+import com.chow.pomegranate.ui.screen.career.CareerTalkImageRoute
+import com.chow.pomegranate.ui.screen.career.CareerTalkRoute
+import com.chow.pomegranate.ui.screen.career.careerTalkEntries
 import com.chow.pomegranate.ui.screen.cet.CetNoteRoute
 import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.cet.cetEntry
@@ -203,6 +207,9 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(OtpRoute::class)
             subclass(ContactRoute::class)
             subclass(NoticeRoute::class)
+            subclass(CareerTalkRoute::class)
+            subclass(CareerTalkDetailRoute::class)
+            subclass(CareerTalkImageRoute::class)
             subclass(WebsitesRoute::class)
             subclass(CampusMapRoute::class)
             subclass(CampusMapPanelRoute::class)
@@ -287,6 +294,7 @@ fun App(
 
             // 模式切换保留所在页面、滚动位置与主页选中项。
             val backStack = rememberNavBackStack(configuration = savedStateConfiguration, MainRoute)
+            val imagePreviewActive = backStack.lastOrNull() is CareerTalkImageRoute
             val saveableEntryDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
 
             // 切换数据作用域时保留 NavDisplay，避免重复注册页面的保存状态。
@@ -401,6 +409,8 @@ fun App(
                             noticeEntry()
                             // 教学通知详情页
                             noticeDetailEntry()
+                            // 宣讲会及详情
+                            careerTalkEntries()
                             // 常用网站页
                             websitesEntry()
                             // 校园地图页
@@ -420,7 +430,7 @@ fun App(
                         },
                     )
 
-                    if (backStack.none { it is AppUpdateRoute }) {
+                    if (!imagePreviewActive && backStack.none { it is AppUpdateRoute }) {
                         UpdateDownloadIndicator(
                             updateViewModel,
                             Modifier.align(Alignment.TopCenter)
@@ -433,7 +443,7 @@ fun App(
                     }
 
                     // 只在根布局绘制一次，所有页面沿用原来的导航与内容布局。
-                    if (demoEnabled == true) {
+                    if (demoEnabled == true && !imagePreviewActive) {
                         DemoModeBadge(
                             Modifier.align(Alignment.TopEnd)
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
@@ -441,7 +451,7 @@ fun App(
                         )
                     }
 
-                    if (backStack.lastOrNull() !is AppUpdateRoute) {
+                    if (!imagePreviewActive && backStack.lastOrNull() !is AppUpdateRoute) {
                         AppSnackbarHost(
                             hostState = snackbarHostState,
                             modifier = Modifier.align(Alignment.BottomCenter),

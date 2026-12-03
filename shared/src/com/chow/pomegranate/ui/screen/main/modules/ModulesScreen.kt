@@ -52,6 +52,7 @@ import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.cet.CetRoute
+import com.chow.pomegranate.ui.screen.career.CareerTalkRoute
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
@@ -97,7 +98,9 @@ fun ModulesScreen() {
 private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val backStack = LocalBackStack.current
     val minTileWidth = 76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val tools = listOf(Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap)
+    val tools = listOf(
+        Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap, Module.CareerTalks,
+    )
     val academic = listOf(
         listOf(Module.ExamSchedule, Module.CET),
         listOf(Module.CourseSelection),
@@ -287,6 +290,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.AcademicNotice -> NoticeRoute
     Module.UsefulWebsites -> WebsitesRoute
     Module.CampusMap -> CampusMapRoute()
+    Module.CareerTalks -> CareerTalkRoute
     Module.ExamSchedule -> ExamRoute
     Module.CET -> CetRoute
     Module.Transcript -> TranscriptRoute

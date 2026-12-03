@@ -37,6 +37,15 @@ class CampusMapDataTest {
     }
 
     @Test
+    fun recruitmentVenueOpensTheTeachingBuildingAndKeepsTheRoom() = runTest {
+        val maps = loadCampusMaps()
+        val match = assertNotNull(maps.searchPlaces("勤学楼 506室", matchLocation = true).uniqueLocation())
+        assertEquals(Campus.Canton, match.campus)
+        assertEquals("勤学楼", match.place.name)
+        assertEquals("506", match.room)
+    }
+
+    @Test
     fun searchesOfflineDirectoryAndKeepsApproximatePickupLocations() = runTest {
         val maps = loadCampusMaps()
         assertEquals(154, maps.values.sumOf { it.places.size })
