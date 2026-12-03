@@ -50,12 +50,61 @@ class CampusMapDataTest {
         val maps = loadCampusMaps()
         assertEquals(154, maps.values.sumOf { it.places.size })
         assertEquals(
-            "9栋",
+            "有为书院9栋",
             maps.searchPlaces("有为书院9栋", Campus.Foshan, PlaceGroup.Housing).single().place.name
         )
         val pickup = maps.searchPlaces("圆通", Campus.Foshan, PlaceGroup.Delivery).single().place
         assertEquals("妈妈驿站（一饭）", pickup.name)
         assertNotNull(pickup.hint)
+    }
+
+    @Test
+    fun findsAllDormsInEachFoshanHousingArea() = runTest {
+        val maps = loadCampusMaps()
+        val communities = mapOf(
+            "杏园" to (1..3).toList(),
+            "桂园" to (4..6).toList(),
+            "李园" to listOf(7, 8, 13, 14, 15),
+            "有为书院" to listOf(9, 22),
+            "桃园" to (10..12).toList(),
+            "紫园" to (16..18).toList(),
+            "竹园" to (19..21).toList(),
+        )
+
+        for ((community, buildings) in communities) {
+            val matches = maps.searchPlaces(community, Campus.Foshan, PlaceGroup.Housing)
+            assertEquals(buildings.map { "$community${it}栋" }.toSet(), matches.map { it.place.name }.toSet())
+            assertNull(matches.uniqueLocation())
+        }
+
+        for (query in listOf("17栋", "17号楼", "紫园 17 栋")) {
+            val match = maps.searchPlaces(query, Campus.Foshan, PlaceGroup.Housing).uniqueLocation()
+            assertEquals("紫园17栋", match?.place?.name, query)
+        }
+    }
+
+    @Test
+    fun findsCantonDormsByCommunityAndBuildingNumber() = runTest {
+        val maps = loadCampusMaps()
+        val communities = mapOf(
+            "玉兰苑社区" to (17..19).map { "玉兰苑${it}栋" }.toSet(),
+            "杜鹃苑" to (1..4).map { "杜鹃苑化${it}栋" }.toSet(),
+            "研究生社区" to setOf("凌云楼", "揽月楼"),
+            "28栋社区" to setOf("28栋"),
+        )
+        for ((query, names) in communities) {
+            val matches = maps.searchPlaces(query, Campus.Canton, PlaceGroup.Housing)
+            assertEquals(names, matches.map { it.place.name }.toSet(), query)
+        }
+
+        assertEquals(
+            "玉兰苑17栋",
+            maps.searchPlaces("17栋", Campus.Canton, PlaceGroup.Housing).uniqueLocation()?.place?.name,
+        )
+        assertEquals(
+            "杜鹃苑化2栋",
+            maps.searchPlaces("化2栋", Campus.Canton, PlaceGroup.Housing).uniqueLocation()?.place?.name,
+        )
     }
 
     @Test
