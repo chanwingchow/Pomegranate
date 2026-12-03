@@ -11,7 +11,7 @@ import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.repository.ClassroomReplacements
 import com.chow.pomegranate.repository.NameReplacementTarget
 import com.chow.pomegranate.ui.screen.main.timetable.isInWeek
-import com.chow.pomegranate.ui.screen.main.timetable.parseWeeks
+import com.chow.pomegranate.ui.screen.main.timetable.parseWeekRanges
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -57,7 +57,8 @@ data class SchoolTimetableFilterOptions(
             courses.mapNotNull { it.classroom?.trim()?.takeIf(String::isNotEmpty) }.distinct()
                 .sorted(),
             courses.mapNotNull { it.clazz?.trim()?.takeIf(String::isNotEmpty) }.distinct().sorted(),
-            (courses.mapNotNull { parseWeeks(it.weeksString)?.range?.last }.maxOrNull()
+            (courses.asSequence().flatMap { parseWeekRanges(it.weeksString) }
+                .maxOfOrNull { it.range.last }
                 ?: 20).coerceIn(1, 30),
         )
     }

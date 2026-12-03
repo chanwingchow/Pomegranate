@@ -60,7 +60,7 @@ internal object TimetableParser {
         return@withContext Timetable(
             userId = userId,
             semester = semester,
-            courses = courses,
+            courses = courses.distinct(),
             note = note,
         )
     }
@@ -128,10 +128,9 @@ internal object TimetableParser {
                     }
                 }
 
-                is Element -> {
-                    if (!node.nameIs("font")) continue
-                    val value = node.text().trim().ifEmpty { null }
-                    when (node.attr("title")) {
+                is Element -> for (font in node.getElementsByTag("font")) {
+                    val value = font.text().trim().ifEmpty { null }
+                    when (font.attr("title")) {
                         "老师" -> teacher = value
                         "周次(节次)" -> weeks = value.orEmpty()
                         "教室" -> classroom = value

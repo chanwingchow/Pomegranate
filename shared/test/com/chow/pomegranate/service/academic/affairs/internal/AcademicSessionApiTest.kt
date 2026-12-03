@@ -95,6 +95,31 @@ class AcademicSessionApiTest {
     }
 
     @Test
+    fun timetableReadsWrappedMetadataAndKeepsOneCopyOfEachMultiperiodCourse() = runTest {
+        val lesson = """
+            <div class="kbcontent">
+                实验课<br><span><font title="周次(节次)">1-8(周)</font></span>[01-02-03-04]节<br>
+                <span><font title="教室">实验室</font></span>
+            </div>
+        """.trimIndent()
+        fun row(section: String, lessonHtml: String) =
+            "<tr><th>$section</th><td>$lessonHtml</td>${"<td></td>".repeat(6)}</tr>"
+
+        val html = """
+            <table id="kbtable"><tbody>
+                ${row("1–2", lesson)}
+                ${row("3–4", lesson)}
+                ${row("5–6", lesson.replace("01-02-03-04", "05-06"))}
+            </tbody></table>
+        """.trimIndent()
+
+        val result = TimetableParser.parse(html, "student", semester)
+        assertEquals(listOf(setOf(1, 2, 3, 4), setOf(5, 6)), result.courses.map { it.sections })
+        assertEquals(listOf("1-8(周)", "1-8(周)"), result.courses.map { it.weeksString })
+        assertEquals(listOf("实验室", "实验室"), result.courses.map { it.classroom })
+    }
+
+    @Test
     fun aMissingTimetableIsAnUnreadableResponseWhileAnEmptyGridIsValid() = runTest {
         assertFailsWith<TimetableFormatException> {
             TimetableParser.parse("<html><body>系统提示</body></html>", "student", semester)

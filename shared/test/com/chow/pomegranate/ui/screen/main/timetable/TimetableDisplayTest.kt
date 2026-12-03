@@ -1,7 +1,10 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
+import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableParser
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.service.foundation.Semester
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -173,6 +176,64 @@ class TimetableDisplayTest {
         assertTrue(TimetableDisplay.of(listOf(course), week = 2).courses.isEmpty())
         assertTrue(TimetableDisplay.of(listOf(course), week = 0).courses.isEmpty())
         assertTrue(TimetableDisplay.of(listOf(course), week = 5).courses.isEmpty())
+    }
+
+    @Test
+    fun thursdayEveningShowsTheCourseScheduledForTheSelectedWeek() = runTest {
+        val html = """
+            <table id="kbtable"><tbody><tr><th>9–10</th>
+                ${"<td></td>".repeat(3)}
+                <td><div class="kbcontent">
+                    前端开发技术<br><font title="周次(节次)">1-8(周)</font>[09-10]节<br>
+                    <font title="教室">同心楼402</font><br>---------------------<br>
+                    生态旅游<br><font title="周次(节次)">2,9-15(单)</font>[09-10]节<br>
+                    <font title="教室">笃行楼402</font>
+                </div></td>
+                ${"<td></td>".repeat(3)}
+            </tr></tbody></table>
+        """.trimIndent()
+        val timetable = TimetableParser.parse(html, "student", Semester.parse("2026-2027-1"))
+
+        fun thursdayEvening(week: Int, includeOtherWeeks: Boolean = false) =
+            TimetableDisplay.of(timetable.courses, week, includeOtherWeeks)
+                .coursesAt(4, DayOfWeek.THURSDAY).map { it.name }
+
+        assertEquals(listOf("生态旅游"), thursdayEvening(13))
+        assertEquals(listOf("前端开发技术"), thursdayEvening(8))
+        assertEquals(emptyList(), thursdayEvening(14))
+        assertEquals(listOf("前端开发技术", "生态旅游"), thursdayEvening(2))
+        assertEquals(listOf("前端开发技术", "生态旅游"), thursdayEvening(13, includeOtherWeeks = true))
+    }
+
+    @Test
+    fun acceptsTheWeekNotationsUsedByTheTimetable() {
+        val examples = mapOf(
+            "1，2-3" to listOf(1, 2, 3),
+            "1, 2-3" to listOf(1, 2, 3),
+            "1，2-3周" to listOf(1, 2, 3),
+            "1，2-3(周)" to listOf(1, 2, 3),
+            "1,3,5周" to listOf(1, 3, 5),
+            "5周" to listOf(5),
+            "5(周)" to listOf(5),
+            "5" to listOf(5),
+            "01-08（周）" to (1..8).toList(),
+            "1-8(单)" to listOf(1, 3, 5, 7),
+            "1 - 8 周 (单)" to listOf(1, 3, 5, 7),
+            "1-8（双周）" to listOf(2, 4, 6, 8),
+            "1-8周双" to listOf(2, 4, 6, 8),
+            "1-3，5，7-9(单)" to listOf(1, 2, 3, 5, 7, 9),
+            "1-3周；5周、8-12周(双)" to listOf(1, 2, 3, 5, 8, 10, 12),
+            "第１至第８周" to (1..8).toList(),
+            "第1周、第3周" to listOf(1, 3),
+            "（1-8周）" to (1..8).toList(),
+            "1-8周[09-10]节" to (1..8).toList(),
+            "1-8周(单)(9-10节)" to listOf(1, 3, 5, 7),
+        )
+
+        for ((notation, expected) in examples) {
+            val lesson = course("测试课程", DayOfWeek.MONDAY, setOf(1, 2), notation)
+            assertEquals(expected, (0..20).filter(lesson::isInWeek), notation)
+        }
     }
 
     /** 单周课程只在单周出现。 */

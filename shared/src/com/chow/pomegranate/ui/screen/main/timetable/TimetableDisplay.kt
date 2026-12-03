@@ -64,19 +64,8 @@ class TimetableDisplay(
  * 参与计算的周次：第 0 周表示开学前一周，与设置页的周次含义保持一致。
  */
 internal fun TimetableCourse.isInWeek(week: Int): Boolean {
-    val weeks = parseWeeks(weeksString) ?: return true
-
-    // 周次与界面数字一致；第 0 周为开学前，不应误算为第 1 教学周。
-    val target = week
-
-    if (target !in weeks.range) return false
-
-    // 单双周限制
-    return when (weeks.parity) {
-        Parity.Odd -> target % 2 == 1
-        Parity.Even -> target % 2 == 0
-        null -> true
-    }
+    val ranges = parseWeekRanges(weeksString)
+    return ranges.isEmpty() || ranges.any { week in it }
 }
 
 /** 单双周。 */
@@ -96,45 +85,50 @@ internal enum class Parity {
  */
 internal data class WeeksRange(
     val range: IntRange,
-    val parity: Parity?,
+    private val parity: Parity?,
+) {
+    operator fun contains(week: Int): Boolean = week in range && when (parity) {
+        Parity.Odd -> week % 2 == 1
+        Parity.Even -> week % 2 == 0
+        null -> true
+    }
+}
+
+private val weekSeparators = Regex("""[,，、;；]""")
+private const val WEEK_RANGE_SEPARATOR = "[-－–—−~～至到]"
+private const val SECTION_NUMBERS = """\s*\d+(?:\s*$WEEK_RANGE_SEPARATOR\s*\d+)*\s*"""
+private val weekRangePattern = Regex(
+    """(?:第\s*)?(\d+)(?:\s*$WEEK_RANGE_SEPARATOR\s*(?:第\s*)?(\d+))?\s*周?\s*[(（]?\s*([单双])?\s*周?\s*[)）]?""",
+)
+private val trailingSections = Regex(
+    """(?:[\[【]${SECTION_NUMBERS}[\]】]\s*节|[(（]${SECTION_NUMBERS}节\s*[)）])$""",
 )
 
-/** 匹配 `1-16周(单)`、`3-15周(双)`、`1-16周` 等常见写法。 */
-private val WEEKS_REGEX = Regex("""(\d+)\s*-\s*(\d+)\s*周(?:\(?(单|双)\)?)?""")
-
-/** 匹配单个周次写法，如 `5周`。 */
-private val SINGLE_WEEK_REGEX = Regex("""(\d+)\s*周(?:\(?(单|双)\)?)?""")
-
 /**
- * 解析 [weeksString] 为周次范围。
+ * 解析教务系统的周次列表，例如 `1-8(周)`、`2,9-15(单)` 或 `1-7周(单)，10-16周(双)`。
  *
- * 无法识别时返回 `null`，由调用方按"每周都上"处理，避免漏课。
+ * 每段独立计算单双周。没有可识别的周次时保留课程，避免遗漏缺少周次信息的课次。
  */
-internal fun parseWeeks(weeksString: String): WeeksRange? {
-    if (weeksString.isBlank()) return null
-
-    WEEKS_REGEX.find(weeksString)?.let { match ->
-        val (start, end, parity) = match.destructured
-
-        val range = start.toInt()..end.toInt()
-        if (range.isEmpty()) return null
-
-        return WeeksRange(
-            range = range,
-            parity = parity.toParity(),
-        )
+internal fun parseWeekRanges(weeksString: String): List<WeeksRange> {
+    val normalized = buildString(weeksString.length) {
+        for (char in weeksString) {
+            append(when (char) {
+                in '０'..'９' -> '0' + (char - '０')
+                '\u00a0', '\u3000' -> ' '
+                else -> char
+            })
+        }
     }
-
-    SINGLE_WEEK_REGEX.find(weeksString)?.let { match ->
-        val (week, parity) = match.destructured
-
-        return WeeksRange(
-            range = week.toInt()..week.toInt(),
-            parity = parity.toParity(),
-        )
+    return normalized.split(weekSeparators).mapNotNull { part ->
+        val weekText = part.trim().replace(trailingSections, "").trimEnd()
+        val match = weekRangePattern.matchEntire(weekText.trimStart('(', '（').trimStart())
+            ?: return@mapNotNull null
+        val (first, last, parity) = match.destructured
+        val start = first.toIntOrNull() ?: return@mapNotNull null
+        val end = last.ifEmpty { first }.toIntOrNull() ?: return@mapNotNull null
+        val range = start..end
+        range.takeIf { start > 0 && !it.isEmpty() }?.let { WeeksRange(it, parity.toParity()) }
     }
-
-    return null
 }
 
 /** 把单双周文本转换为枚举。 */

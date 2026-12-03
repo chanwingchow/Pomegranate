@@ -78,6 +78,18 @@ class SchoolTimetableFilteringTest {
     }
 
     @Test
+    fun discontinuousWeekRangesKeepTheirOwnParityAndLatestWeek() {
+        val course = monday.copy(weeksString = "1–5（单周），10、12-16周（双）")
+        val courses = listOf(course)
+
+        assertEquals(16, SchoolTimetableFilterOptions.from(courses).maxWeek)
+        for (week in 1..17) {
+            val expected = if (week in setOf(1, 3, 5, 10, 12, 14, 16)) courses else emptyList()
+            assertEquals(expected, courses.filterSchoolTimetable("", SchoolTimetableFilters(week = week)), "第 $week 周")
+        }
+    }
+
+    @Test
     fun groupedDetailsContainOnlyMatchingSessionsAndKeepTheOriginalOptions() {
         val source = CourseTimetable(Semester.now(), all)
         val matching = all.filterSchoolTimetable("1 班", SchoolTimetableFilters(weekday = 1))
