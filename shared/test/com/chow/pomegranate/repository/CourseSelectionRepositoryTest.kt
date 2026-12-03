@@ -14,6 +14,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class CourseSelectionRepositoryTest {
     @Test
@@ -74,7 +75,7 @@ class CourseSelectionRepositoryTest {
     }
 
     @Test
-    fun latestEntranceUsesEndTime() {
+    fun latestEntranceUsesEndTimeAmongRoundsThatHaveStarted() {
         val semester = Semester(2025, Semester.Term.First)
         val entrances = listOf(
             CourseSystemEntrance(
@@ -95,6 +96,9 @@ class CourseSelectionRepositoryTest {
             ),
         )
 
-        assertEquals("latest", entrances.latestCourseSystemEntrance()?.id)
+        assertEquals("old", entrances.latestCourseSystemEntrance(LocalDateTime(2025, 8, 3, 12, 0))?.id)
+        assertEquals("latest", entrances.latestCourseSystemEntrance(LocalDateTime(2025, 8, 6, 9, 0))?.id)
+        assertEquals("latest", entrances.latestCourseSystemEntrance(LocalDateTime(2025, 8, 12, 12, 0))?.id)
+        assertNull(entrances.latestCourseSystemEntrance(LocalDateTime(2025, 8, 1, 8, 59)))
     }
 }

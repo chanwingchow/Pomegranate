@@ -10,6 +10,20 @@ import kotlin.test.*
 
 class CourseDetailActionsTest {
     @Test
+    fun courseDetailsUseTheSameCampusCodesAsCourseSearch() = runTest {
+        val api = MockAcademicAffairs(0, 0)
+        val course = api.courseSystem.searchCourses(CourseSearchParam.General()).items.first()
+
+        fun campusLabel(code: String) = course.copy(campusId = code)
+            .record(CourseSelectCategory.General).detail.sections.first().fields
+            .single { it.label == "校区" }.value
+
+        assertEquals("广州校区", campusLabel("1"))
+        assertEquals("佛山校区", campusLabel("2"))
+        assertEquals("外部校区", campusLabel("外部校区"))
+    }
+
+    @Test
     fun selectedSearchCourseOffersDropEvenWhenSelectionIsClosed() = runTest {
         val api = MockAcademicAffairs(0, 0)
         val course = api.courseSystem.searchCourses(CourseSearchParam.General()).items.first()

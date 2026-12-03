@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.academic.affairs.model
 
+import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.utils.IntBooleanSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,6 +25,12 @@ data class CourseSearchResponse(
     val filteredCount: Int,
 )
 
+internal val Campus.courseSelectionId: String
+    get() = when (this) {
+        Campus.Canton -> "1"
+        Campus.Foshan -> "2"
+    }
+
 /**
  * 可选课程。
  *
@@ -38,7 +45,7 @@ data class CourseSearchResponse(
  * @property teacherIds 教师工号，逗号分隔
  * @property schedule 上课时间，如 "1-16周 星期五 3-4节"
  * @property classroom 上课地点
- * @property campusId 校区 id，1=佛山，2=广州
+ * @property campusId 校区 id，1=广州，2=佛山
  * @property schedules 结构化排课明细
  * @property capacity 课堂人数上限
  * @property remaining 剩余名额
@@ -168,6 +175,9 @@ data class SelectableCourse(
     @SerialName("bqxzList")
     val tagRestrictions: List<List<String>> = emptyList(),
 ) {
+    internal val campus: Campus?
+        get() = Campus.entries.firstOrNull { it.courseSelectionId == campusId }
+
     /** 是否已满 */
     val isFull: Boolean
         get() = remaining <= 0

@@ -18,13 +18,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.chow.pomegranate.service.academic.affairs.model.CourseDropLog
 import com.chow.pomegranate.service.academic.affairs.model.CourseSearchResponse
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /** 选课系统仓库。 */
 @Single
 class CourseSelectionRepository(
     private val academicAffairs: AcademicAffairs,
 ) {
-    /** 进入最新批次并返回选课概览。 */
+    /** 进入已开始的最新批次并返回选课概览。 */
     suspend fun getOverview(): CourseSelectionOverview {
         val entrance = academicAffairs.courseSystem.getEntrances()
             .latestCourseSystemEntrance()
@@ -136,9 +140,10 @@ data class CourseSelectionOverview(
     val selectedCourses: List<SelectedCourse>,
 )
 
-/** 返回结束时间最晚的选课批次。 */
-internal fun List<CourseSystemEntrance>.latestCourseSystemEntrance(): CourseSystemEntrance? =
-    maxByOrNull(CourseSystemEntrance::endTime)
+/** 已开始的批次按结束时间取最新，仍在开放的批次优先于已结束的批次。 */
+internal fun List<CourseSystemEntrance>.latestCourseSystemEntrance(
+    now: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.of("Asia/Shanghai")),
+): CourseSystemEntrance? = filter { it.startTime <= now }.maxByOrNull(CourseSystemEntrance::endTime)
 
 /** 筛选草稿在弹层内编辑，应用后才交给页面 ViewModel 发起请求。 */
 @Serializable

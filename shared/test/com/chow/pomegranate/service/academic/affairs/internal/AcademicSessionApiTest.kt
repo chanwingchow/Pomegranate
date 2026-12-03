@@ -18,6 +18,32 @@ import kotlin.test.assertNull
 
 class AcademicSessionApiTest {
     @Test
+    fun enteringCourseSelectionRejectsKnownMessagesInSuccessfulHttpResponses() = runTest {
+        val responses = mapOf(
+            "closed" to "当前未开放选课，具体请查看学校选课通知！",
+            "invalid" to "选课操作失败！错误内容:ORA-01403: no data found",
+            "open" to "选课系统",
+        )
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/jsxsd/xsxk/xsxk_index", request.url.encodedPath)
+            val id = requireNotNull(request.url.parameters["jx0502zbid"])
+            respond("<html><body><div>${responses.getValue(id)}</div></body></html>")
+        }) {
+            defaultRequest { url("https://academic.example.test") }
+        }
+        try {
+            val courses = CourseSystemImpl(client, MutableStateFlow("student"))
+            val closed = assertFailsWith<IllegalStateException> { courses.enterCourseSystem("closed") }
+            assertEquals(responses.getValue("closed"), closed.message)
+            val invalid = assertFailsWith<IllegalStateException> { courses.enterCourseSystem("invalid") }
+            assertEquals("该选课批次不可用，请刷新后重试。", invalid.message)
+            courses.enterCourseSystem("open")
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun businessApisReadTheSameAccountAfterSignInOrSessionRestore() = runTest {
         val userId = MutableStateFlow<String?>("first-student")
         val client = HttpClient(MockEngine { request ->

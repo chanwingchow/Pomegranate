@@ -15,6 +15,8 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseSelectPriority
 import com.chow.pomegranate.service.academic.affairs.model.CourseSystemEntrance
 import com.chow.pomegranate.service.academic.affairs.model.CreditSummary
 import com.chow.pomegranate.service.academic.affairs.model.SelectedCourse
+import com.chow.pomegranate.service.academic.affairs.model.courseSelectionId
+import com.fleeksoft.ksoup.Ksoup
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
@@ -40,8 +42,14 @@ internal class CourseSystemImpl(
     }
 
     override suspend fun enterCourseSystem(id: String) {
-        httpClient.get("/jsxsd/xsxk/xsxk_index") {
+        val html = httpClient.get("/jsxsd/xsxk/xsxk_index") {
             parameter("jx0502zbid", id)
+        }.bodyAsText()
+
+        when (val message = Ksoup.parse(html).body().text()) {
+            "当前未开放选课，具体请查看学校选课通知！" -> error(message)
+            "选课操作失败！错误内容:ORA-01403: no data found" ->
+                error("该选课批次不可用，请刷新后重试。")
         }
     }
 
@@ -96,7 +104,7 @@ internal class CourseSystemImpl(
                     parameter("sfct", params.filterConflicts)
 
                     if (params is CourseSearchParam.General) {
-                        parameter("xq", params.campus?.run { ordinal + 1 } ?: "")
+                        parameter("xq", params.campus?.courseSelectionId.orEmpty())
                     }
                 }
 

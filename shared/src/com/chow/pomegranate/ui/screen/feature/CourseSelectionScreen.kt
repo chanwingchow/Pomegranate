@@ -85,6 +85,7 @@ import com.chow.pomegranate.selected_course_count
 import com.chow.pomegranate.selected_courses
 import com.chow.pomegranate.semester
 import com.chow.pomegranate.service.academic.affairs.model.*
+import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.set_selected_course_preferences
 import com.chow.pomegranate.submit_preferences
 import com.chow.pomegranate.submitting_courses_compact
@@ -915,8 +916,10 @@ internal fun SelectableCourse.record(
                 StudySection(
                     "上课安排", fields(
                         "上课时间" to schedule, "教室" to classroom,
-                        "校区" to when (campusId) {
-                            "1" -> "佛山校区"; "2" -> "广州校区"; else -> campusId
+                        "校区" to when (campus) {
+                            Campus.Canton -> "广州校区"
+                            Campus.Foshan -> "佛山校区"
+                            null -> campusId
                         }, "选课状态" to status,
                         "冲突说明" to conflictDescription
                     )

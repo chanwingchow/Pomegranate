@@ -180,7 +180,7 @@ class MockAcademicAffairsTest {
                 pageSize = 100
             )
         )
-        assertTrue(foshan.items.isNotEmpty() && foshan.items.all { it.campusId == "1" })
+        assertTrue(foshan.items.isNotEmpty() && foshan.items.all { it.campusId == "2" })
         val closed = all.first { !it.isOpenForSelection }
         assertFalse(
             api.courseSystem.selectCourse(

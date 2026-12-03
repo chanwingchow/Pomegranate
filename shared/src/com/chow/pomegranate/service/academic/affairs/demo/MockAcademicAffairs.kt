@@ -476,7 +476,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                     DayOfWeek.entries[index % 5], index % 6 * 2 + 1, category
                 ).copy(
                     classroom = room,
-                    campusId = if (index % 3 == 0) "1" else "2",
+                    campusId = (if (index % 3 == 0) Campus.Canton else Campus.Foshan).courseSelectionId,
                     schedules = listOf(
                         SelectableCourse.ClassSchedule(
                             (1..16).map(Int::toString), "1-16", index % 5 + 1,
@@ -666,7 +666,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                                 (extra.section == null || course.schedules.any { it.sections == extra.section.toString() }) &&
                                 (!extra.filterFull || !course.isFull) &&
                                 (!extra.filterConflicts || course.conflictDescription.isBlank()) &&
-                                (params !is CourseSearchParam.General || params.campus == null || course.campusId == if (params.campus == Campus.Foshan) "1" else "2")
+                                (params !is CourseSearchParam.General || params.campus == null || course.campus == params.campus)
                         )
             }
             CourseSearchResponse(
@@ -738,7 +738,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         teacherIds = teachers.first { it.name == teacher }.id,
         schedule = "1-16周 星期${"一二三四五六日"[day.ordinal]} $firstSection-${firstSection + 1}节",
         classroom = "教学楼 A201",
-        campusId = "2",
+        campusId = Campus.Foshan.courseSelectionId,
         schedules = listOf(
             SelectableCourse.ClassSchedule(
                 (1..16).map(Int::toString),

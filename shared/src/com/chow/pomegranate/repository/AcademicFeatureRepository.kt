@@ -117,7 +117,7 @@ class AcademicFeatureRepository(
         when (feature) {
             AcademicFeature.CourseSelection -> {
                 val entrance = academicAffairs.courseSystem.getEntrances()
-                    .maxByOrNull { it.endTime }
+                    .latestCourseSystemEntrance()
                     ?: return emptyList()
                 academicAffairs.courseSystem.enterCourseSystem(entrance.id)
                 academicAffairs.courseSystem.getSelectedCourses()
