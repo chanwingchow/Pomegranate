@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.twotone.TrendingUp
 import androidx.compose.material.icons.twotone.CalendarMonth
 import androidx.compose.material.icons.twotone.ContactPage
 import androidx.compose.material.icons.twotone.Groups
+import androidx.compose.material.icons.twotone.Map
 import androidx.compose.material.icons.twotone.NotificationsActive
 import androidx.compose.material.icons.twotone.Phone
 import androidx.compose.material.icons.twotone.RocketLaunch
@@ -22,6 +23,7 @@ import com.chow.pomegranate.academic_program
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.academic_notice
 import com.chow.pomegranate.campus_calendar
+import com.chow.pomegranate.campus_map
 import com.chow.pomegranate.cet
 import com.chow.pomegranate.course_selection
 import com.chow.pomegranate.course_timetable
@@ -68,6 +70,12 @@ enum class Module(
     UsefulWebsites(
         label = Res.string.useful_websites,
         icon = Icons.TwoTone.Web,
+    ),
+
+    /** 校园地图 */
+    CampusMap(
+        label = Res.string.campus_map,
+        icon = Icons.TwoTone.Map,
     ),
 
     /** 考试安排 */

@@ -241,7 +241,8 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                             ?: lesson.classroom.orEmpty()).ifBlank { stringResource(Res.string.not_set) },
                         originalValue = lesson.classroom.orEmpty()
                             .ifBlank { stringResource(Res.string.not_set) },
-                        applyReplacements = customization?.classroom == null
+                        applyReplacements = customization?.classroom == null,
+                        classroomLocation = true,
                     ), Icons.Outlined.LocationOn
                 )
                 lesson.teacher?.takeIf { it.isNotBlank() }?.let {
@@ -320,7 +321,7 @@ private fun DetailRow(field: StudyField, icon: androidx.compose.ui.graphics.vect
         StudyFieldValue(field, Modifier.padding(start = 28.dp))
     } else Row(
         Modifier.fillMaxWidth(),
-        verticalAlignment = if (field.label in classroomFieldLabels) Alignment.Top else Alignment.CenterVertically,
+        verticalAlignment = if (field.isClassroomLocation) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

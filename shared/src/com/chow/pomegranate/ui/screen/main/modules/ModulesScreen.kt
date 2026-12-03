@@ -68,6 +68,7 @@ import com.chow.pomegranate.ui.screen.feature.TeachersRoute
 import com.chow.pomegranate.ui.screen.notice.NoticeRoute
 import com.chow.pomegranate.ui.screen.otp.OtpRoute
 import com.chow.pomegranate.ui.screen.transcript.TranscriptRoute
+import com.chow.pomegranate.ui.screen.campusmap.CampusMapRoute
 import com.chow.pomegranate.ui.screen.websites.WebsitesRoute
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -96,7 +97,7 @@ fun ModulesScreen() {
 private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val backStack = LocalBackStack.current
     val minTileWidth = 76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val tools = listOf(Module.OTP, Module.EmergencyContact, Module.UsefulWebsites)
+    val tools = listOf(Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap)
     val academic = listOf(
         listOf(Module.ExamSchedule, Module.CET),
         listOf(Module.CourseSelection),
@@ -285,6 +286,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.EmergencyContact -> ContactRoute
     Module.AcademicNotice -> NoticeRoute
     Module.UsefulWebsites -> WebsitesRoute
+    Module.CampusMap -> CampusMapRoute()
     Module.ExamSchedule -> ExamRoute
     Module.CET -> CetRoute
     Module.Transcript -> TranscriptRoute

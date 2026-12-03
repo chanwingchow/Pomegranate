@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +45,8 @@ data class StudyField(
     val originalValue: String? = null,
     val classroomSchedule: Boolean = false,
     val applyReplacements: Boolean = true,
-    val courseLabel: Boolean = false
+    val courseLabel: Boolean = false,
+    val classroomLocation: Boolean = false,
 )
 
 @Serializable
@@ -377,7 +379,7 @@ fun StudySectionContent(section: StudySection) {
                             } else Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = if (field.label in classroomFieldLabels || field.classroomSchedule) Alignment.Top else Alignment.CenterVertically
+                                verticalAlignment = if (field.isClassroomLocation || field.classroomSchedule) Alignment.Top else Alignment.CenterVertically
                             ) {
                                 Text(
                                     if (field.courseLabel) courseNameText(field.label) else studyLabel(
@@ -409,7 +411,7 @@ internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
         stringResource(Res.string.study_schedule_label),
         schedule = true
     )
-    else if (field.label in classroomFieldLabels) ClassroomDetailValue(
+    else if (field.isClassroomLocation) ClassroomDetailValue(
         field.value, modifier, field.originalValue ?: field.value, studyLabel(field.label),
         applyReplacements = field.applyReplacements
     )
@@ -425,26 +427,28 @@ internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
     else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         field.teacherQuery.split(Regex("[、,，;；/\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
             .distinct().forEach { name ->
-                Row(
-                    Modifier.clickable(
-                        role = Role.Button,
-                        onClick = { backStack.add(TeacherSearchRoute(name)) }),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        Icons.Rounded.Search,
-                        null,
-                        Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                StudyTextLink(name, Icons.Rounded.Search, onClick = { backStack.add(TeacherSearchRoute(name)) })
             }
+    }
+}
+
+@Composable
+internal fun StudyTextLink(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    onClickLabel: String? = null,
+) {
+    val color = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text, modifier = Modifier.weight(1f, fill = false), style = style, color = color)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
     }
 }
 

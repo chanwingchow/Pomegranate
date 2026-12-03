@@ -35,6 +35,7 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.campusmap.CampusMapLocationText
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.timeFormat
 import kotlin.time.Clock
@@ -213,8 +214,10 @@ private fun ExamCard(exam: CourseExam, index: Int) {
             Text(exam.startTime.date.toString(), style = MaterialTheme.typography.bodyLarge)
             Text(time, style = MaterialTheme.typography.bodyLarge)
         } else Text("${exam.startTime.date} · $time", style = MaterialTheme.typography.bodyLarge)
-        Text(
-            location,
+        CampusMapLocationText(
+            text = location,
+            location = exam.classroom,
+            campus = exam.campus,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

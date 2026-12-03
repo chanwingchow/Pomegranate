@@ -74,6 +74,9 @@ import com.chow.pomegranate.ui.screen.account.AccountConfirmRoute
 import com.chow.pomegranate.ui.screen.account.AccountNicknameRoute
 import com.chow.pomegranate.ui.screen.account.AccountRoute
 import com.chow.pomegranate.ui.screen.account.accountEntry
+import com.chow.pomegranate.ui.screen.campusmap.CampusMapPanelRoute
+import com.chow.pomegranate.ui.screen.campusmap.CampusMapRoute
+import com.chow.pomegranate.ui.screen.campusmap.campusMapEntry
 import com.chow.pomegranate.ui.screen.cet.CetNoteRoute
 import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.cet.cetEntry
@@ -201,6 +204,8 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(ContactRoute::class)
             subclass(NoticeRoute::class)
             subclass(WebsitesRoute::class)
+            subclass(CampusMapRoute::class)
+            subclass(CampusMapPanelRoute::class)
             subclass(ExamRoute::class)
             subclass(CetRoute::class)
             subclass(CetNoteRoute::class)
@@ -398,6 +403,8 @@ fun App(
                             noticeDetailEntry()
                             // 常用网站页
                             websitesEntry()
+                            // 校园地图页
+                            campusMapEntry()
                             // 考试安排页
                             examEntry()
                             // CET 页
