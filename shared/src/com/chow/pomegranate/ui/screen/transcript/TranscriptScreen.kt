@@ -72,6 +72,9 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
     val courseGrid = rememberLazyGridState()
     val levelGrid = rememberLazyGridState()
     val grid = if (pager.currentPage == 0) courseGrid else levelGrid
+    val content = state as? TranscriptUiState.Content
+    val visibleResult = if (pager.currentPage == 0) content?.course else content?.level
+    val overview = content?.course?.getOrNull()?.overview
     fun dismissDetail() {
         if (backStack.lastOrNull() is TranscriptDetailRoute) backStack.removeLastOrNull()
     }
@@ -88,10 +91,9 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 shadowElevation = 0.dp,
                 navigationIcon = { BackIconButton(onClick = { dismissDetail(); backStack.removeLastOrNull() }) },
                 actions = {
-                    if (pager.currentPage == 0 && state is TranscriptUiState.Success) IconButton(
-                        onClick = {
-                            backStack.add(TranscriptOverviewRoute((state as TranscriptUiState.Success).transcripts.course.overview))
-                        }) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
+                    if (pager.currentPage == 0 && overview != null) IconButton(
+                        onClick = { backStack.add(TranscriptOverviewRoute(overview)) }
+                    ) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
                     IconButton(onClick = viewModel::refresh) {
                         Icon(
                             Icons.Rounded.Refresh,
@@ -109,12 +111,14 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 scope.launch { pager.animateScrollToPage(index) }
             }
         }
-    }, floatingActionButton = { BackToTopButton(grid) }) { padding ->
+    }, floatingActionButton = {
+        if (visibleResult?.isSuccess == true) BackToTopButton(grid)
+    }) { padding ->
         PomPullToRefreshBox(
-            refreshing && state is TranscriptUiState.Success,
+            refreshing && visibleResult?.isSuccess == true,
             viewModel::refresh,
             contentPadding = padding,
-            enabled = state is TranscriptUiState.Success
+            enabled = visibleResult?.isSuccess == true
         ) {
             when (val current = state) {
                 TranscriptUiState.Loading -> LoadingContent(contentPadding = padding)
@@ -124,36 +128,49 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                     )
                 }, contentPadding = padding)
 
-                is TranscriptUiState.Error -> Column(
-                    Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ErrorContent(current.throwable, Modifier.weight(1f))
-                    TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
-                }
-
-                is TranscriptUiState.Success -> {
+                is TranscriptUiState.Content -> {
+                    val courseItems = current.course?.getOrNull()?.items.orEmpty()
+                    val levelItems = current.level?.getOrNull()?.items.orEmpty()
                     val groups = remember(
-                        current.transcripts.course.items,
+                        courseItems,
                         filters.courseKeyword,
                         filters.semester,
                         filters.failedOnly
                     ) {
-                        current.transcripts.course.items.courseGradeGroups(
+                        courseItems.courseGradeGroups(
                             filters.courseKeyword,
                             filters.semester,
                             filters.failedOnly
                         )
                     }
                     val levelGrades =
-                        remember(current.transcripts.level.items, filters.levelKeyword) {
-                            current.transcripts.level.items.filterLevelGradesByKeyword(filters.levelKeyword)
+                        remember(levelItems, filters.levelKeyword) {
+                            levelItems.filterLevelGradesByKeyword(filters.levelKeyword)
                         }
                     HorizontalPager(
                         pager,
                         Modifier.fillMaxSize().padding(padding.withoutBottom()),
                         verticalAlignment = Alignment.Top
                     ) { page ->
+                        val tab = TranscriptTab.entries[page]
+                        val result = if (tab == TranscriptTab.Course) current.course else current.level
+                        if (result == null) {
+                            LoadingContent()
+                            return@HorizontalPager
+                        }
+                        val failure = result.exceptionOrNull()
+                        if (failure != null) {
+                            Column(
+                                Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                ErrorContent(failure, Modifier.weight(1f))
+                                TextButton(onClick = { viewModel.retry(tab) }, enabled = !refreshing) {
+                                    Text(stringResource(Res.string.retry))
+                                }
+                            }
+                            return@HorizontalPager
+                        }
                         Column(Modifier.fillMaxSize()) {
                             // 留白归固定区域，列表滚动时保持与输入框/筛选的距离。
                             Column(
@@ -208,7 +225,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(Res.string.all_semesters)) },
                                                 onClick = { select(null) })
-                                            current.transcripts.course.items.map { it.semester }
+                                            courseItems.map { it.semester }
                                                 .distinct().sortedDescending().forEach { term ->
                                                     DropdownMenuItem(
                                                         text = { Text(term.toString()) },

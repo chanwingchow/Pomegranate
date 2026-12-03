@@ -10,17 +10,9 @@ import org.koin.core.annotation.Single
 class TranscriptRepository(
     private val academicAffairs: AcademicAffairs,
 ) {
-    /** 返回课程成绩和等级成绩。 */
-    suspend fun getTranscripts(): Transcripts {
-        return Transcripts(
-            course = academicAffairs.enrollment.getCourseTranscript(),
-            level = academicAffairs.enrollment.getLevelTranscript(),
-        )
-    }
-}
+    suspend fun getCourseTranscript(): CourseTranscript =
+        academicAffairs.enrollment.getCourseTranscript()
 
-/** 成绩页所需的完整数据。 */
-data class Transcripts(
-    val course: CourseTranscript,
-    val level: LevelTranscript,
-)
+    suspend fun getLevelTranscript(): LevelTranscript =
+        academicAffairs.enrollment.getLevelTranscript()
+}
