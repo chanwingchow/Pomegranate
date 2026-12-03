@@ -41,15 +41,18 @@ import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.refresh
 import com.chow.pomegranate.refresh_failed
-import com.chow.pomegranate.repository.DemoModeRepository
+import com.chow.pomegranate.repository.AcademicSnapshotRepository
+import com.chow.pomegranate.repository.LocalAcademicLoad
+import com.chow.pomegranate.repository.loadLocalFirst
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.isLoggedInWithWait
-import com.chow.pomegranate.session.isSecondClassroomLoggedInWithWait
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
@@ -60,6 +63,7 @@ import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import com.chow.pomegranate.utils.runSuspendCatching
+import kotlinx.serialization.KSerializer
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -86,12 +90,7 @@ internal fun AcademicQueryScaffold(
     }
 }
 
-private sealed interface QueryResult<out T> {
-    data object Loading : QueryResult<Nothing>
-    data object NotLoggedIn : QueryResult<Nothing>
-    data class Success<T>(val data: T) : QueryResult<T>
-    data class Failure(val error: Throwable) : QueryResult<Nothing>
-}
+internal data class AcademicQuerySnapshot<T>(val key: String, val serializer: KSerializer<T>)
 
 @Composable
 internal fun <T : Any> AcademicQueryContent(
@@ -99,89 +98,100 @@ internal fun <T : Any> AcademicQueryContent(
     secondClassroom: Boolean = false,
     refreshToken: Int = 0,
     onRefresh: (() -> Unit)? = null,
+    snapshot: AcademicQuerySnapshot<T>? = null,
+    showCacheTime: Boolean = false,
     load: suspend () -> T,
     content: @Composable (T) -> Unit,
 ) {
     val language = LocalAppLanguage.current
     val session = koinInject<SessionManager>()
-    val userId by session.userId.collectAsState()
-    val sessionState by (if (secondClassroom) session.secondClassroomState else session.state).collectAsState()
+    val snapshots = koinInject<AcademicSnapshotRepository>()
+    var accountChecked by remember(session) { mutableStateOf(false) }
+    val account by produceState<LocalAccount?>(null, session) {
+        session.localAccount.collect {
+            value = it
+            accountChecked = true
+        }
+    }
+    val sessionState by session.state.collectAsState()
     val backStack = LocalBackStack.current
-    val demoEnabled by koinInject<DemoModeRepository>().enabled.collectAsState()
     val snackbar = LocalSnackbarHostState.current
-    key(userId, sessionState, demoEnabled) {
-        val cachedResults = remember { mutableMapOf<Any?, T>() }
-        key(request) {
-            var retry by remember { mutableIntStateOf(0) }
-            var handledRefresh by remember { mutableIntStateOf(refreshToken) }
-            var refreshing by remember { mutableStateOf(false) }
-            var refreshFailure by remember { mutableStateOf<Throwable?>(null) }
-            val initial =
-                cachedResults[request]?.let { QueryResult.Success(it) } ?: QueryResult.Loading
-            val result by produceState<QueryResult<T>>(initial, retry, refreshToken) {
-                val cached = cachedResults[request]
-                val requestedRefresh = handledRefresh != refreshToken
-                handledRefresh = refreshToken
-                if (cached != null && !requestedRefresh) return@produceState
-                refreshFailure = null
-                refreshing = cached != null
-                if (cached == null) value = QueryResult.Loading
-                try {
-                    val response = runSuspendCatching {
-                        val active =
-                            if (secondClassroom) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
-                        if (!active) throw SessionExpiredException()
-                        load()
+    key(accountChecked, account, request) {
+        var retry by remember { mutableIntStateOf(0) }
+        var handledRefresh by remember { mutableIntStateOf(refreshToken) }
+        var refreshing by remember { mutableStateOf(false) }
+        var refreshFailure by remember { mutableStateOf<Throwable?>(null) }
+        val result by produceState<LocalAcademicLoad<T>?>(
+            null, retry, refreshToken, sessionState.takeIf { snapshot == null },
+        ) {
+            val manual = handledRefresh != refreshToken || retry > 0
+            handledRefresh = refreshToken
+            refreshFailure = null
+            refreshing = manual
+            try {
+                val owner = account
+                when {
+                    !accountChecked -> value = null
+                    owner == null -> value = LocalAcademicLoad.NotLoggedIn
+                    snapshot != null -> snapshots.loadLocalFirst(
+                        session, owner, snapshot.key, snapshot.serializer, secondClassroom, load,
+                    ).collect { next ->
+                        if (value !is LocalAcademicLoad.Data || next is LocalAcademicLoad.Data) {
+                            value = next
+                        } else if (manual && next is LocalAcademicLoad.Failure) {
+                            refreshFailure = next.error
+                        }
+                        if (next is LocalAcademicLoad.NotLoggedIn) {
+                            refreshing = false
+                            if (manual && value is LocalAcademicLoad.Data) refreshFailure = SessionExpiredException()
+                        }
                     }
-                    response.fold(
-                        onSuccess = { data ->
-                            if (onRefresh != null) cachedResults[request] = data
-                            value = QueryResult.Success(data)
-                        },
-                        onFailure = { error ->
-                            when {
-                                error is SessionExpiredException -> {
-                                    cachedResults.clear()
-                                    value = QueryResult.NotLoggedIn
-                                }
-
-                                cached != null -> refreshFailure = error
-                                else -> value = QueryResult.Failure(error)
-                            }
+                    else -> value = runSuspendCatching {
+                        if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+                        load()
+                    }.fold(
+                        onSuccess = { LocalAcademicLoad.Data(it) },
+                        onFailure = {
+                            if (it is SessionExpiredException) LocalAcademicLoad.NotLoggedIn
+                            else LocalAcademicLoad.Failure(it)
                         },
                     )
-                } finally {
-                    refreshing = false
                 }
+            } finally {
+                refreshing = false
             }
-            LaunchedEffect(refreshFailure) {
-                refreshFailure?.let {
-                    snackbar.showSnackbar(
-                        it.loginMessageResource?.let { resource -> language.text(resource) }
-                            ?: it.message ?: language.text(Res.string.refresh_failed)
-                    )
-                }
-            }
-            when (val current = result) {
-                QueryResult.Loading -> LoadingContent()
-                QueryResult.NotLoggedIn -> NotLoggedInContent(
-                    onLogin = { backStack.add(if (secondClassroom) SecondClassLoginRoute else LoginRoute) },
+        }
+        LaunchedEffect(refreshFailure) {
+            refreshFailure?.let {
+                snackbar.showSnackbar(
+                    it.loginMessageResource?.let { resource -> language.text(resource) }
+                        ?: language.text(Res.string.refresh_failed)
                 )
-
-                is QueryResult.Failure -> Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ErrorContent(current.error, Modifier.weight(1f))
-                    TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.retry)) }
-                }
-
-                is QueryResult.Success -> if (onRefresh == null) content(current.data) else {
-                    PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
-                        Box(
-                            Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopCenter
-                        ) { content(current.data) }
+            }
+        }
+        when (val current = result) {
+            null -> LoadingContent()
+            LocalAcademicLoad.NotLoggedIn -> NotLoggedInContent(
+                onLogin = { backStack.add(if (secondClassroom) SecondClassLoginRoute else LoginRoute) },
+            )
+            is LocalAcademicLoad.Failure -> Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ErrorContent(current.error, Modifier.weight(1f))
+                TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.retry)) }
+            }
+            is LocalAcademicLoad.Data -> if (onRefresh == null) content(current.value) else {
+                PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
+                    Column(
+                        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (showCacheTime) current.cachedAtMillis?.let { recordedAt ->
+                            CachedAcademicTimestamp(recordedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            content(current.value)
+                        }
                     }
                 }
             }
@@ -200,11 +210,15 @@ internal fun AcademicRefreshAction(onRefresh: () -> Unit) {
 }
 
 @Composable
-internal fun AcademicSemesterChip(semester: Semester, onSelect: (Semester) -> Unit) {
+internal fun AcademicSemesterChip(
+    semester: Semester,
+    offline: List<Semester> = emptyList(),
+    onSelect: (Semester) -> Unit,
+) {
     val backStack = LocalBackStack.current
     ResultEffect<SchoolSemesterSelection> { result -> onSelect(Semester.parse(result.semester)) }
     AssistChip(
-        onClick = { backStack.add(SchoolSemesterRoute(semester.toString())) },
+        onClick = { backStack.add(SchoolSemesterRoute(semester.toString(), offline.map(Semester::toString))) },
         label = { Text(semester.toString()) },
         trailingIcon = {
             Icon(

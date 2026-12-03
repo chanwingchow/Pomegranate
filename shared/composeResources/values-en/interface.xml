@@ -132,6 +132,7 @@
     <string name="course_schedule">Course schedule</string>
     <string name="course_short_name_hint">You can enter a short name</string>
     <string name="course_short_names">Course short names</string>
+    <string name="timetable_session_count">Sessions: %1$s</string>
     <string name="courses_and_sessions">%1$s courses · %2$s sessions</string>
     <string name="courses_load_failed">Couldn’t load courses. Try again.</string>
     <string name="courses_outside_week_hint">Faint dashed cards mark courses outside this week. Tap stacked cards for details.</string>
@@ -330,6 +331,7 @@
     <string name="office">Office</string>
     <string name="offline_timetable_delete_failed">Couldn’t delete. Try again.</string>
     <string name="offline_timetable_deleted">Offline timetable deleted</string>
+    <string name="offline_timetable_saved">Saved on this device</string>
     <string name="offline_timetables">Offline timetables</string>
     <string name="online">Online</string>
     <string name="only_conflict_free_courses">No conflicts only</string>
@@ -486,6 +488,8 @@
     <string name="submit_preferences">Submit preferences</string>
     <string name="submitting_courses">Submitting %1$s / %2$s</string>
     <string name="submitting_courses_compact">Submitting %1$s/%2$s</string>
+    <string name="selected_semester">Selected semester</string>
+    <string name="show_older_semesters">Show older semesters</string>
     <string name="switch_semester">Change semester</string>
     <string name="system_installer_open_failed">Couldn’t open the system installer. Visit the release page.</string>
     <string name="teaching_philosophy">Teaching philosophy</string>

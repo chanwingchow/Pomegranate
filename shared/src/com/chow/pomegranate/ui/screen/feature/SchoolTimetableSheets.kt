@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,15 +18,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
-import com.chow.pomegranate.cancel
 import com.chow.pomegranate.courses_and_sessions
-import com.chow.pomegranate.current_semester
-import com.chow.pomegranate.delete
 import com.chow.pomegranate.delete_named_offline_timetable
-import com.chow.pomegranate.delete_offline_timetable_message
-import com.chow.pomegranate.delete_offline_timetable_title
-import com.chow.pomegranate.i18n.LocalAppLanguage
-import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.no_offline_timetables
 import com.chow.pomegranate.offline_timetable_delete_failed
 import com.chow.pomegranate.offline_timetable_deleted
@@ -36,7 +28,6 @@ import com.chow.pomegranate.repository.SchoolTimetableRepository
 import com.chow.pomegranate.semesters_load_failed
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.switch_semester
-import com.chow.pomegranate.this_semester
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.coroutines.CancellationException
@@ -48,7 +39,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
 
 @Serializable
-data class SchoolSemesterRoute(val selected: String) : NavKey
+data class SchoolSemesterRoute(
+    val selected: String,
+    val offline: List<String> = emptyList(),
+    val manageTimetables: Boolean = false,
+) : NavKey
 
 @Serializable
 data object SchoolTimetableDataRoute : NavKey
@@ -61,8 +56,8 @@ private data class SchoolDataFeedback(val text: String)
 @KoinViewModel
 class SchoolTimetableSheetsViewModel(private val repository: SchoolTimetableRepository) :
     ViewModel() {
-    val owner = repository.owner()
-    val saved = repository.savedByOwner.map { it[owner].orEmpty() }
+    val owner = repository.owners.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val saved = combine(owner, repository.savedByOwner) { key, entries -> entries[key].orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val semesters: StateFlow<List<Semester>>
         field = MutableStateFlow(emptyList())
@@ -74,7 +69,7 @@ class SchoolTimetableSheetsViewModel(private val repository: SchoolTimetableRepo
         field = MutableStateFlow(false)
 
     init {
-        viewModelScope.launch { repository.readSaved() }
+        viewModelScope.launch { owner.collectLatest { if (it != null) repository.readSaved() } }
     }
 
     fun loadSemesters(selected: String) {
@@ -139,70 +134,67 @@ internal fun SchoolSemesterSheet(
         }
             .filter { it <= current.next() } + Semester.parse(route.selected)
     }
-    val options = (semesters.ifEmpty { fallback } + saved.map { it.timetable.semester }).distinct()
-        .sortedDescending()
-    Column(Modifier.fillMaxWidth().heightIn(max = schoolSheetHeight())) {
-        Text(
-            stringResource(Res.string.switch_semester),
-            Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
-            style = MaterialTheme.typography.titleLarge
-        )
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f, fill = false),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)
-        ) {
-            if (loading) item {
-                Box(
-                    Modifier.fillMaxWidth().padding(12.dp),
-                    contentAlignment = Alignment.Center
-                ) { PomLoadingIndicator() }
-            }
-            if (error) item {
-                TextButton(onClick = { viewModel.loadSemesters(route.selected) }) {
-                    Text(
-                        stringResource(Res.string.semesters_load_failed)
+    val options = (semesters + fallback + saved.map { it.timetable.semester } + route.offline.map(Semester::parse))
+        .distinct().sortedDescending()
+    val owner by viewModel.owner.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    ResultEffect<SchoolDataFeedback> { result -> scope.launch { snackbar.showSnackbar(result.text) } }
+    val savedSemesters = remember(saved, route) {
+        if (route.manageTimetables) saved.map { it.timetable.semester }.toSet()
+        else route.offline.map(Semester::parse).toSet()
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().heightIn(max = schoolSheetHeight())) {
+            Text(
+                stringResource(Res.string.switch_semester),
+                Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (loading) item {
+                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                        PomLoadingIndicator()
+                    }
+                }
+                if (error) item {
+                    TextButton(onClick = { viewModel.loadSemesters(route.selected) }) {
+                        Text(stringResource(Res.string.semesters_load_failed))
+                    }
+                }
+                items(options, key = { it.toString() }) { semester ->
+                    val key = owner
+                    val isSaved = semester in savedSemesters
+                    TimetableSemesterRow(
+                        semester = semester,
+                        selected = semester.toString() == route.selected,
+                        current = semester == current,
+                        saved = isSaved,
+                        onSelect = {
+                            results.sendResult(SchoolSemesterSelection(semester.toString()))
+                            stack.removeLastOrNull()
+                        },
+                        onDelete = if (route.manageTimetables && isSaved && key != null) ({
+                            stack.add(SchoolTimetableDeleteRoute(key, semester.toString()))
+                        }) else null,
                     )
                 }
             }
-            items(options, key = { it.toString() }) { semester ->
-                Surface(
-                    onClick = {
-                        results.sendResult(SchoolSemesterSelection(semester.toString()))
-                        stack.removeLastOrNull()
-                    }, shape = MaterialTheme.shapes.medium,
-                    color = if (semester.toString() == route.selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            semester.toString(),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        if (semester == current) Text(
-                            stringResource(Res.string.this_semester),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (semester.toString() == route.selected) Icon(
-                            Icons.Rounded.Check,
-                            stringResource(Res.string.current_semester)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
         }
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
 internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel = koinViewModel()) {
     val saved by viewModel.saved.collectAsState()
+    val owner by viewModel.owner.collectAsState()
     val stack = LocalBackStack.current
+    val results = LocalResultEventBus.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     ResultEffect<SchoolDataFeedback> { result -> scope.launch { snackbar.showSnackbar(result.text) } }
@@ -226,6 +218,10 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
                 }
                 items(saved, key = { it.timetable.semester.toString() }) { entry ->
                     Surface(
+                        onClick = {
+                            results.sendResult(SchoolSemesterSelection(entry.timetable.semester.toString()))
+                            stack.removeLastOrNull()
+                        },
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
@@ -253,12 +249,7 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
                                 )
                             }
                             IconButton(onClick = {
-                                stack.add(
-                                    SchoolTimetableDeleteRoute(
-                                        viewModel.owner,
-                                        entry.timetable.semester.toString()
-                                    )
-                                )
+                                owner?.let { stack.add(SchoolTimetableDeleteRoute(it, entry.timetable.semester.toString())) }
                             }) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
@@ -288,32 +279,15 @@ internal fun SchoolTimetableDeleteDialog(
     val busy by viewModel.busy.collectAsState()
     val stack = LocalBackStack.current
     val results = LocalResultEventBus.current
-    AlertDialog(
-        onDismissRequest = { if (!busy) stack.removeLastOrNull() },
-        title = { Text(stringResource(Res.string.delete_offline_timetable_title)) },
-        text = {
-            Text(
-                stringResource(
-                    Res.string.delete_offline_timetable_message,
-                    route.semester
-                )
-            )
+    OfflineTimetableDeleteConfirmation(
+        semester = route.semester,
+        busy = busy,
+        onConfirm = {
+            viewModel.delete(route.owner, route.semester) { success ->
+                stack.removeLastOrNull()
+                results.sendResult(SchoolDataFeedback(if (success) deletedMessage else failedMessage))
+            }
         },
-        confirmButton = {
-            TextButton(
-                enabled = !busy,
-                onClick = {
-                    viewModel.delete(route.owner, route.semester) { success ->
-                        stack.removeLastOrNull()
-                        results.sendResult(SchoolDataFeedback(if (success) deletedMessage else failedMessage))
-                    }
-                },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) { Text(stringResource(Res.string.delete)) }
-        },
-        dismissButton = {
-            TextButton(
-                enabled = !busy,
-                onClick = { stack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) }
-        })
+        onDismiss = { stack.removeLastOrNull() },
+    )
 }

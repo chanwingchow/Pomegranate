@@ -28,7 +28,7 @@ class StudyCatalogViewModelTest {
         val session = LoggedInCatalogSession()
         return StudyCatalogViewModel(
             StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(100)),
-            session, testSchoolTimetables(session)
+            session, testSchoolTimetables(session), memoryAcademicSnapshots()
         )
     }
 
@@ -69,7 +69,7 @@ class StudyCatalogViewModelTest {
             StudyCatalogRepository(
                 MockAcademicAffairs(0, 0),
                 MockExtracurricularActivity(100)
-            ), session, testSchoolTimetables(session)
+            ), session, testSchoolTimetables(session), memoryAcademicSnapshots()
         )
         model.ensureLoaded(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()
@@ -92,7 +92,7 @@ class StudyCatalogViewModelTest {
             StudyCatalogRepository(
                 MockAcademicAffairs(0, 0),
                 MockExtracurricularActivity(100)
-            ), session, testSchoolTimetables(session)
+            ), session, testSchoolTimetables(session), memoryAcademicSnapshots()
         )
         model.ensureLoaded(AcademicFeature.Teachers)
         dispatcher.scheduler.advanceUntilIdle()
@@ -111,7 +111,7 @@ class StudyCatalogViewModelTest {
         session.state.value = SessionState.Inactive
         val model = StudyCatalogViewModel(
             StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0)),
-            session, testSchoolTimetables(session)
+            session, testSchoolTimetables(session), memoryAcademicSnapshots()
         )
         model.ensureLoaded(AcademicFeature.Extracurricular)
         dispatcher.scheduler.advanceUntilIdle()

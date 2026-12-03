@@ -67,6 +67,7 @@ fun EntryProviderScope<NavKey>.cetEntry() {
 @Composable
 private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
     val backStack = LocalBackStack.current
     val pager = rememberPagerState { 2 }
@@ -174,10 +175,10 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Text(
-                                    current.exam.name,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
+                                    current.cachedAtMillis?.let { CachedAcademicTimestamp(it) }
+                                }
                             }
                             itemsIndexed(items) { index, (label, exam) ->
                                 CetCard(

@@ -3,6 +3,8 @@ package com.chow.pomegranate.ui.screen.main.timetable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -27,10 +29,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.apply
 import com.chow.pomegranate.cancel
 import com.chow.pomegranate.days_of_week_abbr
+import com.chow.pomegranate.offline_timetable_delete_failed
+import com.chow.pomegranate.offline_timetable_deleted
+import com.chow.pomegranate.repository.TimetableRepository
+import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
+import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.show_older_semesters
+import com.chow.pomegranate.switch_semester
+import com.chow.pomegranate.ui.component.AppSnackbarHost
+import com.chow.pomegranate.ui.component.OfflineTimetableDeleteConfirmation
+import com.chow.pomegranate.ui.component.TimetableSemesterRow
+import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.display_week_hint
 import com.chow.pomegranate.next_month
 import com.chow.pomegranate.next_week
@@ -46,12 +61,116 @@ import com.chow.pomegranate.week_label
 import com.chow.pomegranate.week_number
 import com.chow.pomegranate.week_to_view
 import com.chow.pomegranate.week_zero
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+@Serializable
+data class PersonalTimetableSemestersRoute(val selected: Semester) : NavKey
+
+@Serializable
+data class PersonalTimetableDeleteRoute(val userId: String, val isDemo: Boolean, val semester: Semester) : NavKey
+
+internal data class PersonalTimetableSemesterSelected(val semester: Semester)
+internal data class PersonalTimetableSemesterDeleted(val semester: Semester)
+private data class PersonalTimetableDeleteFeedback(val message: String)
+
+@Composable
+internal fun PersonalTimetableSemestersSheet(route: PersonalTimetableSemestersRoute) {
+    val session = koinInject<SessionManager>()
+    val repository = koinInject<TimetableRepository>()
+    val account by remember(session) { session.localAccount }.collectAsState(initial = null)
+    val saved by key(account, repository) {
+        remember { account?.let(repository::observeSavedSemesters) ?: flowOf(emptyList()) }
+            .collectAsState(initial = emptyList())
+    }
+    val stack = LocalBackStack.current
+    val results = LocalResultEventBus.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    ResultEffect<PersonalTimetableDeleteFeedback> { result ->
+        scope.launch { snackbar.showSnackbar(result.message) }
+    }
+    val current = Semester.now()
+    var visibleTerms by rememberSaveable { mutableIntStateOf(12) }
+    val recent = remember(current, visibleTerms) {
+        generateSequence(current, Semester::previous).take(visibleTerms).toList()
+    }
+    val options = (recent + saved + route.selected).distinct().sortedDescending()
+    val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .8f }
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+            Text(
+                stringResource(Res.string.switch_semester),
+                Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(options, key = { it.toString() }) { semester ->
+                    val owner = account
+                    val isSaved = semester in saved
+                    TimetableSemesterRow(
+                        semester = semester,
+                        selected = semester == route.selected,
+                        current = semester == current,
+                        saved = isSaved,
+                        onSelect = {
+                            results.sendResult(PersonalTimetableSemesterSelected(semester))
+                            stack.removeLastOrNull()
+                        },
+                        onDelete = if (isSaved && owner != null) ({
+                            stack.add(PersonalTimetableDeleteRoute(owner.userId, owner.isDemo, semester))
+                        }) else null,
+                    )
+                }
+                item {
+                    TextButton(
+                        onClick = { visibleTerms += 12 },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(Res.string.show_older_semesters)) }
+                }
+            }
+        }
+        AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+internal fun PersonalTimetableDeleteDialog(route: PersonalTimetableDeleteRoute) {
+    val repository = koinInject<TimetableRepository>()
+    val stack = LocalBackStack.current
+    val results = LocalResultEventBus.current
+    val scope = rememberCoroutineScope()
+    val deletedMessage = stringResource(Res.string.offline_timetable_deleted)
+    val failedMessage = stringResource(Res.string.offline_timetable_delete_failed)
+    var busy by remember { mutableStateOf(false) }
+    OfflineTimetableDeleteConfirmation(
+        semester = route.semester.toString(),
+        busy = busy,
+        onConfirm = {
+            busy = true
+            scope.launch {
+                val success = runSuspendCatching {
+                    repository.deleteSaved(LocalAccount(route.userId, route.isDemo), route.semester)
+                }.isSuccess
+                stack.removeLastOrNull()
+                if (success) results.sendResult(PersonalTimetableSemesterDeleted(route.semester))
+                results.sendResult(PersonalTimetableDeleteFeedback(if (success) deletedMessage else failedMessage))
+            }
+        },
+        onDismiss = { stack.removeLastOrNull() },
+    )
+}
 
 @Serializable
 data class TimetableWeekRoute(val week: Int) : NavKey

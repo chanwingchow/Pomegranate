@@ -2,13 +2,48 @@ package com.chow.pomegranate.repository
 
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
 class SchoolTimetableRepositoryTest {
+    @Test
+    fun listsSavedSemestersWhileANetworkRefreshIsPending() = runTest {
+        val demo = MockAcademicAffairs(0, 0)
+        val enteredRefresh = CompletableDeferred<Unit>()
+        val keepRefreshing = CompletableDeferred<Unit>()
+        var refreshing = false
+        val service = object : AcademicAffairs by demo {
+            override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
+                override suspend fun getCourseTimetable(semester: Semester): CourseTimetable {
+                    if (refreshing) {
+                        enteredRefresh.complete(Unit)
+                        keepRefreshing.await()
+                    }
+                    return demo.enrollment.getCourseTimetable(semester)
+                }
+            }
+        }
+        val repository = SchoolTimetableRepository(service, MemorySchoolTimetableStorage(), CacheTestSession())
+        val term = Semester.now().previous()
+        repository.get(term)
+        refreshing = true
+        val request = async { repository.get(term, refresh = true) }
+        try {
+            enteredRefresh.await()
+            assertEquals(listOf(term), withTimeout(1_000) { repository.readSaved() }.map { it.timetable.semester })
+        } finally {
+            request.cancelAndJoin()
+        }
+    }
+
     @Test
     fun refreshesOncePerAccountAndSemesterAndDeletesOnlyConfirmedLocalData() = runTest {
         val demo = MockAcademicAffairs(0, 0)
@@ -29,7 +64,7 @@ class SchoolTimetableRepositoryTest {
         repository.get(term, refresh = true)
         assertEquals(2, calls)
         repository.get(term.previous())
-        val ownerA = repository.owner()
+        val ownerA = checkNotNull(repository.owner())
         assertEquals(2, repository.readSaved().size)
         session.userId.value = "B"
         repository.get(term)
@@ -68,7 +103,7 @@ class SchoolTimetableRepositoryTest {
         assertEquals(expected, SchoolTimetableRepository(service, storage, session).get(term))
         assertEquals(
             1,
-            storage.read(SchoolTimetableRepository(service, storage, session).owner()).size
+            storage.read(checkNotNull(SchoolTimetableRepository(service, storage, session).owner())).size
         )
     }
 }

@@ -42,6 +42,7 @@ import com.chow.pomegranate.no_minor_graduation_audits
 import com.chow.pomegranate.open_report_from_account
 import com.chow.pomegranate.registration_credit_ratio
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.GraduationAudit
 import com.chow.pomegranate.service.academic.affairs.model.GraduationAuditItem
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.ui.component.EmptyContent
@@ -81,6 +82,7 @@ internal fun GraduationAuditScreen() {
             primary,
             refreshToken = refresh,
             onRefresh = { refresh++ },
+            snapshot = AcademicQuerySnapshot("graduation_audit:$primary", GraduationAudit.serializer()),
             load = { academic.academic.getGraduationAudit(primary) },
         ) { audit ->
             if (audit.items.isEmpty()) {

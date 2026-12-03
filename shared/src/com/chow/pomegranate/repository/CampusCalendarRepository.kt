@@ -2,72 +2,78 @@ package com.chow.pomegranate.repository
 
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 import org.koin.core.annotation.Single
 
 @Single
 class CampusCalendarRepository(
     private val academic: AcademicAffairs,
     private val session: SessionManager,
-    private val demoMode: DemoModeRepository,
+    private val snapshots: AcademicSnapshotRepository,
 ) {
-    private data class Account(val userId: String, val demo: Boolean)
-    private data class Key(val account: Account, val semester: Semester)
+    private data class Key(val account: LocalAccount, val semester: Semester)
 
-    private val cached = MutableStateFlow<Map<Key, ClosedRange<LocalDate>>>(emptyMap())
+    @Serializable
+    private data class Dates(val start: LocalDate, val end: LocalDate) {
+        fun range(): ClosedRange<LocalDate> = start..end
+    }
+
+    private val synced = MutableStateFlow<Map<Key, ClosedRange<LocalDate>>>(emptyMap())
     private val requests = Mutex()
 
-    private fun account(userId: String?, state: SessionState, demo: Boolean?): Account? =
-        if (state == SessionState.Active && userId != null && demo != null) Account(
-            userId,
-            demo
-        ) else null
+    internal suspend fun readSaved(account: LocalAccount, semester: Semester): ClosedRange<LocalDate>? =
+        synced.value[Key(account, semester)]
+            ?: snapshots.read(account, storageKey(semester), Dates.serializer())?.range()
 
-    private fun currentAccount(): Account? =
-        account(session.userId.value, session.state.value, demoMode.enabled.value)
-
-    suspend fun get(semester: Semester, refresh: Boolean = false): ClosedRange<LocalDate> {
-        val account = currentAccount() ?: throw SessionExpiredException()
-        return load(Key(account, semester), refresh)
+    internal suspend fun get(semester: Semester, account: LocalAccount, refresh: Boolean = false): ClosedRange<LocalDate> = requests.withLock {
+        if (session.localAccount.first() != account) throw SessionExpiredException()
+        val key = Key(account, semester)
+        if (!refresh) synced.value[key]?.let { return@withLock it }
+        val dates = snapshots.sync(session, account, storageKey(semester), Dates.serializer()) {
+            val calendar = academic.enrollment.getCampusCalendar(semester)
+            check(calendar.semester == semester && !calendar.duration.isEmpty())
+            Dates(calendar.duration.start, calendar.duration.endInclusive)
+        }.range()
+        synced.value = synced.value + (key to dates)
+        dates
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(semester: Semester): Flow<ClosedRange<LocalDate>?> =
-        combine(session.userId, session.state, demoMode.enabled, ::account).distinctUntilChanged()
-            .flatMapLatest { active ->
-                if (active == null) flowOf(null)
-                else {
-                    val key = Key(active, semester)
-                    flow {
-                        runSuspendCatching { load(key, refresh = false) }
-                        emitAll(cached.map { it[key] }.distinctUntilChanged())
+        session.localAccount.distinctUntilChanged().flatMapLatest { account ->
+            if (account == null) flowOf(null) else flow<ClosedRange<LocalDate>?> {
+                emit(readSaved(account, semester))
+                coroutineScope {
+                    launch {
+                        combine(session.userId, session.state) { id, state ->
+                            id == account.userId && state == SessionState.Active
+                        }.first { it }
+                        runSuspendCatching { if (session.canSync(account)) get(semester, account) }
                     }
+                    synced.mapNotNull { it[Key(account, semester)] }.collect { emit(it) }
                 }
             }
+        }.distinctUntilChanged()
 
-    private suspend fun load(key: Key, refresh: Boolean): ClosedRange<LocalDate> =
-        requests.withLock {
-            if (currentAccount() != key.account) throw SessionExpiredException()
-            if (!refresh) cached.value[key]?.let { return@withLock it }
-            val calendar = academic.enrollment.getCampusCalendar(key.semester)
-            check(calendar.semester == key.semester && !calendar.duration.isEmpty())
-            if (currentAccount() != key.account) throw SessionExpiredException()
-            calendar.duration.also { cached.value = cached.value + (key to it) }
-        }
+    private fun storageKey(semester: Semester) = "campus_calendar:$semester"
 }

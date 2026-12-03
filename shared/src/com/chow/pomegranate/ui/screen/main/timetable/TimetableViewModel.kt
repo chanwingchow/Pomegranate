@@ -3,23 +3,38 @@ package com.chow.pomegranate.ui.screen.main.timetable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.data.local.PreferenceKeys
+import com.chow.pomegranate.repository.AcademicWeekRepository
 import com.chow.pomegranate.repository.AppPreferenceRepository
-import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.repository.TimetableCustomizationRepository
 import com.chow.pomegranate.repository.TimetableCourseCustomization
-import com.chow.pomegranate.repository.ownerKey
-import com.chow.pomegranate.repository.AcademicWeekRepository
+import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.repository.currentLocalDate
-import com.chow.pomegranate.service.foundation.Campus
-import kotlinx.datetime.*
-import kotlinx.coroutines.Job
+import com.chow.pomegranate.repository.ownerKey
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
+import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.session.isLoggedInWithWait
 import com.chow.pomegranate.utils.runSuspendCatching
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.koin.core.annotation.KoinViewModel
 
 /** 课表页 UI 状态。 */
@@ -29,6 +44,8 @@ sealed interface TimetableUiState {
 
     /** 尚未登录，不能请求课表。 */
     data object NotLoggedIn : TimetableUiState
+
+    data object NotSaved : TimetableUiState
 
     /** 加载成功。 */
     data class Success(
@@ -50,6 +67,12 @@ class TimetableViewModel(
     private val academicWeeks: AcademicWeekRepository,
 ) : ViewModel() {
     private val date = MutableStateFlow(currentLocalDate())
+
+    private data class SemesterSelection(val semester: Semester, val loadOnSelection: Boolean = true)
+
+    private val selection = MutableStateFlow(SemesterSelection(Semester.now()))
+    val semester = selection.map { it.semester }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, selection.value.semester)
 
     /** 当前 UI 状态。 */
     val uiState: StateFlow<TimetableUiState>
@@ -78,6 +101,11 @@ class TimetableViewModel(
     private var customizationRequest: Job? = null
     private var customizationOwner: String? = null
     private var observedCurrentWeek: Int? = null
+    private val refreshRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val refreshFailures = mutableRefreshFailures.asSharedFlow()
+    val isRefreshing: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
     /** 已加载的课表：切换周次时复用它重新计算，不重新请求。 */
     private var loadedTimetable: Timetable? = null
@@ -87,8 +115,10 @@ class TimetableViewModel(
             academicWeeks.observe(date).collect { value ->
                 val changed = observedCurrentWeek != null && observedCurrentWeek != value
                 observedCurrentWeek = value
-                currentWeek.value = value
-                if (changed) returnToToday()
+                if (selection.value.semester == Semester.now()) {
+                    currentWeek.value = value
+                    if (changed) returnToToday()
+                }
             }
         }
 
@@ -101,7 +131,44 @@ class TimetableViewModel(
             preferenceRepository.observe("timetable_show_other_weeks")
                 .collect { showOtherWeeks.value = it == "true" }
         }
-        load(refresh = false)
+        viewModelScope.launch {
+            sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
+                clearTimetable()
+                selection.value = SemesterSelection(Semester.now())
+                if (account == null) {
+                    uiState.value = TimetableUiState.NotLoggedIn
+                } else {
+                    selection.collectLatest { selected ->
+                        clearTimetable()
+                        if (!selected.loadOnSelection) uiState.value = TimetableUiState.NotSaved
+                        refreshRequests.onStart { if (selected.loadOnSelection) emit(false) }
+                            .collectLatest { refresh ->
+                                isRefreshing.value = refresh
+                                try {
+                                    load(account, selected.semester, refresh)
+                                } finally {
+                                    isRefreshing.value = false
+                                }
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    fun selectSemester(value: Semester) {
+        selection.value = SemesterSelection(value)
+    }
+
+    fun onOfflineTimetableDeleted(value: Semester) {
+        if (selection.value.semester == value) selection.value = SemesterSelection(value, loadOnSelection = false)
+    }
+
+    private fun clearTimetable() {
+        loadedTimetable = null
+        customizationOwner = null
+        customizationRequest?.cancel()
+        customizations.value = emptyMap()
     }
 
     /** 临时切换查看周次，刷新和详情返回时复用，不保存到下一次启动。 */
@@ -142,44 +209,60 @@ class TimetableViewModel(
     }
 
     /** 从教务系统刷新课表。 */
-    fun refresh() = load(refresh = true)
+    fun refresh() {
+        refreshRequests.tryEmit(true)
+    }
 
-    private fun load(refresh: Boolean) {
-        viewModelScope.launch {
+    private suspend fun load(account: LocalAccount, semester: Semester, refresh: Boolean) {
+        if (loadedTimetable == null) {
             uiState.value = TimetableUiState.Loading
-
-            // 未登录时不请求受保护接口，先等待自动登录
-            if (!sessionManager.isLoggedInWithWait()) {
-                uiState.value = TimetableUiState.NotLoggedIn
-                return@launch
-            }
-
-            uiState.value = runSuspendCatching {
-                repository.getTimetable(refresh = refresh).also { timetable ->
-                    if (customizationOwner != timetable.ownerKey()) {
-                        currentWeek.value = academicWeeks.get(today())
-                        week.value = currentWeek.value
-                        selectDate(today())
-                    }
-                }
-            }
-                .fold(
-                    onSuccess = { timetable ->
-                        loadedTimetable = timetable
-                        if (customizationOwner != timetable.ownerKey()) {
-                            customizationOwner = timetable.ownerKey()
-                            customizationRequest?.cancel()
-                            customizations.value = emptyMap()
-                            customizationRequest = viewModelScope.launch {
-                                customizationRepository.observe(timetable.ownerKey())
-                                    .collect { customizations.value = it }
-                            }
-                        }
-                        successState(timetable)
-                    },
-                    onFailure = TimetableUiState::Error,
-                )
+            runSuspendCatching { repository.readSaved(account, semester)?.let { show(it) } }
         }
+
+        val loggedIn = runSuspendCatching { sessionManager.isLoggedInWithWait() }.getOrDefault(false)
+        if (!loggedIn) {
+            isRefreshing.value = false
+            if (loadedTimetable == null) {
+                uiState.value = TimetableUiState.NotLoggedIn
+            } else if (refresh) {
+                mutableRefreshFailures.tryEmit(Unit)
+            }
+        }
+        // 自动登录超时后仍可在同一账号后来登录成功时同步。
+        combine(sessionManager.userId, sessionManager.state) { id, state ->
+            id == account.userId && state == SessionState.Active
+        }.first { it }
+
+        if (loadedTimetable == null) uiState.value = TimetableUiState.Loading
+        val result = runSuspendCatching {
+            show(repository.getTimetable(semester, refresh, account))
+        }
+        result.onFailure { failure ->
+            if (loadedTimetable == null) {
+                uiState.value = TimetableUiState.Error(failure)
+            } else if (refresh) {
+                mutableRefreshFailures.tryEmit(Unit)
+            }
+        }
+    }
+
+    private suspend fun show(timetable: Timetable) {
+        val owner = timetable.ownerKey()
+        if (customizationOwner != owner) {
+            val historical = timetable.semester != Semester.now()
+            currentWeek.value = if (historical) 1 else academicWeeks.get(today())
+            week.value = currentWeek.value
+            val date = today()
+            selectDate(if (historical) date.minus(DatePeriod(days = date.dayOfWeek.ordinal)) else date)
+            customizationOwner = owner
+            customizationRequest?.cancel()
+            customizations.value = emptyMap()
+            customizationRequest = viewModelScope.launch {
+                customizationRepository.observe(owner).collect { customizations.value = it }
+            }
+        }
+        loadedTimetable = timetable
+        uiState.value = successState(timetable)
     }
 
     /** 按当前周次生成成功状态。 */

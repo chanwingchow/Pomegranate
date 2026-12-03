@@ -1,4 +1,5 @@
 package com.chow.pomegranate.service.academic.affairs.model
+import kotlinx.serialization.Serializable
 
 /**
  * 毕业审核。
@@ -6,6 +7,7 @@ package com.chow.pomegranate.service.academic.affairs.model
  * @property userId 学号
  * @property items 毕业审核项
  */
+@Serializable
 data class GraduationAudit(
     val userId: String,
     val items: List<GraduationAuditItem>,
@@ -24,6 +26,7 @@ data class GraduationAudit(
  * @property note 备注
  * @property reportUrlString 毕业审核报告文档 URL
  */
+@Serializable
 data class GraduationAuditItem(
     val year: String,
     val batchName: String,

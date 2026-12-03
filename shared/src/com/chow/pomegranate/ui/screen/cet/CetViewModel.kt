@@ -4,13 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.CetExamRepository
 import com.chow.pomegranate.service.cet.model.CetExam
-import kotlinx.coroutines.CoroutineExceptionHandler
+import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
-import com.chow.pomegranate.utils.runSuspendCatching
 
 /**
  * CET UI 状态。
@@ -29,6 +30,7 @@ sealed interface CetUiState {
     data class Success(
         val exam: CetExam,
         val pdfUiState: CetPdfUiState = CetPdfUiState.Idle,
+        val cachedAtMillis: Long? = null,
     ) : CetUiState
 
     /**
@@ -91,27 +93,52 @@ class CetViewModel(
 
     val isRefreshing: StateFlow<Boolean>
         field = MutableStateFlow(false)
+    private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val refreshFailures = mutableRefreshFailures.asSharedFlow()
+    private var examRequest: Job? = null
     private var pdfRequest: Job? = null
 
     init {
-        getCetExam()
+        loadExam(manual = false)
     }
 
-    /**
-     * 获取 [CetExam]。
-     */
+    /** 刷新考试安排。 */
     fun getCetExam() {
         if (isRefreshing.value) return
-        isRefreshing.value = true
-        pdfRequest?.cancel()
-        viewModelScope.launch {
+        loadExam(manual = true)
+    }
+
+    private fun loadExam(manual: Boolean) {
+        examRequest?.cancel()
+        if (manual) isRefreshing.value = true
+        examRequest = viewModelScope.launch {
             try {
-                uiState.value = runSuspendCatching { cetExamRepository.getCetExam() }.fold(
-                    onSuccess = CetUiState::Success,
-                    onFailure = CetUiState::Error,
+                if (uiState.value !is CetUiState.Success) {
+                    uiState.value = CetUiState.Loading
+                    cetExamRepository.readSavedExam()?.let { saved ->
+                        uiState.value = CetUiState.Success(saved.exam, cachedAtMillis = saved.syncedAtMillis)
+                    }
+                }
+                runSuspendCatching { cetExamRepository.getCetExam() }.fold(
+                    onSuccess = { exam ->
+                        val previous = uiState.value as? CetUiState.Success
+                        if (!manual && previous?.exam == exam) {
+                            uiState.value = previous.copy(cachedAtMillis = null)
+                        } else {
+                            pdfRequest?.cancel()
+                            uiState.value = CetUiState.Success(exam)
+                        }
+                    },
+                    onFailure = { error ->
+                        if (uiState.value !is CetUiState.Success) {
+                            uiState.value = CetUiState.Error(error)
+                        } else if (manual) {
+                            mutableRefreshFailures.tryEmit(Unit)
+                        }
+                    },
                 )
             } finally {
-                isRefreshing.value = false
+                if (manual) isRefreshing.value = false
             }
         }
     }
@@ -120,42 +147,19 @@ class CetViewModel(
      * 获取 CET 考试安排 PDF 内容。
      */
     fun getCetExamPdf() {
-        if (uiState.value !is CetUiState.Success) return
+        val current = uiState.value as? CetUiState.Success ?: return
+        if (current.pdfUiState is CetUiState.CetPdfUiState.Loading ||
+            current.pdfUiState is CetUiState.CetPdfUiState.Success
+        ) return
 
-        val pdfUiState = (uiState.value as? CetUiState.Success)?.pdfUiState
-
-        if (
-            pdfUiState is CetUiState.CetPdfUiState.Loading ||
-            pdfUiState is CetUiState.CetPdfUiState.Success
-        ) {
-            return
-        }
-
-        pdfRequest = viewModelScope.launch(
-            CoroutineExceptionHandler { _, throwable ->
-                // 加载失败
-                val current = uiState.value as? CetUiState.Success
-                    ?: return@CoroutineExceptionHandler
-
-                uiState.value = current.copy(
-                    pdfUiState = CetUiState.CetPdfUiState.Error(throwable),
-                )
-            },
-        ) {
-            // 加载中
-            uiState.value = CetUiState.Success(
-                (uiState.value as CetUiState.Success).exam,
-                CetUiState.CetPdfUiState.Loading,
+        uiState.value = current.copy(pdfUiState = CetUiState.CetPdfUiState.Loading)
+        pdfRequest = viewModelScope.launch {
+            val pdf = runSuspendCatching { cetExamRepository.getCetExamPdf(current.exam.pdfUrlString) }.fold(
+                onSuccess = CetUiState.CetPdfUiState::Success,
+                onFailure = CetUiState.CetPdfUiState::Error,
             )
-
-            val urlString = (uiState.value as CetUiState.Success).exam.pdfUrlString
-            val pdf = cetExamRepository.getCetExamPdf(urlString)
-
-            // 加载成功
             val latest = uiState.value as? CetUiState.Success ?: return@launch
-            uiState.value = latest.copy(
-                pdfUiState = CetUiState.CetPdfUiState.Success(pdf),
-            )
+            if (latest.exam == current.exam) uiState.value = latest.copy(pdfUiState = pdf)
         }
     }
 }

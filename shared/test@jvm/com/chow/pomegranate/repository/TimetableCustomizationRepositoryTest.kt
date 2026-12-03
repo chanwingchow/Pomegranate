@@ -23,7 +23,8 @@ class TimetableCustomizationRepositoryTest {
                     override suspend fun getTimetable(semester: Semester) = source
                 }
             }
-            val timetable = TimetableRepository(service, TimetableTestSession())
+            val session = TimetableTestSession().apply { userId.value = source.userId }
+            val timetable = TimetableRepository(service, session, AcademicSnapshotRepository(db.academicSnapshotDao()))
             val preferences = AppPreferenceRepository(db)
             val customizations = TimetableCustomizationRepository(preferences)
             val imported = timetable.getTimetable()

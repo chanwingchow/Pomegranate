@@ -1,6 +1,7 @@
 package com.chow.pomegranate.service.academic.affairs.model
 
 import com.chow.pomegranate.service.foundation.Semester
+import kotlinx.serialization.Serializable
 
 /**
  * 课程成绩。
@@ -9,6 +10,7 @@ import com.chow.pomegranate.service.foundation.Semester
  * @property overview 概览
  * @property items 课程成绩项
  */
+@Serializable
 data class CourseTranscript(
     val userId: String,
     val overview: String,
@@ -35,6 +37,7 @@ data class CourseTranscript(
  * @property mark 成绩标识
  * @property note 备注
  */
+@Serializable
 data class CourseGrade(
     val semester: Semester,
     val courseId: String,

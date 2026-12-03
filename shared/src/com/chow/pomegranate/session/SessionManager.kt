@@ -1,6 +1,8 @@
 package com.chow.pomegranate.session
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * 登录状态。
@@ -32,6 +34,9 @@ data class Account(
 enum class LoginTarget(val academic: Boolean, val secondClassroom: Boolean) {
     Both(true, true), Academic(true, false), SecondClassroom(false, true),
 }
+
+/** 本机用于读取个人数据的账号，与教务会话是否有效无关。 */
+data class LocalAccount(val userId: String, val isDemo: Boolean = false)
 
 /** 仅用于本次登录；密码不写入导航或页面保存状态。 */
 data class LoginRequest(
@@ -75,6 +80,11 @@ interface SessionManager {
 
     /** 全部已保存账号，当前账号优先。 */
     val accounts: StateFlow<List<Account>>
+
+    val localAccount: Flow<LocalAccount?>
+        get() = combine(userId, accounts) { id, saved ->
+            id?.let { LocalAccount(it, saved.any { account -> account.isActive && account.isDemo }) }
+        }
 
     /** 返回验证码图片。 */
     suspend fun getCaptcha(): ByteArray

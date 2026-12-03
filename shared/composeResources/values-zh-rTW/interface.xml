@@ -132,6 +132,7 @@
     <string name="course_schedule">課程安排</string>
     <string name="course_short_name_hint">可填寫常用簡稱</string>
     <string name="course_short_names">課程簡稱</string>
+    <string name="timetable_session_count">%1$s 個課次</string>
     <string name="courses_and_sessions">%1$s 門課程 · %2$s 個課次</string>
     <string name="courses_load_failed">課程載入失敗，請重試。</string>
     <string name="courses_outside_week_hint">淡色虛線為非本週，疊層可點開檢視</string>
@@ -330,6 +331,7 @@
     <string name="office">科室</string>
     <string name="offline_timetable_delete_failed">刪除失敗，請重試</string>
     <string name="offline_timetable_deleted">已刪除本地課表</string>
+    <string name="offline_timetable_saved">已儲存至本機</string>
     <string name="offline_timetables">本地課表資料</string>
     <string name="online">線上</string>
     <string name="only_conflict_free_courses">只看不衝突</string>
@@ -486,6 +488,8 @@
     <string name="submit_preferences">提交志願</string>
     <string name="submitting_courses">正在提交 %1$s / %2$s</string>
     <string name="submitting_courses_compact">正在提交 %1$s/%2$s</string>
+    <string name="selected_semester">已選學期</string>
+    <string name="show_older_semesters">顯示更早學期</string>
     <string name="switch_semester">切換學期</string>
     <string name="system_installer_open_failed">無法開啟系統安裝程式，請前往釋出頁。</string>
     <string name="teaching_philosophy">教學理念</string>

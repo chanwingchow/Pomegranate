@@ -6,6 +6,7 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
+import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -48,6 +49,9 @@ interface UserDao {
     @Query("SELECT * FROM users WHERE isActive = 1 LIMIT 1")
     suspend fun activeUser(): UserEntity?
 
+    @Query("SELECT userId FROM users WHERE isActive = 1 LIMIT 1")
+    fun observeActiveUserId(): Flow<String?>
+
     /** 新增或更新用户。 */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(user: UserEntity)
@@ -59,4 +63,13 @@ interface UserDao {
     /** 删除用户。 */
     @Query("DELETE FROM users WHERE userId = :userId")
     suspend fun remove(userId: String)
+
+    @Query("DELETE FROM academic_snapshots WHERE userId = :userId AND isDemo = 0")
+    suspend fun removeAcademicSnapshots(userId: String)
+
+    @Transaction
+    suspend fun removeAccount(userId: String) {
+        removeAcademicSnapshots(userId)
+        remove(userId)
+    }
 }

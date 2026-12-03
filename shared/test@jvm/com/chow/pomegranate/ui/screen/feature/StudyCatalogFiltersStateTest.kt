@@ -29,7 +29,7 @@ class StudyCatalogFiltersStateTest {
         val model = StudyCatalogViewModel(
             StudyCatalogRepository(service, MockExtracurricularActivity(0)),
             session,
-            testSchoolTimetables(session, service)
+            testSchoolTimetables(session, service), memoryAcademicSnapshots()
         )
         try {
             model.ensureLoaded(AcademicFeature.CourseTimetable)

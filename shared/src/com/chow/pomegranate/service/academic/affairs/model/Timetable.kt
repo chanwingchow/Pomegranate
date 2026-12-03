@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property courses 课程
  * @property note 备注
  */
+@Serializable
 data class Timetable(
     val userId: String,
     val semester: Semester,

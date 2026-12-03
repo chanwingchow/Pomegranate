@@ -27,13 +27,20 @@ import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.all_instructors_shown
 import com.chow.pomegranate.all_timetable_sessions
+import com.chow.pomegranate.class_group
+import com.chow.pomegranate.class_session_index
+import com.chow.pomegranate.classroom
 import com.chow.pomegranate.clear_timetable_filters
+import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.course_timetable
 import com.chow.pomegranate.details
 import com.chow.pomegranate.events
 import com.chow.pomegranate.extracurricular
 import com.chow.pomegranate.filter_university_timetable
 import com.chow.pomegranate.filtered_timetable_sessions
+import com.chow.pomegranate.i18n.AppLanguage
+import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.instructor
 import com.chow.pomegranate.load_failed_retry
 import com.chow.pomegranate.manage_local_timetables
 import com.chow.pomegranate.my_events
@@ -42,6 +49,7 @@ import com.chow.pomegranate.no_matching_sessions
 import com.chow.pomegranate.no_records
 import com.chow.pomegranate.records
 import com.chow.pomegranate.repository.AcademicFeature
+import com.chow.pomegranate.repository.SchoolTimetableText
 import com.chow.pomegranate.repository.toStudyCatalog
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.score
@@ -51,6 +59,9 @@ import com.chow.pomegranate.search_timetable
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.teachers
+import com.chow.pomegranate.time
+import com.chow.pomegranate.timetable_session_count
+import com.chow.pomegranate.weekday_and_period
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
@@ -62,6 +73,7 @@ import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -229,17 +241,25 @@ private fun StudyCatalogScreen(
     }
     val classroomRules = LocalClassroomReplacements.current
     val courseNames = LocalCourseNameReplacements.current
-    val schoolCatalog = remember(state.catalog, query, schoolFilters, classroomRules, courseNames) {
-        state.catalog?.schoolTimetable?.let { source ->
+    val schoolText = if (feature == AcademicFeature.CourseTimetable) SchoolTimetableText(
+        instructor = stringResource(Res.string.instructor),
+        time = stringResource(Res.string.time),
+        classroom = stringResource(Res.string.classroom),
+        classGroup = stringResource(Res.string.class_group),
+        session = stringResource(Res.string.class_session_index),
+        count = stringResource(Res.string.timetable_session_count),
+        weekdayAndPeriod = stringResource(Res.string.weekday_and_period),
+        weekdays = stringArrayResource(Res.array.days_of_week_abbr),
+        separator = if (LocalAppLanguage.current == AppLanguage.English) ", " else "、",
+    ) else null
+    val schoolCatalog = remember(state.catalog, query, schoolFilters, classroomRules, courseNames, schoolText) {
+        val source = state.catalog?.schoolTimetable
+        if (source != null && schoolText != null) {
             source.toStudyCatalog(
-                source.courses.filterSchoolTimetable(
-                    query,
-                    schoolFilters,
-                    classroomRules,
-                    courseNames
-                )
+                source.courses.filterSchoolTimetable(query, schoolFilters, classroomRules, courseNames),
+                text = schoolText,
             )
-        }
+        } else null
     }
     val groups = (schoolCatalog ?: state.catalog)?.groups.orEmpty()
     val labels = if (feature == AcademicFeature.Extracurricular) listOf(
@@ -249,17 +269,14 @@ private fun StudyCatalogScreen(
         stringResource(Res.string.my_events)
     ) else groups.map { it.title }
     val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
-    if (feature == AcademicFeature.Extracurricular) {
-        val session = koinInject<SessionManager>()
-        val owner by session.userId.collectAsState()
-        val loginState by session.secondClassroomState.collectAsState()
-        val settledPage = pager.settledPage
-        LaunchedEffect(feature, owner, loginState, settledPage) {
-            val tab = if (settledPage == MY_EVENTS_TAB) viewModel.state.value.tab else settledPage
-            viewModel.ensureLoaded(feature, initialQuery, tab)
-        }
-    } else {
-        LaunchedEffect(feature) { viewModel.ensureLoaded(feature, initialQuery) }
+    val session = koinInject<SessionManager>()
+    val account by remember(session) { session.localAccount }.collectAsState(initial = null)
+    val secondClassroom = feature == AcademicFeature.Extracurricular
+    val loginState by (if (secondClassroom) session.secondClassroomState else session.state).collectAsState()
+    val settledPage = pager.settledPage.takeIf { secondClassroom } ?: 0
+    LaunchedEffect(feature, account, loginState, settledPage) {
+        val tab = if (settledPage == MY_EVENTS_TAB) viewModel.state.value.tab else settledPage
+        viewModel.ensureLoaded(feature, initialQuery, tab, account)
     }
     val isMyEventsPage =
         feature == AcademicFeature.Extracurricular && pager.currentPage == MY_EVENTS_TAB
@@ -337,7 +354,7 @@ private fun StudyCatalogScreen(
             navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
             actions = {
                 if (feature == AcademicFeature.CourseTimetable) {
-                    IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) {
+                    IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString(), manageTimetables = true)) }) {
                         Icon(
                             Icons.Rounded.CalendarMonth,
                             stringResource(Res.string.switch_semester)

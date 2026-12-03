@@ -59,6 +59,10 @@ import com.chow.pomegranate.ui.screen.main.me.MeRoute
 import com.chow.pomegranate.ui.screen.main.me.MeScreen
 import com.chow.pomegranate.ui.screen.main.modules.ModulesRoute
 import com.chow.pomegranate.ui.screen.main.modules.ModulesScreen
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteDialog
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteRoute
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersRoute
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersSheet
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableNotesRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseSheet
@@ -73,11 +77,11 @@ import com.chow.pomegranate.ui.screen.main.timetable.TimetableEditSheet
 import com.chow.pomegranate.ui.screen.main.timetable.TIMETABLE_DETAIL_METADATA
 import com.chow.pomegranate.ui.screen.main.timetable.TIMETABLE_MAIN_METADATA
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableNotesSheet
+import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableScreen
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableViewModel
-import com.chow.pomegranate.session.SessionManager
 import org.koin.compose.viewmodel.koinViewModel
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
 import io.github.fletchmckee.liquid.liquefiable
@@ -102,6 +106,12 @@ fun EntryProviderScope<NavKey>.mainEntry() {
         TimetableNotesSheet(
             it
         )
+    }
+    entry<PersonalTimetableSemestersRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
+        PersonalTimetableSemestersSheet(it)
+    }
+    entry<PersonalTimetableDeleteRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
+        PersonalTimetableDeleteDialog(it)
     }
     entry<TimetableWeekRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
         TimetableWeekSheet(
@@ -189,13 +199,8 @@ private fun MainContent(
         TimetableRoute,
     )
     val appBackStack = LocalBackStack.current
-    // 随主页面保留课表状态，切换栏目不会销毁；账号切换时使用独立的状态。
-    val session = koinInject<SessionManager>()
-    val userId by session.userId.collectAsState()
-    val accounts by session.accounts.collectAsState()
-    val demoAccount = accounts.any { it.isActive && it.isDemo }
-    val timetableViewModel =
-        koinViewModel<TimetableViewModel>(key = "main-timetable:$userId:$demoAccount")
+    // 随主页面保留课表状态，由 ViewModel 跟踪当前本地账号。
+    val timetableViewModel = koinViewModel<TimetableViewModel>()
     val onNavigate: (NavKey) -> Unit = { destination ->
         if (destination != TimetableRoute && appBackStack.lastOrNull() is TimetableCourseRoute) appBackStack.removeLastOrNull()
         backStack.selectTopLevel(destination)

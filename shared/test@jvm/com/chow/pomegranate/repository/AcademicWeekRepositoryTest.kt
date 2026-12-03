@@ -54,9 +54,8 @@ class AcademicWeekRepositoryTest {
     @Test
     fun automaticallyCalculatesEachSemesterAndOnlyAppliesItsOwnManualOverride() = runBlocking {
         withWeekDatabase { preferences ->
-            val mode = DemoModeRepository(preferences).also { it.setEnabled(true) }
             val session = CalendarWeekSession()
-            val calendars = CampusCalendarRepository(MockAcademicAffairs(0, 0), session, mode)
+            val calendars = CampusCalendarRepository(MockAcademicAffairs(0, 0), session, memoryAcademicSnapshots())
             val repository = AcademicWeekRepository(preferences, calendars)
             val first = LocalDate(2026, 9, 1)
             val later = LocalDate(2026, 9, 14)
@@ -66,7 +65,7 @@ class AcademicWeekRepositoryTest {
 
             assertEquals(
                 AcademicWeekSelection(0),
-                repository.observeSelection(MutableStateFlow(LocalDate(2026, 8, 31))).first()
+                repository.observeSelection(MutableStateFlow(LocalDate(2026, 8, 31))).first { it.week != null }
             )
             assertEquals(
                 AcademicWeekSelection(1),
@@ -81,7 +80,7 @@ class AcademicWeekRepositoryTest {
             )
             assertEquals(
                 AcademicWeekSelection(2),
-                repository.observeSelection(MutableStateFlow(nextTerm)).first()
+                repository.observeSelection(MutableStateFlow(nextTerm)).first { it.week != null }
             )
 
             repository.set(5, nextTerm)
@@ -91,7 +90,7 @@ class AcademicWeekRepositoryTest {
             assertEquals(2, repository.get(nextTerm))
             assertEquals(10, repository.get(later))
             session.state.value = SessionState.Inactive
-            assertNull(repository.observeSelection(MutableStateFlow(nextTerm)).first().week)
+            assertEquals(2, repository.observeSelection(MutableStateFlow(nextTerm)).first().week)
         }
     }
 

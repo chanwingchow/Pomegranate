@@ -31,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -70,6 +71,13 @@ class SessionManagerImpl(
 
     override val userId: StateFlow<String?>
         field = MutableStateFlow<String?>(null)
+
+    private val allowSavedAccount = MutableStateFlow(true)
+
+    override val localAccount =
+        combine(userId, userDao.observeActiveUserId(), allowSavedAccount) { sessionId, savedId, allowSaved ->
+            (sessionId ?: savedId.takeIf { allowSaved })?.let { LocalAccount(it) }
+        }
 
     override val state: StateFlow<SessionState>
         field = MutableStateFlow<SessionState>(SessionState.Inactive)
@@ -208,7 +216,7 @@ class SessionManagerImpl(
         }
     }
 
-    override suspend fun deleteAccount(userId: String) {
+    override suspend fun deleteAccount(userId: String): Unit = mutex.withLock {
         val wasActive = this.userId.value == userId || userDao.user(userId)?.isActive == true
 
         secureStore.remove(userId)
@@ -216,18 +224,19 @@ class SessionManagerImpl(
         secureStore.remove(secondClassroomPasswordKey(userId))
         secureStore.remove(loginTargetKey(userId))
         webVpn?.forgetAccount(userId)
-        userDao.remove(userId)
+        if (wasActive) {
+            state.value = SessionState.Inactive
+            secondClassroomState.value = SessionState.Inactive
+            cookieStorage.clear()
+            this.userId.value = null
+            activeLogin = null
+        }
+        userDao.removeAccount(userId)
         extracurricularSessionDao.remove(userId)
 
-        if (!wasActive) return
+        if (!wasActive) return@withLock
 
         // 当前账号被删除，回退到其他账号
-        cookieStorage.clear()
-        this.userId.value = null
-        state.value = SessionState.Inactive
-        secondClassroomState.value = SessionState.Inactive
-        activeLogin = null
-
         userDao.users().firstOrNull()?.let { next ->
             runCatching { switchAccountInternal(next) }
         }
@@ -270,6 +279,7 @@ class SessionManagerImpl(
         if (state.value == SessionState.Active) runCatching { auth.logout() }
 
         cookieStorage.clear()
+        if (requireCookieRemoval) allowSavedAccount.value = false
         userId.value = null
         state.value = SessionState.Inactive
         secondClassroomState.value = SessionState.Inactive
@@ -342,11 +352,13 @@ class SessionManagerImpl(
                 cookieStorage.clear(); state.value = SessionState.Inactive
             }
             this.userId.value = userId
+            allowSavedAccount.value = true
             secondClassroomState.value = SessionState.Active
             userDao.setActive(userId)
             return SignInResult.Complete
         }
         // 恢复 Cookie
+        if (!sameUser) state.value = SessionState.Inactive
         cookieStorage.restore(decodeCookies(savedCookies))
 
         // 用户手填的验证码不重试，自动识别的允许重试一次
@@ -364,6 +376,7 @@ class SessionManagerImpl(
             secondClassroomState.value = SessionState.Inactive
         }
         this.userId.value = userId
+        allowSavedAccount.value = true
         state.value = SessionState.Active
 
         if (!target.secondClassroom) return SignInResult.Complete
@@ -473,20 +486,15 @@ class SessionManagerImpl(
      */
     private suspend fun restoreAndValidate(user: UserEntity): Boolean {
         val sameUser = userId.value == user.userId
+        if (!sameUser) state.value = SessionState.Inactive
         cookieStorage.restore(decodeCookies(cookiesFor(user)))
 
-        this.userId.value = user.userId
-
-        val isValid = runCatching { validate() }
-            .getOrElse { false }
-
-        if (!isValid) {
-            this.userId.value = null
-            return false
-        }
+        if (!validate()) return false
 
         userDao.setActive(user.userId)
         if (!sameUser) extracurricularActivity.auth.restore("", "")
+        this.userId.value = user.userId
+        allowSavedAccount.value = true
         state.value = SessionState.Active
 
         val credentials = credentialsFor(user)

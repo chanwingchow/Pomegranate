@@ -2,15 +2,21 @@ package com.chow.pomegranate.ui.screen.transcript
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.TranscriptRepository
 import com.chow.pomegranate.service.academic.affairs.model.CourseTranscript
 import com.chow.pomegranate.service.academic.affairs.model.LevelTranscript
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.session.isLoggedInWithWait
-import com.chow.pomegranate.utils.runSuspendCatching
+import com.chow.pomegranate.repository.LocalAcademicLoad
+import com.chow.pomegranate.repository.loadLocalFirst
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
@@ -39,6 +45,7 @@ data class TranscriptFilters(
 class TranscriptViewModel(
     private val repository: TranscriptRepository,
     private val sessionManager: SessionManager,
+    private val snapshots: AcademicSnapshotRepository,
 ) : ViewModel() {
     /** 当前 UI 状态。 */
     val uiState: StateFlow<TranscriptUiState>
@@ -47,68 +54,95 @@ class TranscriptViewModel(
     val isRefreshing: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val refreshFailures = mutableRefreshFailures.asSharedFlow()
+
     val filters: StateFlow<TranscriptFilters>
         field = MutableStateFlow(TranscriptFilters())
     private var filtersOwner: String? = null
-    private var contentOwner: String? = null
+    private data class RefreshRequest(val tab: TranscriptTab? = null, val manual: Boolean = false)
+    private val refreshRequests = MutableSharedFlow<RefreshRequest>(extraBufferCapacity = 1)
 
     init {
-        refresh()
+        viewModelScope.launch {
+            sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
+                filters.value = TranscriptFilters()
+                filtersOwner = null
+                if (account == null) {
+                    uiState.value = TranscriptUiState.NotLoggedIn
+                    return@collectLatest
+                }
+                uiState.value = TranscriptUiState.Loading
+                refreshRequests.onStart { emit(RefreshRequest()) }.collectLatest { (tab, manual) ->
+                    isRefreshing.value = manual
+                    try {
+                        coroutineScope {
+                            if (tab != TranscriptTab.Level) launch {
+                                snapshots.loadLocalFirst(sessionManager, account, "course_transcript", CourseTranscript.serializer()) {
+                                    repository.getCourseTranscript().also { check(account.isDemo || it.userId == account.userId) }
+                                }.collect { result ->
+                                    when (result) {
+                                        is LocalAcademicLoad.Data -> {
+                                            val course = result.value
+                                            if (filtersOwner != course.userId) {
+                                                filters.value = filters.value.copy(semester = course.items.defaultTranscriptSemester())
+                                                filtersOwner = course.userId
+                                            }
+                                            updateContent { it.copy(course = Result.success(course)) }
+                                        }
+                                        is LocalAcademicLoad.Failure -> updateContent {
+                                            if (it.course?.isSuccess == true) {
+                                                if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                                it
+                                            } else it.copy(course = Result.failure(result.error))
+                                        }
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(manual)
+                                    }
+                                }
+                            }
+                            if (tab != TranscriptTab.Course) launch {
+                                snapshots.loadLocalFirst(sessionManager, account, "level_transcript", LevelTranscript.serializer()) {
+                                    repository.getLevelTranscript().also { check(account.isDemo || it.userId == account.userId) }
+                                }.collect { result ->
+                                    when (result) {
+                                        is LocalAcademicLoad.Data -> updateContent { it.copy(level = Result.success(result.value)) }
+                                        is LocalAcademicLoad.Failure -> updateContent {
+                                            if (it.level?.isSuccess == true) {
+                                                if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                                it
+                                            } else it.copy(level = Result.failure(result.error))
+                                        }
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(manual)
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        isRefreshing.value = false
+                    }
+                }
+            }
+        }
     }
 
     /** 从教务系统刷新成绩。 */
-    fun refresh() = load()
+    fun refresh() {
+        refreshRequests.tryEmit(RefreshRequest(manual = true))
+    }
 
-    internal fun retry(tab: TranscriptTab) = load(tab)
+    internal fun retry(tab: TranscriptTab) {
+        refreshRequests.tryEmit(RefreshRequest(tab, manual = true))
+    }
 
-    private fun load(tab: TranscriptTab? = null) {
-        if (isRefreshing.value) return
-        isRefreshing.value = true
-        viewModelScope.launch {
-            if (uiState.value !is TranscriptUiState.Content || contentOwner != sessionManager.userId.value) {
-                uiState.value = TranscriptUiState.Loading
-            }
-            try {
-                if (!sessionManager.isLoggedInWithWait()) {
-                    uiState.value = TranscriptUiState.NotLoggedIn
-                    return@launch
-                }
-                val owner = sessionManager.userId.value
-                val previous = (uiState.value as? TranscriptUiState.Content)
-                    ?.takeIf { contentOwner == owner }
-                val requestedTab = if (previous != null) tab else null
-                val content = previous ?: TranscriptUiState.Content()
-                if (contentOwner != owner) {
-                    filters.value = TranscriptFilters()
-                    filtersOwner = null
-                }
-                contentOwner = owner
-                uiState.value = when (requestedTab) {
-                    TranscriptTab.Course -> content.copy(course = null)
-                    TranscriptTab.Level -> content.copy(level = null)
-                    null -> content
-                }
+    private fun updateContent(transform: (TranscriptUiState.Content) -> TranscriptUiState.Content) {
+        uiState.update { transform(it as? TranscriptUiState.Content ?: TranscriptUiState.Content()) }
+    }
 
-                coroutineScope {
-                    if (requestedTab != TranscriptTab.Level) launch {
-                        val result = runSuspendCatching { repository.getCourseTranscript() }
-                        result.getOrNull()?.let { course ->
-                            if (filtersOwner != course.userId) {
-                                filters.value = filters.value.copy(semester = course.items.defaultTranscriptSemester())
-                                filtersOwner = course.userId
-                            }
-                        }
-                        uiState.update { (it as TranscriptUiState.Content).copy(course = result) }
-                    }
-                    if (requestedTab != TranscriptTab.Course) launch {
-                        val result = runSuspendCatching { repository.getLevelTranscript() }
-                        uiState.update { (it as TranscriptUiState.Content).copy(level = result) }
-                    }
-                }
-            } finally {
-                isRefreshing.value = false
-            }
-        }
+    private fun showLoginIfEmpty(manual: Boolean) {
+        if (uiState.value !is TranscriptUiState.Content) {
+            uiState.value = TranscriptUiState.NotLoggedIn
+        } else if (manual) mutableRefreshFailures.tryEmit(Unit)
+        isRefreshing.value = false
     }
 
     fun submitCourseKeyword(keyword: String) {

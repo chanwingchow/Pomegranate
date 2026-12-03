@@ -30,6 +30,7 @@ import com.chow.pomegranate.credit_hours_summary
 import com.chow.pomegranate.exemption
 import com.chow.pomegranate.no_exemptions_this_semester
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.Exemption
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.EmptyContent
 import kotlinx.serialization.Serializable
@@ -60,6 +61,7 @@ internal fun ExemptionScreen() {
                 semester,
                 refreshToken = refresh,
                 onRefresh = { refresh++ },
+                snapshot = AcademicQuerySnapshot("exemption:$semester", Exemption.serializer()),
                 load = { academic.enrollment.getExemption(semester) },
             ) { exemption ->
                 if (exemption.items.isEmpty()) {

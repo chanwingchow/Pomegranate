@@ -4,14 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
+import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
-import com.chow.pomegranate.session.isLoggedInWithWait
-import com.chow.pomegranate.session.isSecondClassroomLoggedInWithWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -30,7 +31,8 @@ data class StudyCatalogState(
 @KoinViewModel
 class StudyCatalogViewModel(
     private val repository: StudyCatalogRepository, private val session: SessionManager,
-    private val schoolTimetables: SchoolTimetableRepository
+    private val schoolTimetables: SchoolTimetableRepository,
+    private val snapshots: AcademicSnapshotRepository,
 ) : ViewModel() {
     val state: StateFlow<StudyCatalogState>
         field = MutableStateFlow(StudyCatalogState())
@@ -49,23 +51,30 @@ class StudyCatalogViewModel(
 
     private var request: Job? = null
     private var feature: AcademicFeature? = null
-    private var loadedForUser: String? = null
+    private var loadedForAccount: LocalAccount? = null
+    private var waitingForLogin = false
+
+    private fun sessionAccount() = session.userId.value?.let { id ->
+        LocalAccount(id, session.accounts.value.any { it.isActive && it.isDemo })
+    }
     private var page = 1
 
     /** 返回列表时复用已有状态；登录成功或切换账号后重新获取对应账号的数据。 */
-    fun ensureLoaded(feature: AcademicFeature, initialQuery: String? = null, tab: Int = state.value.tab) {
+    fun ensureLoaded(
+        feature: AcademicFeature,
+        initialQuery: String? = null,
+        tab: Int = state.value.tab,
+        account: LocalAccount? = sessionAccount(),
+    ) {
         val secondClassroom = feature == AcademicFeature.Extracurricular
         val loginState = if (secondClassroom) session.secondClassroomState.value else session.state.value
         val signedIn = loginState == SessionState.Active
-        val lostSecondClassroomSession = secondClassroom && !signedIn &&
-            tabStates.value.values.any { it.catalog != null }
-        if (lostSecondClassroomSession) tabStates.value = emptyMap()
-        val canReuseState = this.feature == feature && loadedForUser == session.userId.value &&
-            !lostSecondClassroomSession && !(state.value.notLoggedIn && signedIn)
+        val canReuseState = this.feature == feature && loadedForAccount == account &&
+            !(waitingForLogin && signedIn) && !(secondClassroom && tab == 1 && !signedIn && state.value.catalog != null)
         if (canReuseState) {
             selectTab(tab)
         } else {
-            load(feature, query = initialQuery ?: state.value.query, tab = tab)
+            load(feature, query = initialQuery ?: state.value.query, tab = tab, account = account)
         }
     }
 
@@ -80,7 +89,7 @@ class StudyCatalogViewModel(
         if (feature != AcademicFeature.Extracurricular || state.value.tab == tab) return
         val cached = tabStates.value[tab]
         if (cached?.catalog != null && !cached.loading && !cached.notLoggedIn &&
-            loadedForUser == session.userId.value && session.secondClassroomState.value == SessionState.Active
+            (tab != 1 || session.secondClassroomState.value == SessionState.Active)
         ) {
             request?.cancel()
             publish(cached.copy(refreshing = false, loadingMore = false))
@@ -100,47 +109,83 @@ class StudyCatalogViewModel(
         semester: Semester = state.value.semester,
         query: String = state.value.query,
         tab: Int = state.value.tab,
-        refresh: Boolean = false
+        refresh: Boolean = false,
+        account: LocalAccount? = loadedForAccount ?: sessionAccount(),
     ) {
-        if (this.feature != feature || loadedForUser != session.userId.value) {
+        val sameOwner = this.feature == feature && loadedForAccount == account
+        if (!sameOwner) {
             tabStates.value = emptyMap()
             schoolTimetableFilters.value = SchoolTimetableFilters()
         }
         this.feature = feature
-        loadedForUser = session.userId.value
+        loadedForAccount = account
+        waitingForLogin = false
         request?.cancel()
+        val current = state.value
         publish(
-            if (refresh) state.value.copy(refreshing = true, loadingMore = false, error = null)
+            if (sameOwner && current.semester == semester && current.query == query && current.tab == tab && current.catalog != null) {
+                current.copy(refreshing = refresh, loadingMore = false, error = null)
+            }
             else StudyCatalogState(semester = semester, query = query, tab = tab)
         )
         request = viewModelScope.launch {
             try {
-                val loggedIn =
-                    if (feature == AcademicFeature.Extracurricular) session.isSecondClassroomLoggedInWithWait() else session.isLoggedInWithWait()
-                if (!loggedIn) {
-                    publish(
-                        state.value.copy(
-                            loading = false,
-                            refreshing = false,
-                            notLoggedIn = true
-                        )
-                    )
+                val owner = session.localAccount.first()
+                if (owner == null || owner != account) {
+                    waitingForLogin = true
+                    publish(state.value.copy(loading = false, refreshing = false, notLoggedIn = true))
                     return@launch
                 }
-                loadedForUser = session.userId.value
-                val catalog = if (feature == AcademicFeature.CourseTimetable) schoolTimetables.get(
-                    semester,
-                    refresh
-                ).toStudyCatalog()
-                else repository.load(feature, semester, query, tab = tab)
+                val key = snapshotKey(feature, tab)
+                val schoolTimetable = feature == AcademicFeature.CourseTimetable
+                val secondClassroom = feature == AcademicFeature.Extracurricular
+                val saved = when {
+                    schoolTimetable -> schoolTimetables.readSaved(owner, semester)?.toStudyCatalog()
+                    key != null -> snapshots.read(owner, key, StudyCatalog.serializer())
+                    else -> null
+                }
+                if (saved != null && state.value.catalog == null) {
+                    publish(state.value.copy(catalog = saved, loading = false))
+                }
+                if (!session.awaitSync(owner, secondClassroom)) {
+                    waitingForLogin = true
+                    publish(state.value.copy(
+                        loading = false, refreshing = false, notLoggedIn = state.value.catalog == null,
+                        error = SessionExpiredException().takeIf { refresh && state.value.catalog != null },
+                    ))
+                    return@launch
+                }
+                val catalog = when {
+                    schoolTimetable -> schoolTimetables.getForAccount(
+                        semester, refresh, owner, fallbackToSaved = !refresh,
+                    ).toStudyCatalog()
+                    key != null -> snapshots.sync(session, owner, key, StudyCatalog.serializer(), secondClassroom) {
+                        repository.load(feature, semester, query, tab = tab)
+                    }
+                    else -> repository.load(feature, semester, query, tab = tab)
+                }
                 page = 1
-                publish(state.value.copy(catalog = catalog, loading = false, refreshing = false))
+                publish(state.value.copy(catalog = catalog, loading = false, refreshing = false, notLoggedIn = false))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                publish(state.value.copy(loading = false, refreshing = false, error = error))
+                publish(state.value.copy(
+                    loading = false, refreshing = false,
+                    error = error.takeIf { state.value.catalog == null || refresh },
+                ))
             }
         }
+    }
+
+    private fun snapshotKey(feature: AcademicFeature, tab: Int): String? = when (feature) {
+        AcademicFeature.AcademicPlan -> "academic_plan"
+        AcademicFeature.AcademicProgress -> "academic_progress"
+        AcademicFeature.Extracurricular -> when (tab) {
+            0 -> "extracurricular_transcript"
+            2 -> "extracurricular_logs"
+            else -> null
+        }
+        else -> null
     }
 
     fun loadMore() {

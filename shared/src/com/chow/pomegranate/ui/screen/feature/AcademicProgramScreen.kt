@@ -26,6 +26,7 @@ import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_program
 import com.chow.pomegranate.no_degree_plan
 import com.chow.pomegranate.refresh
+import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.EmptyContent
@@ -94,6 +95,7 @@ private fun AcademicProgramContent(
     val uriHandler = LocalUriHandler.current
 
     // UI 状态
+    viewModel?.let { AcademicRefreshFeedback(it.refreshFailures) }
     val refreshing = viewModel?.isRefreshing?.collectAsState()?.value == true
     val uiState = viewModel?.uiState?.collectAsState()?.value
 

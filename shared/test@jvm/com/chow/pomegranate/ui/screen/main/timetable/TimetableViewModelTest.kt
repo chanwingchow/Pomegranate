@@ -11,6 +11,7 @@ import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.*
 import kotlinx.datetime.*
 import java.nio.file.Files
@@ -39,6 +40,7 @@ class TimetableViewModelTest {
             val owner = service.enrollment.getTimetable(Semester.now()).ownerKey()
             preferences.set("timetable_last_week:$owner", "9")
             val first = model()
+            first.uiState.first { it is TimetableUiState.Success }
             advanceUntilIdle()
             val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
             assertEquals(8, first.week.value)
@@ -46,6 +48,7 @@ class TimetableViewModelTest {
             first.setWeek(9)
             first.selectDate(today.plus(DatePeriod(days = 7)))
             val reopened = model()
+            reopened.uiState.first { it is TimetableUiState.Success }
             advanceUntilIdle()
             assertEquals(8, reopened.week.value)
             assertEquals(today, reopened.focusedDate.value)
@@ -59,6 +62,7 @@ class TimetableViewModelTest {
         withFixture { preferences, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
             val viewModel = model()
+            viewModel.uiState.first { it is TimetableUiState.Success }
             advanceUntilIdle()
             val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
             val nextWeek = today.plus(DatePeriod(days = 7))
@@ -83,6 +87,7 @@ class TimetableViewModelTest {
                 AcademicWeekRepository(preferences).set(8, today)
                 val viewModel = model()
                 viewModel.updateDate(today)
+                viewModel.uiState.first { it is TimetableUiState.Success }
                 advanceUntilIdle()
                 viewModel.setWeek(12)
                 val nextWeek = today.plus(DatePeriod(days = 7))
@@ -103,7 +108,7 @@ class TimetableViewModelTest {
         val preferences = AppPreferenceRepository(database)
         val service = MockAcademicAffairs(0, 0)
         val session = LoggedInTimetableSession()
-        val repository = TimetableRepository(service, session)
+        val repository = TimetableRepository(service, session, AcademicSnapshotRepository(database.academicSnapshotDao()))
         val models = mutableListOf<TimetableViewModel>()
         try {
             block(preferences, service) {
@@ -125,7 +130,7 @@ class TimetableViewModelTest {
 }
 
 private class LoggedInTimetableSession : SessionManager {
-    override val userId = MutableStateFlow<String?>("demo")
+    override val userId = MutableStateFlow<String?>(MockAcademicAffairs.USER_ID)
     override val state = MutableStateFlow<SessionState>(SessionState.Active)
     override val accounts = MutableStateFlow(emptyList<Account>())
     override suspend fun awaitLogin(): Boolean = false

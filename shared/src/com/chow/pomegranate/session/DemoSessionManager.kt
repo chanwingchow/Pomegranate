@@ -49,6 +49,14 @@ class DemoSessionManager(
                 .sortedByDescending { it.isActive } else accounts
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    override val localAccount = combine(mode.enabled, real.localAccount, demoUserId) { enabled, account, demoId ->
+        when (enabled) {
+            true -> LocalAccount(demoId, isDemo = true)
+            false -> account
+            null -> null
+        }
+    }
+
     override val secondClassroomState =
         combine(mode.enabled, real.secondClassroomState) { enabled, state ->
             if (enabled == true) SessionState.Active else if (enabled == false) state else SessionState.Inactive

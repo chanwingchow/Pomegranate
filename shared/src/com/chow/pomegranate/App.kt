@@ -125,6 +125,8 @@ import com.chow.pomegranate.ui.screen.main.mainEntry
 import com.chow.pomegranate.ui.screen.main.me.AvatarActionsRoute
 import com.chow.pomegranate.ui.screen.main.me.ThemeColorRoute
 import com.chow.pomegranate.ui.screen.main.me.meDialogEntries
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteRoute
+import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableDateRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableEditRoute
@@ -191,6 +193,8 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(SchoolSemesterRoute::class)
             subclass(SchoolTimetableDataRoute::class)
             subclass(SchoolTimetableDeleteRoute::class)
+            subclass(PersonalTimetableSemestersRoute::class)
+            subclass(PersonalTimetableDeleteRoute::class)
             subclass(TimetableNotesRoute::class)
             subclass(TimetableCourseRoute::class)
             subclass(TimetableEditRoute::class)
@@ -327,10 +331,18 @@ fun App(
                 sessionManager.autoLogin()
             }
 
-            // 登录状态过期时回到登录页
+            // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
-                if (demoEnabled != true && sessionState is SessionState.Expired && SettingsRoute !in backStack &&
-                    backStack.none { it is LoginRoute || it is SecondClassLoginRoute }
+                val allowsOffline = when (backStack.lastOrNull()) {
+                    MainRoute, ExamRoute, TranscriptRoute, AcademicProgramRoute, CampusCalendarRoute,
+                    CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
+                    GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
+                    is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,
+                    is TimetableCourseRoute, is TimetableNotesRoute, is TimetableWeekRoute, is TimetableDateRoute -> true
+                    else -> false
+                }
+                if (demoEnabled != true && sessionState is SessionState.Expired && !allowsOffline &&
+                    SettingsRoute !in backStack && backStack.none { it is LoginRoute || it is SecondClassLoginRoute }
                 ) {
                     backStack.add(LoginRoute)
 

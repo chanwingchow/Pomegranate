@@ -2,6 +2,7 @@ package com.chow.pomegranate.service.cet.model
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format.AmPmMarker
+import kotlinx.serialization.Serializable
 
 /**
  * CET 考试。
@@ -14,6 +15,7 @@ import kotlinx.datetime.format.AmPmMarker
  * @property note 备注
  * @property pdfUrlString PDF URL
  */
+@Serializable
 data class CetExam(
     val name: String,
     val cet4Written: CetExamItem,
@@ -27,6 +29,7 @@ data class CetExam(
 /**
  * CET 考试项。
  */
+@Serializable
 data class CetExamItem(
     val date: LocalDate,
     val languages: String,

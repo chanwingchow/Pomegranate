@@ -2,6 +2,7 @@ package com.chow.pomegranate.ui.screen.transcript
 
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.TranscriptRepository
+import com.chow.pomegranate.repository.memoryAcademicSnapshots
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.LevelTranscript
@@ -19,7 +20,7 @@ class TranscriptStateTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val model = TranscriptViewModel(
             TranscriptRepository(MockAcademicAffairs(0, 0)),
-            TranscriptSession()
+            TranscriptSession(), memoryAcademicSnapshots(),
         )
         try {
             advanceUntilIdle()
@@ -37,6 +38,7 @@ class TranscriptStateTest {
             assertEquals(chosen, model.filters.value)
         } finally {
             model.viewModelScope.cancel()
+            runCurrent()
             Dispatchers.resetMain()
         }
     }
@@ -58,7 +60,7 @@ class TranscriptStateTest {
                 } else demo.enrollment.getLevelTranscript()
             }
         }
-        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession())
+        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots())
         try {
             runCurrent()
             val loading = assertIs<TranscriptUiState.Content>(model.uiState.value)
@@ -80,6 +82,7 @@ class TranscriptStateTest {
             assertEquals(2, levelRequests)
         } finally {
             model.viewModelScope.cancel()
+            runCurrent()
             Dispatchers.resetMain()
         }
     }
@@ -96,7 +99,7 @@ class TranscriptStateTest {
                 } else demo.enrollment.getCourseTranscript()
             }
         }
-        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession())
+        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots())
         try {
             advanceUntilIdle()
             val failed = assertIs<TranscriptUiState.Content>(model.uiState.value)
@@ -113,13 +116,14 @@ class TranscriptStateTest {
             assertEquals(Semester.now().toString(), model.filters.value.semester)
         } finally {
             model.viewModelScope.cancel()
+            runCurrent()
             Dispatchers.resetMain()
         }
     }
 }
 
 private class TranscriptSession : SessionManager {
-    override val userId = MutableStateFlow<String?>("demo")
+    override val userId = MutableStateFlow<String?>(MockAcademicAffairs.USER_ID)
     override val state = MutableStateFlow<SessionState>(SessionState.Active)
     override val accounts = MutableStateFlow(emptyList<Account>())
     override suspend fun awaitLogin(): Boolean = false

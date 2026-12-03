@@ -3,6 +3,7 @@ package com.chow.pomegranate.session
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.chow.pomegranate.data.local.AppDatabase
+import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.GatewayFixture
 import com.chow.pomegranate.network.MemoryVpnPersistence
@@ -44,6 +45,25 @@ import kotlin.test.assertNull
 class SessionManagerTest {
     private var managerJob: Job? = null
     private val clients = mutableListOf<HttpClient>()
+
+    @Test
+    fun savedAccountIsAvailableLocallyBeforeLoginAndHiddenOnExplicitLogout() = runBlocking {
+        val db = createDatabase()
+        try {
+            val account = "saved-account"
+            db.userDao().save(UserEntity(account, isActive = true))
+            val auth = FakeAuth()
+            val manager = createManager(db, auth, FakeSecureStore())
+            assertEquals(LocalAccount(account), manager.localAccount.first())
+            assertNull(manager.userId.value)
+            assertEquals(0, auth.loginCount)
+            manager.logout()
+            assertNull(manager.localAccount.first())
+        } finally {
+            closeManager()
+            db.close()
+        }
+    }
 
     @Test
     fun aLockedCredentialStoreKeepsSuccessfulSignInAndRefreshInMemory() = runBlocking {

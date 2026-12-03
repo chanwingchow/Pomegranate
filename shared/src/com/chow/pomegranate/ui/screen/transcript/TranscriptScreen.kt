@@ -63,6 +63,7 @@ fun EntryProviderScope<NavKey>.transcriptEntry() {
 @Composable
 private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val backStack = LocalBackStack.current

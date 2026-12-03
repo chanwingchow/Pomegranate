@@ -35,6 +35,7 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.feature.AcademicSemesterChip
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapLocationText
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.timeFormat
@@ -55,7 +56,10 @@ fun EntryProviderScope<NavKey>.examEntry() {
 @Composable
 private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
+    val semester by viewModel.semester.collectAsState()
+    val savedSemesters by viewModel.savedSemesters.collectAsState()
     val backStack = LocalBackStack.current
     var filter by rememberSaveable { mutableIntStateOf(1) }
     val gridState = rememberLazyGridState()
@@ -78,6 +82,12 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        item {
+                            AcademicSemesterChip(semester, savedSemesters) { selected ->
+                                if (selected != semester) filter = 0
+                                viewModel.selectSemester(selected)
+                            }
+                        }
                         items(3) { index ->
                             FilterChip(
                                 selected = filter == index,
@@ -100,6 +110,9 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                 }) else null,
                             )
                         }
+                    }
+                    (state as? ExamUiState.Success)?.cachedAtMillis?.let { millis ->
+                        CachedAcademicTimestamp(millis, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }
                 },
             )

@@ -40,12 +40,14 @@ import com.chow.pomegranate.no_events_with_status
 import com.chow.pomegranate.repository.StudyCatalogRepository
 import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.ui.component.EmptyContent
+import com.chow.pomegranate.ui.component.StudyRecord
 import com.chow.pomegranate.ui.component.StudyRecordCard
 import com.chow.pomegranate.ui.component.openAdaptiveStudyDetail
 import com.chow.pomegranate.ui.component.studyDetailRoute
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -103,6 +105,8 @@ internal fun MyEventsContent(
         Box(Modifier.fillMaxSize()) {
             AcademicQueryContent(
                 state, secondClassroom = true, refreshToken = refreshToken, onRefresh = onRefresh,
+                snapshot = AcademicQuerySnapshot("my_events:${state.name}", ListSerializer(StudyRecord.serializer())),
+                showCacheTime = true,
                 load = { repository.myEvents(state) },
             ) { records ->
                 if (records.isEmpty()) {

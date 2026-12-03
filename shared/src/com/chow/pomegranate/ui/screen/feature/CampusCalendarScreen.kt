@@ -65,6 +65,7 @@ import com.chow.pomegranate.repository.CampusCalendarRepository
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.NotLoggedInContent
@@ -72,6 +73,8 @@ import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomToolbarSurface
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.refresh_failed
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.view_date_schedule
@@ -108,45 +111,45 @@ internal data class NationalHolidayDetailRoute(
 internal fun CampusCalendarScreen() {
     val session = koinInject<SessionManager>()
     val backStack = LocalBackStack.current
-    val sessionState by session.state.collectAsState()
-    if (sessionState != SessionState.Active) {
-        AcademicQueryScaffold(title = stringResource(Res.string.campus_calendar)) {
-            NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
-        }
-        return
-    }
-
+    val snackbar = LocalSnackbarHostState.current
+    val refreshFailed = stringResource(Res.string.refresh_failed)
     val calendars = koinInject<CampusCalendarRepository>()
-    val demoMode = koinInject<DemoModeRepository>()
-    val demoEnabled by demoMode.enabled.collectAsState()
-    val userId by session.userId.collectAsState()
+    var accountResolved by remember { mutableStateOf(false) }
+    val account by produceState<LocalAccount?>(null, session) {
+        session.localAccount.collect {
+            value = it
+            accountResolved = true
+        }
+    }
+    val sessionState by session.state.collectAsState()
+    val signedInUser by session.userId.collectAsState()
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
-    val cachedCalendars =
-        remember(userId, demoEnabled) { mutableMapOf<Semester, ClosedRange<LocalDate>>() }
-    var schoolRefreshing by remember(semester, userId, demoEnabled) { mutableStateOf(false) }
-    var handledRefresh by remember(semester, userId, demoEnabled) { mutableIntStateOf(refresh) }
-    val calendar by key(semester, userId, demoEnabled) {
-        produceState<Result<ClosedRange<LocalDate>>?>(cachedCalendars[semester]?.let {
-            Result.success(
-                it
-            )
-        }, refresh) {
+    var schoolRefreshing by remember(semester, account) { mutableStateOf(false) }
+    var readLocal by remember(semester, account) { mutableStateOf(false) }
+    var handledRefresh by remember(semester, account) { mutableIntStateOf(refresh) }
+    val calendar by key(semester, account) {
+        produceState<Result<ClosedRange<LocalDate>>?>(null, refresh, sessionState, signedInUser) {
+            val owner = account ?: return@produceState
             val manual = handledRefresh != refresh
             handledRefresh = refresh
-            if (value?.isSuccess == true && !manual) return@produceState
+            if (value?.isSuccess != true) {
+                calendars.readSaved(owner, semester)?.let { value = Result.success(it) }
+            }
+            readLocal = true
+            if (sessionState != SessionState.Active || signedInUser != owner.userId) {
+                if (manual && value?.isSuccess == true) snackbar.showSnackbar(refreshFailed)
+                return@produceState
+            }
             schoolRefreshing = manual
-            if (value?.isSuccess != true) value = null
-            try {
-                val result = runSuspendCatching {
-                    calendars.get(semester, refresh = manual)
-                }
-                result.getOrNull()?.let { cachedCalendars[semester] = it }
-                if (result.isSuccess || value?.isSuccess != true) value = result
+            val result = try {
+                runSuspendCatching { calendars.get(semester, owner, refresh = manual) }
             } finally {
                 schoolRefreshing = false
             }
+            if (result.isSuccess || value?.isSuccess != true) value = result
+            if (manual && result.isFailure) snackbar.showSnackbar(refreshFailed)
         }
     }
     val dates = calendar?.getOrNull()
@@ -169,6 +172,9 @@ internal fun CampusCalendarScreen() {
                         dates, refresh, schoolRefreshing, jumpToToday,
                         onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
 
+                    !accountResolved || account != null && !readLocal -> LoadingContent()
+                    account == null || sessionState != SessionState.Active ->
+                        NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
                     calendar == null -> LoadingContent()
                     else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))
                 }

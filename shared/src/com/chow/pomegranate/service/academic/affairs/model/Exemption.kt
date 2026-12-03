@@ -2,6 +2,7 @@ package com.chow.pomegranate.service.academic.affairs.model
 
 import com.chow.pomegranate.service.foundation.Semester
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /**
  * 免听申请。
@@ -10,6 +11,7 @@ import kotlinx.datetime.LocalDate
  * @property semester 学期
  * @property items 免听申请项
  */
+@Serializable
 data class Exemption(
     val userId: String,
     val semester: Semester,
@@ -31,6 +33,7 @@ data class Exemption(
  * @property appliedDate 申请时间
  * @property applyUrl 申请链接
  */
+@Serializable
 data class ExemptionItem(
     val courseId: String,
     val courseName: String,

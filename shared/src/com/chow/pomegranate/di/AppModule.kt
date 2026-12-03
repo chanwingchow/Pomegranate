@@ -3,6 +3,7 @@ package com.chow.pomegranate.di
 import com.chow.pomegranate.data.local.AppDatabase
 import com.chow.pomegranate.data.local.ExtracurricularSessionDao
 import com.chow.pomegranate.data.local.OtpAccountDao
+import com.chow.pomegranate.data.local.AcademicSnapshotDao
 import com.chow.pomegranate.data.local.UserDao
 import com.chow.pomegranate.data.local.createAppDatabase
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
@@ -46,6 +47,9 @@ class AppModule {
 
     @Singleton
     fun userDao(database: AppDatabase): UserDao = database.userDao()
+
+    @Singleton
+    fun academicSnapshotDao(database: AppDatabase): AcademicSnapshotDao = database.academicSnapshotDao()
 
     @Singleton
     fun extracurricularSessionDao(database: AppDatabase): ExtracurricularSessionDao =

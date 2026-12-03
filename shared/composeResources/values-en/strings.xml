@@ -351,4 +351,5 @@
     <string name="campus_map_zoom_in">Zoom in</string>
     <string name="campus_map_zoom_out">Zoom out</string>
     <string name="campus_map_reset">Reset map view</string>
+    <string name="academic_cache_timestamp">Saved on this device · Last synced %1$s</string>
 </resources>

@@ -2,14 +2,21 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.repository.AcademicSnapshotRepository
+import com.chow.pomegranate.repository.LocalAcademicLoad
+import com.chow.pomegranate.repository.loadLocalFirst
 import com.chow.pomegranate.repository.AcademicProgramRepository
+import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.session.isLoggedInWithWait
-import com.chow.pomegranate.utils.runSuspendCatching
 
 /** 培养方案页 UI 状态。 */
 sealed interface AcademicProgramUiState {
@@ -35,6 +42,7 @@ sealed interface AcademicProgramUiState {
 class AcademicProgramViewModel(
     private val repository: AcademicProgramRepository,
     private val sessionManager: SessionManager,
+    private val snapshots: AcademicSnapshotRepository,
 ) : ViewModel() {
     /** 当前 UI 状态。 */
     val uiState: StateFlow<AcademicProgramUiState>
@@ -43,29 +51,48 @@ class AcademicProgramViewModel(
     val isRefreshing: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val refreshFailures = mutableRefreshFailures.asSharedFlow()
+
+    private val refreshRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
     init {
-        refresh()
+        viewModelScope.launch {
+            sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
+                if (account == null) {
+                    uiState.value = AcademicProgramUiState.NotLoggedIn
+                    return@collectLatest
+                }
+                uiState.value = AcademicProgramUiState.Loading
+                refreshRequests.onStart { emit(false) }.collectLatest { manual ->
+                    isRefreshing.value = manual
+                    try {
+                        snapshots.loadLocalFirst(sessionManager, account, "academic_program", AcademicProgram.serializer()) {
+                            repository.getAcademicProgram().also { check(account.isDemo || it.userId == account.userId) }
+                        }.collect { result ->
+                            val hasData = uiState.value is AcademicProgramUiState.Success
+                            when (result) {
+                                is LocalAcademicLoad.Data -> uiState.value = AcademicProgramUiState.Success(result.value.html)
+                                LocalAcademicLoad.NotLoggedIn -> {
+                                    if (!hasData) uiState.value = AcademicProgramUiState.NotLoggedIn
+                                    else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                    isRefreshing.value = false
+                                }
+                                is LocalAcademicLoad.Failure -> if (!hasData) {
+                                    uiState.value = AcademicProgramUiState.Error(result.error)
+                                } else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                            }
+                        }
+                    } finally {
+                        isRefreshing.value = false
+                    }
+                }
+            }
+        }
     }
 
     /** 刷新培养方案。 */
     fun refresh() {
-        if (isRefreshing.value) return
-        isRefreshing.value = true
-        viewModelScope.launch {
-            if (uiState.value !is AcademicProgramUiState.Success) uiState.value =
-                AcademicProgramUiState.Loading
-            try {
-                if (!sessionManager.isLoggedInWithWait()) {
-                    uiState.value = AcademicProgramUiState.NotLoggedIn
-                    return@launch
-                }
-                uiState.value = runSuspendCatching { repository.getAcademicProgram().html }.fold(
-                    onSuccess = AcademicProgramUiState::Success,
-                    onFailure = AcademicProgramUiState::Error,
-                )
-            } finally {
-                isRefreshing.value = false
-            }
-        }
+        refreshRequests.tryEmit(true)
     }
 }

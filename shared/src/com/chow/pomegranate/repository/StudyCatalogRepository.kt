@@ -9,10 +9,13 @@ import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.*
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
 import org.koin.core.annotation.Single
 import kotlin.time.Instant
 
+@Serializable
 data class StudyGroup(val title: String, val records: List<StudyRecord>)
+@Serializable
 data class StudyCatalog(
     val groups: List<StudyGroup>,
     val hasMore: Boolean = false,
@@ -339,37 +342,57 @@ private fun dateTime(epoch: Long) =
         "${it.date} ${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}"
     }
 
+internal data class SchoolTimetableText(
+    val instructor: String = "教师",
+    val time: String = "时间",
+    val classroom: String = "教室",
+    val classGroup: String = "班级",
+    val session: String = "课次 %1\$s",
+    val count: String = "%1\$s 个课次",
+    val weekdayAndPeriod: String = "星期%1\$s · %2\$s 节",
+    val weekdays: List<String> = "一二三四五六日".map(Char::toString),
+    val separator: String = "、",
+)
+
 /** 先筛课次、再按课程合并；保留原始课表以便搜索、筛选和刷新复用同一份数据。 */
-internal fun CourseTimetable.toStudyCatalog(matches: List<TimetableCourse> = courses): StudyCatalog =
+internal fun CourseTimetable.toStudyCatalog(
+    matches: List<TimetableCourse> = courses,
+    text: SchoolTimetableText = SchoolTimetableText(),
+): StudyCatalog =
     StudyCatalog(
         listOf(
             StudyGroup(
                 "课程",
                 matches.groupBy { it.name }.entries.sortedBy { it.key }.map { (name, courses) ->
-                    val teachers = courses.mapNotNull { it.teacher }.distinct().joinToString("、")
+                    val teachers = courses.mapNotNull { it.teacher }.distinct().joinToString(text.separator)
                     val sections = courses.sortedWith(
                         compareBy(
                             { it.dayOfWeek.ordinal },
                             { it.sections.minOrNull() ?: 0 })
                     )
                         .mapIndexed { index, course ->
+                            val periods = course.sections.sorted().joinToString(text.separator)
+                            val weekday = text.weekdays[course.dayOfWeek.ordinal]
+                            val schedule = text.weekdayAndPeriod.replace("%1\$s", weekday).replace("%2\$s", periods)
                             StudySection(
-                                "课次 ${index + 1}",
-                                listOfNotNull(course.teacher?.takeIf { it.isNotBlank() }
-                                    ?.let { StudyField("教师", it, teacherQuery = it) }) + fields(
-                                    "时间" to "${course.weeksString} · 星期${"一二三四五六日"[course.dayOfWeek.ordinal]} · ${
-                                        course.sections.sorted().joinToString("、")
-                                    }节",
-                                    "教室" to course.classroom, "班级" to course.clazz
+                                text.session.replace("%1\$s", (index + 1).toString()),
+                                listOfNotNull(
+                                    course.teacher?.takeIf { it.isNotBlank() }
+                                        ?.let { StudyField(text.instructor, it, teacherQuery = it) },
+                                    StudyField(text.time, "${course.weeksString} · $schedule"),
+                                    course.classroom?.takeIf { it.isNotBlank() }
+                                        ?.let { StudyField(text.classroom, it, classroomLocation = true) },
+                                    course.clazz?.takeIf { it.isNotBlank() }?.let { StudyField(text.classGroup, it) },
                                 )
                             )
                         }
+                    val count = text.count.replace("%1\$s", courses.size.toString())
                     StudyRecord(
-                        "timetable:$name", name, teachers, "${courses.size} 个课次",
+                        "timetable:$name", name, teachers, count,
                         detail = StudyDetailRoute(
                             "timetable:$name",
                             name,
-                            "$semester · ${courses.size} 个课次",
+                            "$semester · $count",
                             sections
                         )
                     )

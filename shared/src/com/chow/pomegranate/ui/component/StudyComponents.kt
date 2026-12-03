@@ -90,6 +90,7 @@ internal fun NavKey?.studyDetailRoute(): StudyDetailRoute? = when (this) {
     else -> null
 }
 
+@Serializable
 data class StudyRecord(
     val id: String,
     val title: String,
@@ -103,8 +104,10 @@ data class StudyRecord(
     val tags: List<StudyRecordTag> = emptyList(),
 )
 
+@Serializable
 data class StudyRecordTag(val text: String, val isScore: Boolean = false)
 
+@Serializable
 data class StudyAchievement(val earned: Double?, val required: Double?, val unit: String = "分") {
     val completed: Boolean? get() = if (earned == null || required == null) null else earned >= required
     val remaining: Double?

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
@@ -48,6 +49,7 @@ import com.chow.pomegranate.courses_outside_week_hint
 import com.chow.pomegranate.next_day
 import com.chow.pomegranate.next_week
 import com.chow.pomegranate.no_courses_today
+import com.chow.pomegranate.no_offline_timetables
 import com.chow.pomegranate.notice_filter_this_week
 import com.chow.pomegranate.notice_filter_today
 import com.chow.pomegranate.days_of_week_abbr
@@ -61,9 +63,11 @@ import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.select_date
 import com.chow.pomegranate.select_week
+import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.show_courses_outside_week
 import com.chow.pomegranate.timetable_day_view
 import com.chow.pomegranate.timetable_notes
@@ -93,8 +97,12 @@ fun TimetableScreen(
     viewModel: TimetableViewModel = koinViewModel()
 ) {
     val backStack = LocalBackStack.current
+    AcademicRefreshFeedback(viewModel.refreshFailures)
+    val refreshing by viewModel.isRefreshing.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val week by viewModel.week.collectAsState()
+    val semester by viewModel.semester.collectAsState()
+    val historical = semester != Semester.now()
     val day by viewModel.selectedDay.collectAsState()
     val campus by viewModel.campus.collectAsState()
     val currentWeek by viewModel.currentWeek.collectAsState()
@@ -127,6 +135,11 @@ fun TimetableScreen(
         val selectedWeek = target.coerceIn(0, TIMETABLE_MAX_WEEK - 1)
         selectDate(weekDates(selectedWeek, today, currentWeek)[displayedDay])
     }
+    ResultEffect<PersonalTimetableSemesterSelected> { result ->
+        if (backStack.lastOrNull() is TimetableCourseRoute) backStack.removeLastOrNull()
+        viewModel.selectSemester(result.semester)
+    }
+    ResultEffect<PersonalTimetableSemesterDeleted> { viewModel.onOfflineTimetableDeleted(it.semester) }
     ResultEffect<TimetableWeekSelection> { selectWeek(it.week) }
     ResultEffect<TimetableDateSelection> { selectDate(it.date) }
 
@@ -192,7 +205,9 @@ fun TimetableScreen(
                     displayedWeek + 1
                 )
             },
-            showReturn = if (useDayView) dateAt(dayPager.currentPage) != today else displayedWeek != currentWeek,
+            archivedSemester = semester.takeIf { historical },
+            showReturn = !historical && if (useDayView) dateAt(dayPager.currentPage) != today else displayedWeek != currentWeek,
+            onPickSemester = { backStack.add(PersonalTimetableSemestersRoute(semester)) },
             onReturnToday = viewModel::returnToToday,
             onDayView = { dayView = it },
             onPickWeek = { backStack.add(TimetableWeekRoute(displayedWeek)) },
@@ -214,6 +229,11 @@ fun TimetableScreen(
                 contentPadding = padding
             )
 
+            TimetableUiState.NotSaved -> Column(contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                EmptyContent(modifier = Modifier.weight(1f), message = stringResource(Res.string.no_offline_timetables))
+                TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.refresh_timetable)) }
+            }
+
             is TimetableUiState.Error -> Column(
                 contentModifier,
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -229,6 +249,7 @@ fun TimetableScreen(
             }
 
             is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
+                if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
                 val wide = maxWidth >= 700.dp
                 val gridHeight = maxHeight
                 val sidePadding = if (wide) 16.dp else 8.dp
@@ -241,7 +262,7 @@ fun TimetableScreen(
                         currentWeek,
                         today,
                         Modifier.padding(horizontal = sidePadding),
-                        onPickDate = ::pickDate,
+                        onPickDate = if (historical) null else ::pickDate,
                         onSelect = { selectDate(dateAt(it)) })
                     HorizontalPager(
                         dayPager,
@@ -292,7 +313,7 @@ fun TimetableScreen(
                     ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks) }
                     Column(Modifier.fillMaxSize().padding(horizontal = sidePadding)) {
                         WeekdayHeader(
-                            page, currentWeek, today, onPickDate = ::pickDate,
+                            page, currentWeek, today, onPickDate = if (historical) null else ::pickDate,
                             onSelect = { index ->
                                 selectDate(weekDates(page, today, currentWeek)[index])
                                 dayView = true
@@ -323,7 +344,9 @@ private fun TimetableHeader(
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    archivedSemester: Semester?,
     showReturn: Boolean,
+    onPickSemester: () -> Unit,
     onReturnToday: () -> Unit,
     onDayView: (Boolean) -> Unit,
     onPickWeek: () -> Unit,
@@ -359,6 +382,10 @@ private fun TimetableHeader(
                     leadingIcon = { Icon(Icons.Rounded.Today, null) },
                     onClick = { menu = false; onReturnToday() })
                 DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.switch_semester)) },
+                    onClick = { menu = false; onPickSemester() },
+                )
+                DropdownMenuItem(
                     text = { Text(stringResource(Res.string.refresh_timetable)) },
                     leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                     onClick = { menu = false; onRefresh() })
@@ -379,60 +406,69 @@ private fun TimetableHeader(
     }
     if (compact) {
         PomToolbarSurface {
-            Row(
-                Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
-                    .height(if (height < 480.dp) 48.dp else 56.dp)
-                    .padding(horizontal = if (narrow) 2.dp else 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 2.dp)
-            ) {
-                val arrowSize = if (narrow) 32.dp else 36.dp
-                IconButton(
-                    onClick = onPrevious,
-                    enabled = canGoPrevious,
-                    modifier = Modifier.size(arrowSize)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week)
-                    )
-                }
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
                 Row(
-                    Modifier.height(48.dp).clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = onPickWeek)
+                    Modifier.fillMaxWidth().heightIn(min = if (height < 480.dp) 48.dp else 56.dp)
                         .padding(horizontal = if (narrow) 2.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 2.dp)
                 ) {
+                    val arrowSize = if (narrow) 32.dp else 36.dp
+                    IconButton(
+                        onClick = onPrevious,
+                        enabled = canGoPrevious,
+                        modifier = Modifier.size(arrowSize)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week)
+                        )
+                    }
+                    Row(
+                        Modifier.height(48.dp).clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onPickWeek)
+                            .padding(horizontal = if (narrow) 2.dp else 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            stringResource(Res.string.week_number, week),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            Icons.Rounded.ExpandMore,
+                            stringResource(Res.string.select_week),
+                            Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onNext,
+                        enabled = canGoNext,
+                        modifier = Modifier.size(arrowSize)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    ViewModeToggle(dayView, onDayView, narrow, compact)
+                    IconButton(
+                        onClick = onNotes,
+                        enabled = timetable != null,
+                        modifier = Modifier.size(compactActionSize)
+                    ) { Icon(Icons.Outlined.Info, stringResource(Res.string.timetable_notes)) }
+                    options()
+                }
+                archivedSemester?.let { semester ->
                     Text(
-                        stringResource(Res.string.week_number, week),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1
-                    )
-                    Icon(
-                        Icons.Rounded.ExpandMore,
-                        stringResource(Res.string.select_week),
-                        Modifier.size(16.dp)
+                        semester.toString(),
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(
-                    onClick = onNext,
-                    enabled = canGoNext,
-                    modifier = Modifier.size(arrowSize)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week)
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                ViewModeToggle(dayView, onDayView, narrow, compact)
-                IconButton(
-                    onClick = onNotes,
-                    enabled = timetable != null,
-                    modifier = Modifier.size(compactActionSize)
-                ) { Icon(Icons.Outlined.Info, stringResource(Res.string.timetable_notes)) }
-                options()
             }
         }
     } else {
@@ -441,7 +477,7 @@ private fun TimetableHeader(
                 Text(
                     stringResource(Res.string.week_number, week),
                     style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1
+                    maxLines = 1,
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(Icons.Rounded.ExpandMore, null)
@@ -462,6 +498,14 @@ private fun TimetableHeader(
             }
             options()
         }, footer = {
+            archivedSemester?.let { semester ->
+                Text(
+                    semester.toString(),
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -559,7 +603,7 @@ private fun ViewModeToggle(
 @Composable
 private fun TimetableDayDates(
     selectedIndex: Int, currentWeek: Int, today: LocalDate, modifier: Modifier = Modifier,
-    onPickDate: () -> Unit, onSelect: (Int) -> Unit
+    onPickDate: (() -> Unit)?, onSelect: (Int) -> Unit
 ) {
     val date = timetableDateForDay(selectedIndex, currentWeek, today)
     val density = LocalDensity.current
@@ -570,7 +614,7 @@ private fun TimetableDayDates(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MonthButton(date.month.number, shortWindow, onPickDate)
+        if (onPickDate != null) MonthButton(date.month.number, shortWindow, onPickDate)
         BoxWithConstraints(Modifier.weight(1f)) {
             val cellWidth =
                 ((maxWidth - 24.dp) / 7).coerceAtLeast(40.dp * density.fontScale.coerceAtLeast(1f))
@@ -593,7 +637,8 @@ private fun TimetableDayDates(
                             today,
                             shortWindow,
                             Modifier.width(40.dp * density.fontScale.coerceAtLeast(1f)),
-                            showTodayWhenUnselected = true
+                            showTodayWhenUnselected = true,
+                            showDate = onPickDate != null
                         ) { onSelect(index) }
                     }
                 }
@@ -607,7 +652,7 @@ private fun WeekdayHeader(
     week: Int,
     currentWeek: Int,
     today: LocalDate,
-    onPickDate: () -> Unit,
+    onPickDate: (() -> Unit)?,
     onSelect: (Int) -> Unit
 ) {
     val dates = remember(week, currentWeek, today) { weekDates(week, today, currentWeek) }
@@ -620,13 +665,13 @@ private fun WeekdayHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(TimetablePeriodGutter), contentAlignment = Alignment.Center) {
-            MonthButton(dates.first().month.number, shortWindow, onPickDate)
+            if (onPickDate != null) MonthButton(dates.first().month.number, shortWindow, onPickDate)
         }
         dates.forEachIndexed { index, date ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 TimetableDateChip(
-                    date, date == today, today, shortWindow,
-                    Modifier.width(40.dp)
+                    date, onPickDate != null && date == today, today, shortWindow,
+                    Modifier.width(40.dp), showDate = onPickDate != null
                 ) { onSelect(index) }
             }
         }
@@ -658,9 +703,10 @@ private fun MonthButton(month: Int, compact: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TimetableDateChip(
     date: LocalDate, selected: Boolean, today: LocalDate, compact: Boolean,
-    modifier: Modifier = Modifier, showTodayWhenUnselected: Boolean = false, onClick: () -> Unit
+    modifier: Modifier = Modifier, showTodayWhenUnselected: Boolean = false, showDate: Boolean = true,
+    onClick: () -> Unit
 ) {
-    val isToday = date == today
+    val isToday = showDate && date == today
     val colors = MaterialTheme.colorScheme
     val labelStyle = MaterialTheme.typography.labelMedium
     val dateStyle =
@@ -690,7 +736,7 @@ private fun TimetableDateChip(
                     Res.array.days_of_week_abbr
                 )[date.dayOfWeek.ordinal]
             Text(label, style = labelStyle, maxLines = 1)
-            Text(date.day.toString(), style = dateStyle, maxLines = 1)
+            if (showDate) Text(date.day.toString(), style = dateStyle, maxLines = 1)
         }
     }
 }

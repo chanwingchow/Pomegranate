@@ -7,9 +7,11 @@ import com.chow.pomegranate.data.local.AppDatabase
 import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.di.AppModule
 import com.chow.pomegranate.repository.AcademicProgramRepository
+import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.NationalHolidayRepository
 import com.chow.pomegranate.repository.StudyCatalogRepository
+import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.ui.screen.settings.SettingsViewModel
 import com.chow.pomegranate.tool.ocr.OcrEngine
 import org.koin.dsl.koinApplication
@@ -25,6 +27,7 @@ import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.internal.AuthImpl
 import com.chow.pomegranate.service.academic.affairs.internal.SwitchingAcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
@@ -34,6 +37,7 @@ import com.chow.pomegranate.session.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
@@ -93,6 +97,22 @@ class DemoModeIntegrationTest {
                     koin.get<AcademicProgramRepository>().getAcademicProgram().userId
                 )
                 val semester = Semester.now()
+                val previous = semester.previous()
+                val demoAccount = assertNotNull(session.localAccount.first())
+                assertTrue(demoAccount.isDemo)
+                session.userId.first { it == demoAccount.userId }
+                session.state.first { it == SessionState.Active }
+                val timetables = koin.get<TimetableRepository>()
+                val demoTimetable = timetables.getTimetable(previous)
+                val realAccount = demoAccount.copy(isDemo = false)
+                val realTimetable = demoTimetable.copy(note = "Real account snapshot")
+                koin.get<AcademicSnapshotRepository>().save(
+                    realAccount, "personal_timetable:$previous", Timetable.serializer(), realTimetable,
+                )
+                assertEquals(demoTimetable, timetables.readSaved(demoAccount, previous))
+                timetables.deleteSaved(demoAccount, previous)
+                assertNull(timetables.readSaved(demoAccount, previous))
+                assertEquals(realTimetable, timetables.readSaved(realAccount, previous))
                 assertEquals(semester, academic.enrollment.getCampusCalendar(semester).semester)
                 assertTrue(academic.enrollment.getExemption(semester).items.isNotEmpty())
                 assertTrue(academic.academic.getAcademicAlert().items.isNotEmpty())

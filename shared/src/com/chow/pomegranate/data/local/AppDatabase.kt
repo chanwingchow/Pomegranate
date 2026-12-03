@@ -1,5 +1,6 @@
 package com.chow.pomegranate.data.local
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -15,9 +16,11 @@ import kotlinx.coroutines.IO
         OtpAccountEntity::class,
         UserEntity::class,
         ExtracurricularSessionEntity::class,
+        AcademicSnapshotEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -32,6 +35,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** 返回第二课堂会话 DAO。 */
     abstract fun extracurricularSessionDao(): ExtracurricularSessionDao
+
+    abstract fun academicSnapshotDao(): AcademicSnapshotDao
 }
 
 /** Room 生成的数据库构造器。 */
