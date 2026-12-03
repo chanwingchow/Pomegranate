@@ -120,6 +120,7 @@ private fun CareerTalkList(viewModel: CareerTalkViewModel, compactHeight: Boolea
     val filters: @Composable () -> Unit = {
         CareerTalkFilters(
             state = state,
+            showDivider = !compactHeight,
             onCampusSelected = { campus ->
                 if (campus != state.campus) listState.requestScrollToItem(0)
                 viewModel.selectCampus(campus)
@@ -225,6 +226,7 @@ private fun CareerTalkList(viewModel: CareerTalkViewModel, compactHeight: Boolea
 @Composable
 private fun CareerTalkFilters(
     state: CareerTalkUiState,
+    showDivider: Boolean,
     onCampusSelected: (CareerTalkCampus) -> Unit,
     onStatusSelected: (CareerTalkStatus) -> Unit,
 ) {
@@ -234,6 +236,7 @@ private fun CareerTalkFilters(
             stringResource(Res.string.career_talks_off_campus),
         ),
         selected = state.campus.ordinal,
+        showDivider = showDivider,
         onSelect = { onCampusSelected(CareerTalkCampus.entries[it]) },
     )
     LazyRow(

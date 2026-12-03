@@ -56,7 +56,6 @@ import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomTopAppBar
-import com.chow.pomegranate.ui.component.StudyTopBar
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
@@ -74,15 +73,12 @@ internal fun AcademicQueryScaffold(
 ) {
     val backStack = LocalBackStack.current
     Scaffold(topBar = {
-        StudyTopBar {
-            PomTopAppBar(
-                title = { Text(title) },
-                shadowElevation = 0.dp,
-                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-                actions = actions,
-            )
-            filters()
-        }
+        PomTopAppBar(
+            title = { Text(title) },
+            navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+            actions = actions,
+            footer = filters,
+        )
     }, floatingActionButton = floatingActionButton) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             content()

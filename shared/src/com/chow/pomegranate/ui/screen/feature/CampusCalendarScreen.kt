@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_calendar_unavailable
@@ -68,6 +69,8 @@ import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
+import com.chow.pomegranate.ui.component.PomToolbarSurface
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.utils.runSuspendCatching
@@ -155,28 +158,68 @@ internal fun CampusCalendarScreen() {
         }) { Text(stringResource(Res.string.notice_filter_today)) }
         AcademicRefreshAction { refresh++ }
     }) {
-        Column(Modifier.widthIn(max = 860.dp).fillMaxSize()) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.fillMaxSize()) {
+            CampusCalendarHeader(semester, dates) { selectedSemester = it.toString() }
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = CalendarMaxWidth)
+                    .fillMaxWidth().weight(1f),
             ) {
-                AcademicSemesterChip(semester) { selectedSemester = it.toString() }
-                dates?.let {
-                    Text(
-                        stringResource(Res.string.date_range, it.start, it.endInclusive),
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                when {
+                    dates != null -> CampusCalendarGrid(
+                        dates, refresh, schoolRefreshing, jumpToToday,
+                        onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
+
+                    calendar == null -> LoadingContent()
+                    else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))
                 }
             }
-            when {
-                dates != null -> CampusCalendarGrid(
-                    dates, refresh, schoolRefreshing, jumpToToday,
-                    onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
+        }
+    }
+}
 
-                calendar == null -> LoadingContent()
-                else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))
+private val CalendarMaxWidth = 860.dp
+
+@Composable
+private fun CampusCalendarHeader(
+    semester: Semester,
+    dates: ClosedRange<LocalDate>?,
+    onSemesterSelected: (Semester) -> Unit,
+) {
+    PomToolbarSurface(Modifier.zIndex(1f)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = CalendarMaxWidth).fillMaxWidth()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AcademicSemesterChip(semester, onSelect = onSemesterSelected)
+                    dates?.let {
+                        Text(
+                            stringResource(Res.string.date_range, it.start, it.endInclusive),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                if (dates != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            stringResource(Res.string.public_holiday_legend),
+                            color = MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Text(
+                            stringResource(Res.string.makeup_workday_legend),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                    CalendarWeekHeader()
+                }
             }
         }
     }
@@ -219,27 +262,11 @@ private fun CampusCalendarGrid(
         }
     }
 
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            stringResource(Res.string.public_holiday_legend),
-            color = MaterialTheme.colorScheme.tertiary,
-            style = MaterialTheme.typography.labelMedium
-        )
-        Text(
-            stringResource(Res.string.makeup_workday_legend),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelMedium
-        )
-    }
-    CalendarWeekHeader()
     PomPullToRefreshBox(schoolRefreshing || holidays.refreshing, onRefresh) {
         VerticalCalendar(
             modifier = Modifier.fillMaxSize(),
             state = calendarState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
             // 库负责月份虚拟化和周数据，月初延续在上个月最后一行的日期只渲染一次。
             monthBody = { month, _ ->
                 month.weekDays.forEach { week ->

@@ -329,126 +329,177 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
     }
     Scaffold(
         topBar = {
-            StudyTopBar {
-                PomTopAppBar(
-                    title = {
-                        Text(
-                            if (isSelecting) if (work.running) stringResource(
-                                Res.string.submitting_courses_compact,
-                                work.completed,
-                                work.total
-                            ) else stringResource(
-                                Res.string.selected_course_count,
-                                pending.size
-                            ) else stringResource(Res.string.course_selection)
-                        )
-                    }, shadowElevation = 0.dp,
-                    navigationIcon = { BackIconButton(onClick = { if (isSelecting) finishSelection() else backStack.removeLastOrNull() }) },
-                    actions = {
-                        if (isSelecting) {
-                            TextButton(
-                                enabled = !work.running && batchItems.isNotEmpty(),
-                                onClick = {
-                                    batchItems.forEach { item ->
-                                        if (allSelected || pending.none { it.id == item.id }) workspace.togglePending(
-                                            item,
-                                            drop
-                                        )
-                                    }
-                                }) {
-                                Text(
-                                    if (allSelected) stringResource(Res.string.otp_deselect_all) else stringResource(
-                                        Res.string.otp_select_all
-                                    )
-                                )
-                            }
-                            val pendingCount = stringResource(Res.string.course_count, pending.size)
-                            IconButton(
-                                enabled = pending.isNotEmpty() && !work.running && !work.expired,
-                                onClick = {
-                                    if (drop) backStack.add(
-                                        CourseOperationRoute(
-                                            CourseOperation.Drop,
-                                            "batch",
-                                            pendingCount,
-                                            items = pending,
-                                            ownerKey = work.key
-                                        )
-                                    )
-                                    else if (work.preferenceMode) backStack.add(
-                                        CourseBasketRoute(
-                                            false,
-                                            work.key
-                                        )
-                                    )
-                                    else submitCourseBasket(
-                                        workspace,
-                                        pending,
-                                        feedbackScope,
-                                        snackbar
-                                    )
-                                }) {
-                                Icon(
-                                    if (drop) Icons.Rounded.Delete else Icons.Rounded.Done,
-                                    if (drop) stringResource(Res.string.drop_selected_courses) else if (work.preferenceMode) stringResource(
-                                        Res.string.set_selected_course_preferences
-                                    ) else stringResource(Res.string.register_selected_courses),
-                                    tint = if (drop && pending.isNotEmpty()) MaterialTheme.colorScheme.error else LocalContentColor.current
-                                )
-                            }
-                        } else {
-                            if (batchEnabled) IconButton(
-                                enabled = batchItems.isNotEmpty() && !work.running,
-                                onClick = { beginSelection() }) {
-                                Icon(
-                                    Icons.Rounded.Checklist,
-                                    if (drop) stringResource(Res.string.select_courses_to_drop) else stringResource(
-                                        Res.string.select_courses_to_register
-                                    )
-                                )
-                            }
-                            current?.let { value ->
-                                val instructions = StudySection(
-                                    "", fields(
-                                        stringResource(Res.string.registration_round) to value.overview.entrance.name,
-                                        stringResource(Res.string.semester) to value.overview.entrance.semester.toString(),
-                                        stringResource(Res.string.registration_open_time) to stringResource(
-                                            Res.string.date_range,
-                                            value.overview.entrance.startTime,
-                                            value.overview.entrance.endTime
-                                        ),
-                                        stringResource(Res.string.important_notes) to value.overview.credits.note
-                                    )
-                                )
-                                IconButton(onClick = {
-                                    backStack.add(
-                                        CourseInstructionsRoute(
-                                            instructions
-                                        )
-                                    )
-                                }) {
-                                    Icon(
-                                        Icons.Outlined.Info,
-                                        stringResource(Res.string.registration_instructions)
+            PomTopAppBar(
+                title = {
+                    Text(
+                        if (isSelecting) if (work.running) stringResource(
+                            Res.string.submitting_courses_compact,
+                            work.completed,
+                            work.total
+                        ) else stringResource(
+                            Res.string.selected_course_count,
+                            pending.size
+                        ) else stringResource(Res.string.course_selection)
+                    )
+                },
+                navigationIcon = { BackIconButton(onClick = { if (isSelecting) finishSelection() else backStack.removeLastOrNull() }) },
+                actions = {
+                    if (isSelecting) {
+                        TextButton(
+                            enabled = !work.running && batchItems.isNotEmpty(),
+                            onClick = {
+                                batchItems.forEach { item ->
+                                    if (allSelected || pending.none { it.id == item.id }) workspace.togglePending(
+                                        item,
+                                        drop
                                     )
                                 }
-                            }
-                            IconButton(onClick = viewModel::refresh) {
+                            }) {
+                            Text(
+                                if (allSelected) stringResource(Res.string.otp_deselect_all) else stringResource(
+                                    Res.string.otp_select_all
+                                )
+                            )
+                        }
+                        val pendingCount = stringResource(Res.string.course_count, pending.size)
+                        IconButton(
+                            enabled = pending.isNotEmpty() && !work.running && !work.expired,
+                            onClick = {
+                                if (drop) backStack.add(
+                                    CourseOperationRoute(
+                                        CourseOperation.Drop,
+                                        "batch",
+                                        pendingCount,
+                                        items = pending,
+                                        ownerKey = work.key
+                                    )
+                                )
+                                else if (work.preferenceMode) backStack.add(
+                                    CourseBasketRoute(
+                                        false,
+                                        work.key
+                                    )
+                                )
+                                else submitCourseBasket(
+                                    workspace,
+                                    pending,
+                                    feedbackScope,
+                                    snackbar
+                                )
+                            }) {
+                            Icon(
+                                if (drop) Icons.Rounded.Delete else Icons.Rounded.Done,
+                                if (drop) stringResource(Res.string.drop_selected_courses) else if (work.preferenceMode) stringResource(
+                                    Res.string.set_selected_course_preferences
+                                ) else stringResource(Res.string.register_selected_courses),
+                                tint = if (drop && pending.isNotEmpty()) MaterialTheme.colorScheme.error else LocalContentColor.current
+                            )
+                        }
+                    } else {
+                        if (batchEnabled) IconButton(
+                            enabled = batchItems.isNotEmpty() && !work.running,
+                            onClick = { beginSelection() }) {
+                            Icon(
+                                Icons.Rounded.Checklist,
+                                if (drop) stringResource(Res.string.select_courses_to_drop) else stringResource(
+                                    Res.string.select_courses_to_register
+                                )
+                            )
+                        }
+                        current?.let { value ->
+                            val instructions = StudySection(
+                                "", fields(
+                                    stringResource(Res.string.registration_round) to value.overview.entrance.name,
+                                    stringResource(Res.string.semester) to value.overview.entrance.semester.toString(),
+                                    stringResource(Res.string.registration_open_time) to stringResource(
+                                        Res.string.date_range,
+                                        value.overview.entrance.startTime,
+                                        value.overview.entrance.endTime
+                                    ),
+                                    stringResource(Res.string.important_notes) to value.overview.credits.note
+                                )
+                            )
+                            IconButton(onClick = {
+                                backStack.add(
+                                    CourseInstructionsRoute(
+                                        instructions
+                                    )
+                                )
+                            }) {
                                 Icon(
-                                    Icons.Rounded.Refresh,
-                                    stringResource(Res.string.refresh)
+                                    Icons.Outlined.Info,
+                                    stringResource(Res.string.registration_instructions)
                                 )
                             }
                         }
-                    })
-                if (current != null) {
-                    StudyTabs(
-                        CourseSelectionTab.entries.map { stringResource(it.label) },
-                        pager.currentPage,
-                        scrollable = true
-                    ) { index -> fallbackScope.launch { pager.animateScrollToPage(index) } }
-                }
-            }
+                        IconButton(onClick = viewModel::refresh) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                stringResource(Res.string.refresh)
+                            )
+                        }
+                    }
+                },
+                footer = {
+                    if (current != null) {
+                        StudyTabs(
+                            CourseSelectionTab.entries.map { stringResource(it.label) },
+                            pager.currentPage,
+                            scrollable = true,
+                            showDivider = tab == CourseSelectionTab.Select || tab == CourseSelectionTab.Favorites ||
+                                tab == CourseSelectionTab.Selected,
+                        ) { index -> fallbackScope.launch { pager.animateScrollToPage(index) } }
+                        if (tab == CourseSelectionTab.Select) {
+                            Column(
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    StudySearch(
+                                        query,
+                                        { query = it; searchGridState.requestScrollToItem(0) },
+                                        stringResource(Res.string.search_course_or_instructor),
+                                        Modifier.weight(1f)
+                                    )
+                                    FilledTonalIconButton(onClick = {
+                                        backStack.add(
+                                            CourseFiltersRoute(current.category, current.filters)
+                                        )
+                                    }) {
+                                        Icon(
+                                            Icons.Rounded.Tune,
+                                            stringResource(Res.string.filter_courses)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "${stringResource(current.category.label)} · ${
+                                        current.filters.summary(
+                                            current.category
+                                        )
+                                    }", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (tab == CourseSelectionTab.Favorites) StudySearch(
+                            favoriteQuery,
+                            { favoriteQuery = it; favoriteGridState.requestScrollToItem(0) },
+                            stringResource(Res.string.search_favorite_courses),
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+                        )
+                        if (tab == CourseSelectionTab.Selected) StudySearch(
+                            dropQuery,
+                            { dropQuery = it; selectedGridState.requestScrollToItem(0) },
+                            stringResource(Res.string.search_registered_courses),
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+                        )
+                    }
+                },
+            )
         },
         floatingActionButton = { if (tab != CourseSelectionTab.Timetable) BackToTopButton(gridState) }) { padding ->
         PomPullToRefreshBox(
@@ -486,54 +537,6 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                         CourseSelectionTab.Select -> searchGridState; CourseSelectionTab.Selected -> selectedGridState; else -> favoriteGridState
                     }
                     Column(Modifier.fillMaxSize()) {
-                        if (tab == CourseSelectionTab.Select) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    StudySearch(
-                                        query,
-                                        { query = it; searchGridState.requestScrollToItem(0) },
-                                        stringResource(Res.string.search_course_or_instructor),
-                                        Modifier.weight(1f)
-                                    )
-                                    FilledTonalIconButton(onClick = {
-                                        backStack.add(
-                                            CourseFiltersRoute(value.category, value.filters)
-                                        )
-                                    }) {
-                                        Icon(
-                                            Icons.Rounded.Tune,
-                                            stringResource(Res.string.filter_courses)
-                                        )
-                                    }
-                                }
-                                Text(
-                                    "${stringResource(value.category.label)} · ${
-                                        value.filters.summary(
-                                            value.category
-                                        )
-                                    }", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        if (tab == CourseSelectionTab.Favorites) StudySearch(
-                            favoriteQuery,
-                            { favoriteQuery = it; favoriteGridState.requestScrollToItem(0) },
-                            stringResource(Res.string.search_favorite_courses),
-                            Modifier.padding(16.dp)
-                        )
-                        if (tab == CourseSelectionTab.Selected) StudySearch(
-                            dropQuery,
-                            { dropQuery = it; selectedGridState.requestScrollToItem(0) },
-                            stringResource(Res.string.search_registered_courses),
-                            Modifier.padding(16.dp)
-                        )
                         if (tab == CourseSelectionTab.Timetable) {
                             CourseSelectionTimetableContent(
                                 value,
@@ -610,7 +613,7 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = 0.dp,
+                                        top = ToolbarContentSpacing,
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),

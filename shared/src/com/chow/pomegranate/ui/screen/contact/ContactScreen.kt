@@ -57,6 +57,8 @@ import com.chow.pomegranate.ui.component.ExpressiveActionCard
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
+import com.chow.pomegranate.ui.component.StudyTabs
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.theme.DEFAULT_PRIMARY_COLOR
 import com.materialkolor.DynamicMaterialExpressiveTheme
@@ -104,18 +106,16 @@ private fun ContactContent(modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier,
         topBar = {
-            com.chow.pomegranate.ui.component.StudyTopBar {
-                PomTopAppBar(
-                    title = { Text(stringResource(Res.string.emergency_contact)) },
-                    shadowElevation = 0.dp,
-                    navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-                )
-                com.chow.pomegranate.ui.component.StudyTabs(
-                    campuses.map { stringResource(if (it == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan) },
-                    pager.currentPage,
-                ) { index -> scope.launch { pager.animateScrollToPage(index) } }
-
-            }
+            PomTopAppBar(
+                title = { Text(stringResource(Res.string.emergency_contact)) },
+                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+                footer = {
+                    StudyTabs(
+                        campuses.map { stringResource(if (it == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan) },
+                        pager.currentPage,
+                    ) { index -> scope.launch { pager.animateScrollToPage(index) } }
+                },
+            )
         },
         floatingActionButton = { BackToTopButton(grids[pager.currentPage]) },
     ) { innerPadding ->
@@ -135,7 +135,7 @@ private fun ContactContent(modifier: Modifier = Modifier) {
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 16.dp,
+                        top = ToolbarContentSpacing,
                         bottom = 16.dp + innerPadding.calculateBottomPadding()
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

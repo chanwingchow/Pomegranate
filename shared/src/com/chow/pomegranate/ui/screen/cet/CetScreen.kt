@@ -79,35 +79,35 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
         if (pager.currentPage == 1 && (state as? CetUiState.Success)?.pdfUiState == CetUiState.CetPdfUiState.Idle) viewModel.getCetExamPdf()
     }
     Scaffold(topBar = {
-        StudyTopBar {
-            PomTopAppBar(
-                title = { Text(stringResource(Res.string.cet)) },
-                shadowElevation = 0.dp,
-                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-                actions = {
-                    (state as? CetUiState.Success)?.exam?.note?.takeIf { it.isNotBlank() }
-                        ?.let { note ->
-                            IconButton(onClick = { backStack.add(CetNoteRoute(note)) }) {
-                                Icon(
-                                    Icons.Outlined.Info,
-                                    stringResource(Res.string.exam_reminders)
-                                )
-                            }
+        PomTopAppBar(
+            title = { Text(stringResource(Res.string.cet)) },
+            navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+            actions = {
+                (state as? CetUiState.Success)?.exam?.note?.takeIf { it.isNotBlank() }
+                    ?.let { note ->
+                        IconButton(onClick = { backStack.add(CetNoteRoute(note)) }) {
+                            Icon(
+                                Icons.Outlined.Info,
+                                stringResource(Res.string.exam_reminders)
+                            )
                         }
-                    IconButton(onClick = viewModel::getCetExam) {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            stringResource(Res.string.refresh)
-                        )
                     }
-                })
-            StudyTabs(
-                listOf(
-                    stringResource(Res.string.exam_schedule),
-                    stringResource(Res.string.original_notice)
-                ), pager.currentPage
-            ) { index -> scope.launch { pager.animateScrollToPage(index) } }
-        }
+                IconButton(onClick = viewModel::getCetExam) {
+                    Icon(
+                        Icons.Rounded.Refresh,
+                        stringResource(Res.string.refresh)
+                    )
+                }
+            },
+            footer = {
+                StudyTabs(
+                    listOf(
+                        stringResource(Res.string.exam_schedule),
+                        stringResource(Res.string.original_notice)
+                    ), pager.currentPage
+                ) { index -> scope.launch { pager.animateScrollToPage(index) } }
+            },
+        )
     }, floatingActionButton = {
         if (pager.currentPage == 0) BackToTopButton(gridState)
         else (state as? CetUiState.Success)?.let { current ->
@@ -167,7 +167,7 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = 16.dp,
+                                top = ToolbarContentSpacing,
                                 bottom = 16.dp + padding.calculateBottomPadding()
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

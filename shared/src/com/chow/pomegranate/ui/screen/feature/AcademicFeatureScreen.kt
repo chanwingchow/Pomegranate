@@ -330,48 +330,40 @@ private fun StudyCatalogScreen(
         AcademicFeature.AcademicProgress -> Icons.AutoMirrored.Rounded.TrendingUp
         else -> Icons.Rounded.Groups
     }
+    val showSearch = feature != AcademicFeature.AcademicProgress && feature != AcademicFeature.Extracurricular
     Scaffold(topBar = {
-        StudyTopBar {
-            PomTopAppBar(
-                title = { Text(title) },
-                shadowElevation = 0.dp,
-                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-                actions = {
-                    if (feature == AcademicFeature.CourseTimetable) {
-                        IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) {
-                            Icon(
-                                Icons.Rounded.CalendarMonth,
-                                stringResource(Res.string.switch_semester)
-                            )
-                        }
-                        IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) {
-                            Icon(
-                                Icons.Rounded.Storage,
-                                stringResource(Res.string.manage_local_timetables)
-                            )
-                        }
+        PomTopAppBar(
+            title = { Text(title) },
+            navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+            actions = {
+                if (feature == AcademicFeature.CourseTimetable) {
+                    IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString())) }) {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            stringResource(Res.string.switch_semester)
+                        )
                     }
-                    AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
-                })
-            if (labels.size > 1) {
-                StudyTabs(
-                    labels,
-                    pager.currentPage,
-                    scrollable = feature == AcademicFeature.AcademicPlan || feature == AcademicFeature.Extracurricular
-                ) { i ->
-                    scope.launch { pager.animateScrollToPage(i) }
+                    IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) {
+                        Icon(
+                            Icons.Rounded.Storage,
+                            stringResource(Res.string.manage_local_timetables)
+                        )
+                    }
                 }
-            }
-        }
-    }, floatingActionButton = { gridState?.let { BackToTopButton(it) } }) { padding ->
-        PomPullToRefreshBox(
-            state.refreshing && !isMyEventsPage,
-            viewModel::refresh,
-            contentPadding = padding,
-            enabled = state.catalog != null && !isMyEventsPage
-        ) {
-            Column(Modifier.fillMaxSize().padding(padding.withoutBottom())) {
-                if (feature != AcademicFeature.AcademicProgress && feature != AcademicFeature.Extracurricular) {
+                AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
+            },
+            footer = {
+                if (labels.size > 1) {
+                    StudyTabs(
+                        labels,
+                        pager.currentPage,
+                        scrollable = feature == AcademicFeature.AcademicPlan || feature == AcademicFeature.Extracurricular,
+                        showDivider = showSearch,
+                    ) { i ->
+                        scope.launch { pager.animateScrollToPage(i) }
+                    }
+                }
+                if (showSearch) {
                     StudySearch(
                         query, {
                             query = it
@@ -388,7 +380,7 @@ private fun StudyCatalogScreen(
                             start = 16.dp,
                             top = 16.dp,
                             end = 16.dp,
-                            bottom = if (feature == AcademicFeature.CourseTimetable) 8.dp else 16.dp
+                            bottom = 8.dp
                         )
                     )
                 }
@@ -403,7 +395,7 @@ private fun StudyCatalogScreen(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
@@ -456,6 +448,16 @@ private fun StudyCatalogScreen(
                         }
                     }
                 }
+            },
+        )
+    }, floatingActionButton = { gridState?.let { BackToTopButton(it) } }) { padding ->
+        PomPullToRefreshBox(
+            state.refreshing && !isMyEventsPage,
+            viewModel::refresh,
+            contentPadding = padding,
+            enabled = state.catalog != null && !isMyEventsPage
+        ) {
+            Column(Modifier.fillMaxSize().padding(padding.withoutBottom())) {
                 HorizontalPager(
                     pager,
                     Modifier.weight(1f).fillMaxWidth(),
@@ -532,11 +534,7 @@ private fun StudyCatalogScreen(
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = if (feature in listOf(
-                                                AcademicFeature.AcademicProgress,
-                                                AcademicFeature.Extracurricular
-                                            )
-                                        ) 16.dp else 0.dp,
+                                        top = ToolbarContentSpacing,
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),

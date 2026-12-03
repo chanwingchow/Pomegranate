@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -114,7 +114,7 @@ private fun AcademicProgramContent(
                 },
                 actions = {
                     // 刷新
-                    FilledTonalIconButton(
+                    IconButton(
                         onClick = { viewModel?.refresh() },
                     ) {
                         Icon(

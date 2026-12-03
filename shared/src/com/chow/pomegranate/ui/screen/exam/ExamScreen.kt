@@ -62,47 +62,47 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
     val layoutDirection = LocalLayoutDirection.current
     Scaffold(
         topBar = {
-            StudyTopBar {
-                PomTopAppBar(
-                    title = { Text(stringResource(Res.string.exam_schedule)) },
-                    shadowElevation = 0.dp,
-                    navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-                    actions = {
-                        IconButton(onClick = viewModel::refresh) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                stringResource(Res.string.refresh)
-                            )
-                        }
-                    })
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(3) { index ->
-                        FilterChip(
-                            selected = filter == index,
-                            onClick = { filter = index },
-                            label = {
-                                Text(
-                                    listOf(
-                                        stringResource(Res.string.notice_filter_all),
-                                        stringResource(Res.string.exam_upcoming),
-                                        stringResource(Res.string.ended)
-                                    )[index]
-                                )
-                            },
-                            leadingIcon = if (filter == index) ({
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    null,
-                                    Modifier.size(18.dp)
-                                )
-                            }) else null,
+            PomTopAppBar(
+                title = { Text(stringResource(Res.string.exam_schedule)) },
+                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
+                actions = {
+                    IconButton(onClick = viewModel::refresh) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            stringResource(Res.string.refresh)
                         )
                     }
-                }
-            }
+                },
+                footer = {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(3) { index ->
+                            FilterChip(
+                                selected = filter == index,
+                                onClick = { filter = index },
+                                label = {
+                                    Text(
+                                        listOf(
+                                            stringResource(Res.string.notice_filter_all),
+                                            stringResource(Res.string.exam_upcoming),
+                                            stringResource(Res.string.ended)
+                                        )[index]
+                                    )
+                                },
+                                leadingIcon = if (filter == index) ({
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        null,
+                                        Modifier.size(18.dp)
+                                    )
+                                }) else null,
+                            )
+                        }
+                    }
+                },
+            )
         },
         floatingActionButton = { BackToTopButton(gridState) }) { padding ->
         PomPullToRefreshBox(
@@ -160,8 +160,8 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                             state = gridState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
-                                top = 16.dp,
                                 end = 16.dp,
+                                top = ToolbarContentSpacing,
                                 bottom = 16.dp + padding.calculateBottomPadding()
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

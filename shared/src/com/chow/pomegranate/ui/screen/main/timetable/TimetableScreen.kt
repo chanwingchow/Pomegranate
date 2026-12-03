@@ -378,7 +378,7 @@ private fun TimetableHeader(
         }
     }
     if (compact) {
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+        PomToolbarSurface {
             Row(
                 Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
                     .height(if (height < 480.dp) 48.dp else 56.dp)
@@ -435,7 +435,7 @@ private fun TimetableHeader(
                 options()
             }
         }
-    } else Column {
+    } else {
         PomTopAppBar(title = {
             TextButton(onClick = onPickWeek, contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Text(
@@ -443,7 +443,8 @@ private fun TimetableHeader(
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1
                 )
-                Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.ExpandMore, null)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Rounded.ExpandMore, null)
             }
         }, actions = {
             if (showReturn) TextButton(onClick = onReturnToday) {
@@ -460,27 +461,28 @@ private fun TimetableHeader(
                 )
             }
             options()
+        }, footer = {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IconButton(onClick = onPrevious, enabled = canGoPrevious) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week)
+                    )
+                }
+                IconButton(onClick = onNext, enabled = canGoNext) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                ViewModeToggle(dayView, onDayView, narrow, compact)
+            }
         })
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = onPrevious, enabled = canGoPrevious) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    if (dayView) stringResource(Res.string.previous_day) else stringResource(Res.string.previous_week)
-                )
-            }
-            IconButton(onClick = onNext, enabled = canGoNext) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    if (dayView) stringResource(Res.string.next_day) else stringResource(Res.string.next_week)
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            ViewModeToggle(dayView, onDayView, narrow, compact)
-        }
     }
 }
 

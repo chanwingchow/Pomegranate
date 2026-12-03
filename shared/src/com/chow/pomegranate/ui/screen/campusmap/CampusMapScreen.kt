@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -61,7 +60,7 @@ import com.chow.pomegranate.ui.component.PomSearchBar
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.StudyTextLink
-import com.chow.pomegranate.ui.component.StudyTopBar
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.coroutines.CancellationException
@@ -148,12 +147,12 @@ private fun CampusMapScreen(route: CampusMapRoute) {
 }
 
 @Composable
-private fun CampusMapTopBar(shadowElevation: Dp = 1.dp) {
+private fun CampusMapTopBar(footer: @Composable ColumnScope.() -> Unit = {}) {
     val backStack = LocalBackStack.current
     PomTopAppBar(
         title = { Text(stringResource(Res.string.campus_map)) },
         navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-        shadowElevation = shadowElevation,
+        footer = footer,
     )
 }
 
@@ -224,8 +223,7 @@ private fun CampusMapContent(
 
     val campuses = Campus.entries
     Scaffold(topBar = {
-        StudyTopBar {
-            CampusMapTopBar(shadowElevation = 0.dp)
+        CampusMapTopBar {
             StudyTabs(campuses.map { campusMapCampusText(it) }, campuses.indexOf(campus)) { index ->
                 val option = campuses[index]
                 if (campus != option || searchBothCampuses) {
@@ -336,7 +334,8 @@ private fun CampusMapBody(
             val panelWidth = (maxWidth * .35f).coerceIn(200.dp, 340.dp)
             val wrapFilters = maxHeight >= 360.dp
             Row(
-                modifier = Modifier.widthIn(max = 1440.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.widthIn(max = 1440.dp).fillMaxSize()
+                    .padding(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
@@ -365,7 +364,7 @@ private fun CampusMapBody(
             }
         } else {
             val stackSummary = maxWidth < 380.dp && LocalDensity.current.fontScale > 1.2f
-            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 6.dp)) {
                 search()
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     Column(Modifier.fillMaxSize()) {

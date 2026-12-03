@@ -83,6 +83,7 @@ import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import kotlinx.serialization.Serializable
@@ -191,10 +192,9 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
                             1f
                         )
                     ),
-                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp)
-                        .fillMaxSize(),
+                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize(),
                     state = gridState,
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

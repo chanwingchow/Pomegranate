@@ -1,19 +1,12 @@
 package com.chow.pomegranate.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,7 +29,6 @@ import org.jetbrains.compose.resources.stringResource
  * @param actions 右侧操作
  * @param shadowElevation 容器阴影
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PomSearchTopBar(
     title: @Composable () -> Unit,
@@ -45,35 +37,25 @@ fun PomSearchTopBar(
     footer: (@Composable () -> Unit)? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    shadowElevation: Dp = 1.dp,
+    shadowElevation: Dp = ToolbarShadowElevation,
 ) {
-    Surface(
+    PomTopAppBar(
+        title = title,
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
+        navigationIcon = navigationIcon,
+        actions = actions,
         shadowElevation = shadowElevation,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TopAppBar(
-                title = title,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            )
-
+        footer = {
             if (searchBar != null) {
+                Spacer(Modifier.height(4.dp))
                 searchBar()
             }
-
             if (footer != null) {
+                Spacer(Modifier.height(4.dp))
                 footer()
             }
-        }
-    }
+        },
+    )
 }
 
 @Preview

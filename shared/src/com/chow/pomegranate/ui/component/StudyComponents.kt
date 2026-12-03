@@ -1,6 +1,7 @@
 package com.chow.pomegranate.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -292,22 +295,11 @@ fun StudySearch(
 }
 
 @Composable
-fun StudyTopBar(content: @Composable ColumnScope.() -> Unit) {
-    // 导航与 Tab 共用一层投影，避免 Tab 的上边缘再画一道阴影。
-    Surface(
-        Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
-    ) {
-        Column(content = content)
-    }
-}
-
-@Composable
 fun StudyTabs(
     labels: List<String>,
     selected: Int,
     scrollable: Boolean = false,
+    showDivider: Boolean = false,
     onSelect: (Int) -> Unit
 ) {
     val tabs: @Composable () -> Unit = {
@@ -319,30 +311,40 @@ fun StudyTabs(
                 text = { Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1) })
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val textMeasurer = rememberTextMeasurer()
-        val density = LocalDensity.current
-        val style = MaterialTheme.typography.titleSmall
-        val tabWidth = minOf(maxWidth, 560.dp) / labels.size.coerceAtLeast(1)
-        val shouldScroll = scrollable || labels.any { label ->
-            val labelWidth = textMeasurer.measure(label, style = style, maxLines = 1).size.width
-            with(density) { labelWidth.toDp() + 32.dp > tabWidth }
+    Column {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val style = MaterialTheme.typography.titleSmall
+            val tabWidth = minOf(maxWidth, 560.dp) / labels.size.coerceAtLeast(1)
+            val shouldScroll = scrollable || labels.any { label ->
+                val labelWidth = textMeasurer.measure(label, style = style, maxLines = 1).size.width
+                with(density) { labelWidth.toDp() + 32.dp > tabWidth }
+            }
+            if (shouldScroll) PrimaryScrollableTabRow(
+                selectedTabIndex = selected,
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                edgePadding = 16.dp,
+                divider = {},
+                tabs = tabs
+            )
+            else PrimaryTabRow(
+                selectedTabIndex = selected,
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                divider = {},
+                tabs = tabs
+            )
         }
-        if (shouldScroll) PrimaryScrollableTabRow(
-            selectedTabIndex = selected,
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            edgePadding = 16.dp,
-            divider = {},
-            tabs = tabs
-        )
-        else PrimaryTabRow(
-            selectedTabIndex = selected,
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            divider = {},
-            tabs = tabs
-        )
+        if (showDivider) {
+            val shadowColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .38f)
+            Spacer(
+                Modifier.fillMaxWidth().height(3.dp).background(
+                    Brush.verticalGradient(listOf(shadowColor, Color.Transparent))
+                )
+            )
+        }
     }
 }
 

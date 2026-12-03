@@ -43,6 +43,7 @@ import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.StudyRecordCard
 import com.chow.pomegranate.ui.component.openAdaptiveStudyDetail
 import com.chow.pomegranate.ui.component.studyDetailRoute
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -124,7 +125,7 @@ internal fun MyEventsContent(
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = 8.dp,
+                                top = ToolbarContentSpacing,
                                 bottom = 16.dp + bottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

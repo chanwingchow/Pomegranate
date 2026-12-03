@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.OpenInBrowser
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -184,7 +184,7 @@ private fun NoticeDetailScreen(
                 },
                 actions = {
                     // 在浏览器打开
-                    FilledTonalIconButton(
+                    IconButton(
                         onClick = { openLink(notice.urlString) },
                     ) {
                         Icon(

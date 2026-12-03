@@ -198,69 +198,70 @@ internal fun ClassroomRulesScreen(viewModel: ClassroomRulesViewModel = koinViewM
         onBackCompleted = handleBack,
     )
     Scaffold(topBar = {
-        StudyTopBar {
-            PomTopAppBar(
-                title = {
-                    Text(
-                        if (isSelecting) stringResource(
-                            Res.string.selected_count,
-                            selectedIds.size
-                        ) else stringResource(Res.string.name_replacements)
-                    )
-                }, shadowElevation = 0.dp,
-                navigationIcon = { BackIconButton(onClick = handleBack) },
-                actions = {
-                    if (isSelecting) {
-                        TextButton(onClick = {
-                            selectedIds = if (allSelected) emptySet() else ruleIds
-                        }) {
-                            Text(
-                                if (allSelected) stringResource(Res.string.otp_deselect_all) else stringResource(
-                                    Res.string.otp_select_all
-                                )
-                            )
-                        }
-                        IconButton(
-                            enabled = selectedIds.isNotEmpty() && !busy,
-                            onClick = {
-                                stack.add(ClassroomRuleDeleteRoute(customRules.filter { it.id in selectedIds }
-                                    .map { it.id }))
-                            }) {
-                            Icon(
-                                Icons.Rounded.Delete,
-                                stringResource(Res.string.delete_selected_rules),
-                                tint = if (selectedIds.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        IconButton(
-                            onClick = { isSelecting = true },
-                            enabled = customRules.isNotEmpty()
-                        ) {
-                            Icon(
-                                Icons.Rounded.Checklist,
-                                stringResource(Res.string.select_multiple_rules)
-                            )
-                        }
-                        IconButton(onClick = add) {
-                            Icon(
-                                Icons.Rounded.Add,
-                                stringResource(Res.string.add_replacement_rule)
-                            )
-                        }
-                    }
-                })
-            StudyTabs(NameReplacementTarget.entries.map {
-                stringResource(
-                    when (it) {
-                        NameReplacementTarget.Classroom -> Res.string.classroom
-                        NameReplacementTarget.Course -> Res.string.course_name
-                    }
+        PomTopAppBar(
+            title = {
+                Text(
+                    if (isSelecting) stringResource(
+                        Res.string.selected_count,
+                        selectedIds.size
+                    ) else stringResource(Res.string.name_replacements)
                 )
-            }, targetIndex) {
-                targetIndex = it; isSelecting = false; selectedIds = emptySet()
-            }
-        }
+            },
+            navigationIcon = { BackIconButton(onClick = handleBack) },
+            actions = {
+                if (isSelecting) {
+                    TextButton(onClick = {
+                        selectedIds = if (allSelected) emptySet() else ruleIds
+                    }) {
+                        Text(
+                            if (allSelected) stringResource(Res.string.otp_deselect_all) else stringResource(
+                                Res.string.otp_select_all
+                            )
+                        )
+                    }
+                    IconButton(
+                        enabled = selectedIds.isNotEmpty() && !busy,
+                        onClick = {
+                            stack.add(ClassroomRuleDeleteRoute(customRules.filter { it.id in selectedIds }
+                                .map { it.id }))
+                        }) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            stringResource(Res.string.delete_selected_rules),
+                            tint = if (selectedIds.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = { isSelecting = true },
+                        enabled = customRules.isNotEmpty()
+                    ) {
+                        Icon(
+                            Icons.Rounded.Checklist,
+                            stringResource(Res.string.select_multiple_rules)
+                        )
+                    }
+                    IconButton(onClick = add) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            stringResource(Res.string.add_replacement_rule)
+                        )
+                    }
+                }
+            },
+            footer = {
+                StudyTabs(NameReplacementTarget.entries.map {
+                    stringResource(
+                        when (it) {
+                            NameReplacementTarget.Classroom -> Res.string.classroom
+                            NameReplacementTarget.Course -> Res.string.course_name
+                        }
+                    )
+                }, targetIndex) {
+                    targetIndex = it; isSelecting = false; selectedIds = emptySet()
+                }
+            },
+        )
     }, floatingActionButton = { BackToTopButton(list) }) { padding ->
         // Keep the scrolling viewport behind the navigation bar; only the last item needs its inset.
         Box(
@@ -273,7 +274,8 @@ internal fun ClassroomRulesScreen(viewModel: ClassroomRulesViewModel = koinViewM
             LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), state = list,
                 contentPadding = PaddingValues(
-                    start = 20.dp, top = 20.dp, end = 20.dp,
+                    start = 20.dp, end = 20.dp,
+                    top = ToolbarContentSpacing,
                     bottom = 20.dp + padding.calculateBottomPadding()
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

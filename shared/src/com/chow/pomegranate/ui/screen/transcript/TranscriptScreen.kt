@@ -75,6 +75,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
     val content = state as? TranscriptUiState.Content
     val visibleResult = if (pager.currentPage == 0) content?.course else content?.level
     val overview = content?.course?.getOrNull()?.overview
+    val courseItems = content?.course?.getOrNull()?.items.orEmpty()
     fun dismissDetail() {
         if (backStack.lastOrNull() is TranscriptDetailRoute) backStack.removeLastOrNull()
     }
@@ -85,32 +86,114 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
         settledTab = pager.settledPage
     }
     Scaffold(topBar = {
-        StudyTopBar {
-            PomTopAppBar(
-                title = { Text(stringResource(Res.string.score)) },
-                shadowElevation = 0.dp,
-                navigationIcon = { BackIconButton(onClick = { dismissDetail(); backStack.removeLastOrNull() }) },
-                actions = {
-                    if (pager.currentPage == 0 && overview != null) IconButton(
-                        onClick = { backStack.add(TranscriptOverviewRoute(overview)) }
-                    ) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
-                    IconButton(onClick = viewModel::refresh) {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            stringResource(Res.string.refresh)
+        PomTopAppBar(
+            title = { Text(stringResource(Res.string.score)) },
+            navigationIcon = { BackIconButton(onClick = { dismissDetail(); backStack.removeLastOrNull() }) },
+            actions = {
+                if (pager.currentPage == 0 && overview != null) IconButton(
+                    onClick = { backStack.add(TranscriptOverviewRoute(overview)) }
+                ) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
+                IconButton(onClick = viewModel::refresh) {
+                    Icon(
+                        Icons.Rounded.Refresh,
+                        stringResource(Res.string.refresh)
+                    )
+                }
+            },
+            footer = {
+                StudyTabs(
+                    listOf(
+                        stringResource(Res.string.course_transcript),
+                        stringResource(Res.string.level_transcript)
+                    ),
+                    pager.currentPage,
+                    showDivider = visibleResult?.isSuccess == true,
+                ) { index ->
+                    dismissDetail()
+                    scope.launch { pager.animateScrollToPage(index) }
+                }
+                if (visibleResult?.isSuccess == true) key(pager.currentPage) {
+                    val page = pager.currentPage
+                    Column(
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StudySearch(
+                            if (page == 0) filters.courseKeyword else filters.levelKeyword,
+                            {
+                                if (page == 0) {
+                                    viewModel.submitCourseKeyword(it); courseGrid.requestScrollToItem(
+                                        0
+                                    ); dismissDetail()
+                                } else {
+                                    viewModel.submitLevelKeyword(it); levelGrid.requestScrollToItem(
+                                        0
+                                    ); dismissDetail()
+                                }
+                            },
+                            if (page == 0) stringResource(Res.string.search_course_or_course_code) else stringResource(
+                                Res.string.search_exam_name
+                            )
                         )
+                        if (page == 0) FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box {
+                                AssistChip(
+                                    onClick = { termMenu = true },
+                                    label = {
+                                        Text(
+                                            filters.semester
+                                                ?: stringResource(Res.string.all_semesters)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.ExpandMore,
+                                            null,
+                                            Modifier.size(18.dp)
+                                        )
+                                    })
+                                DropdownMenu(
+                                    termMenu,
+                                    onDismissRequest = { termMenu = false }) {
+                                    val select: (String?) -> Unit = { term ->
+                                        viewModel.selectSemester(term); termMenu =
+                                        false; courseGrid.requestScrollToItem(0); dismissDetail()
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.all_semesters)) },
+                                        onClick = { select(null) })
+                                    courseItems.map { it.semester }
+                                        .distinct().sortedDescending().forEach { term ->
+                                            DropdownMenuItem(
+                                                text = { Text(term.toString()) },
+                                                onClick = { select(term.toString()) })
+                                        }
+                                }
+                            }
+                            FilterChip(
+                                selected = filters.failedOnly,
+                                onClick = {
+                                    viewModel.showFailedOnly(!filters.failedOnly); courseGrid.requestScrollToItem(
+                                    0
+                                ); dismissDetail()
+                                },
+                                label = { Text(stringResource(Res.string.failed_courses)) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (filters.failedOnly) Icons.Rounded.Check else Icons.Rounded.FilterAlt,
+                                        null,
+                                        Modifier.size(18.dp)
+                                    )
+                                })
+                        }
                     }
-                })
-            StudyTabs(
-                listOf(
-                    stringResource(Res.string.course_transcript),
-                    stringResource(Res.string.level_transcript)
-                ), pager.currentPage
-            ) { index ->
-                dismissDetail()
-                scope.launch { pager.animateScrollToPage(index) }
-            }
-        }
+                }
+            },
+        )
     }, floatingActionButton = {
         if (visibleResult?.isSuccess == true) BackToTopButton(grid)
     }) { padding ->
@@ -129,7 +212,6 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 }, contentPadding = padding)
 
                 is TranscriptUiState.Content -> {
-                    val courseItems = current.course?.getOrNull()?.items.orEmpty()
                     val levelItems = current.level?.getOrNull()?.items.orEmpty()
                     val groups = remember(
                         courseItems,
@@ -172,84 +254,6 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                             return@HorizontalPager
                         }
                         Column(Modifier.fillMaxSize()) {
-                            // 留白归固定区域，列表滚动时保持与输入框/筛选的距离。
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                StudySearch(
-                                    if (page == 0) filters.courseKeyword else filters.levelKeyword,
-                                    {
-                                        if (page == 0) {
-                                            viewModel.submitCourseKeyword(it); courseGrid.requestScrollToItem(
-                                                0
-                                            ); dismissDetail()
-                                        } else {
-                                            viewModel.submitLevelKeyword(it); levelGrid.requestScrollToItem(
-                                                0
-                                            ); dismissDetail()
-                                        }
-                                    },
-                                    if (page == 0) stringResource(Res.string.search_course_or_course_code) else stringResource(
-                                        Res.string.search_exam_name
-                                    )
-                                )
-                                if (page == 0) FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    itemVerticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box {
-                                        AssistChip(
-                                            onClick = { termMenu = true },
-                                            label = {
-                                                Text(
-                                                    filters.semester
-                                                        ?: stringResource(Res.string.all_semesters)
-                                                )
-                                            },
-                                            trailingIcon = {
-                                                Icon(
-                                                    Icons.Rounded.ExpandMore,
-                                                    null,
-                                                    Modifier.size(18.dp)
-                                                )
-                                            })
-                                        DropdownMenu(
-                                            termMenu,
-                                            onDismissRequest = { termMenu = false }) {
-                                            val select: (String?) -> Unit = { term ->
-                                                viewModel.selectSemester(term); termMenu =
-                                                false; courseGrid.requestScrollToItem(0); dismissDetail()
-                                            }
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(Res.string.all_semesters)) },
-                                                onClick = { select(null) })
-                                            courseItems.map { it.semester }
-                                                .distinct().sortedDescending().forEach { term ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(term.toString()) },
-                                                        onClick = { select(term.toString()) })
-                                                }
-                                        }
-                                    }
-                                    FilterChip(
-                                        selected = filters.failedOnly,
-                                        onClick = {
-                                            viewModel.showFailedOnly(!filters.failedOnly); courseGrid.requestScrollToItem(
-                                            0
-                                        ); dismissDetail()
-                                        },
-                                        label = { Text(stringResource(Res.string.failed_courses)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                if (filters.failedOnly) Icons.Rounded.Check else Icons.Rounded.FilterAlt,
-                                                null,
-                                                Modifier.size(18.dp)
-                                            )
-                                        })
-                                }
-                            }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (if (page == 0) groups.isEmpty() else levelGrades.isEmpty()) EmptyContent(
                                     message = if (page == 0) stringResource(Res.string.no_matching_course_grades) else stringResource(
@@ -267,6 +271,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
+                                        top = ToolbarContentSpacing,
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),

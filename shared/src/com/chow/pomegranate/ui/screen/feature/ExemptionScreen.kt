@@ -33,6 +33,7 @@ import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.EmptyContent
 import kotlinx.serialization.Serializable
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -66,7 +67,7 @@ internal fun ExemptionScreen() {
                 } else {
                     LazyColumn(
                         Modifier.widthIn(max = 760.dp).fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(exemption.items) { item ->

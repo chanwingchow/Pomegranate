@@ -1,7 +1,10 @@
 package com.chow.pomegranate.ui.component
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,6 +23,9 @@ import org.jetbrains.compose.resources.stringResource
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.app_name
 
+internal val ToolbarContentSpacing = 16.dp
+internal val ToolbarShadowElevation = 1.dp
+
 /**
  * 顶部导航。
  */
@@ -30,27 +36,39 @@ fun PomTopAppBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    shadowElevation: Dp = 1.dp,
+    shadowElevation: Dp = ToolbarShadowElevation,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = MaterialTheme.colorScheme.surface,
     ),
     contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding,
+    footer: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Surface(
+    PomToolbarSurface(
         modifier = modifier,
-        color = colors.containerColor,
+        containerColor = colors.containerColor,
         shadowElevation = shadowElevation,
     ) {
-        TopAppBar(
-            title = title,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = colors.copy(
-                containerColor = Color.Transparent,
-            ),
-            contentPadding = contentPadding,
-        )
+        Column {
+            TopAppBar(
+                title = title,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = colors.copy(containerColor = Color.Transparent),
+                contentPadding = contentPadding,
+            )
+            footer()
+        }
     }
+}
+
+@Composable
+internal fun PomToolbarSurface(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    shadowElevation: Dp = ToolbarShadowElevation,
+    content: @Composable () -> Unit,
+) {
+    Surface(modifier.fillMaxWidth(), color = containerColor, shadowElevation = shadowElevation, content = content)
 }
 
 @Preview

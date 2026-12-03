@@ -59,7 +59,7 @@ internal fun CourseSelectionTimetableContent(
                 }
             }
             val stack = LocalBackStack.current
-            val selected = stack.lastOrNull().studyDetailRoute()?.id
+            val selected = if (isStudyTwoPane()) stack.lastOrNull().studyDetailRoute()?.id else null
             Column(
                 Modifier.fillMaxSize().padding(horizontal = if (wide) 16.dp else 8.dp)
                     .padding(top = 12.dp, bottom = 12.dp + bottomPadding)

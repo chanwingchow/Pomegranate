@@ -46,6 +46,7 @@ import com.chow.pomegranate.service.academic.affairs.model.GraduationAuditItem
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.StudyTabs
+import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.view_audit_report
 import com.conamobile.pdfkmp.viewer.PdfSource
@@ -91,7 +92,7 @@ internal fun GraduationAuditScreen() {
             } else {
                 LazyColumn(
                     Modifier.widthIn(max = 760.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(audit.items) { item ->

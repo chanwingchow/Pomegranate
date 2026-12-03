@@ -50,7 +50,7 @@ internal fun CourseCreditsContent(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 16.dp,
+                top = ToolbarContentSpacing,
                 bottom = 24.dp + bottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,7 +87,7 @@ internal fun CourseDropLogsContent(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 16.dp,
+                top = ToolbarContentSpacing,
                 bottom = 24.dp + bottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
