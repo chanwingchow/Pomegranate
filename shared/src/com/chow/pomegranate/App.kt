@@ -75,6 +75,8 @@ import com.chow.pomegranate.ui.screen.account.AccountNicknameRoute
 import com.chow.pomegranate.ui.screen.account.AccountRoute
 import com.chow.pomegranate.ui.screen.account.accountEntry
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapPanelRoute
+import com.chow.pomegranate.ui.screen.campuscard.CampusCardRoute
+import com.chow.pomegranate.ui.screen.campuscard.campusCardEntry
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapRoute
 import com.chow.pomegranate.ui.screen.campusmap.campusMapEntry
 import com.chow.pomegranate.ui.screen.career.CareerTalkDetailRoute
@@ -215,6 +217,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(ContactRoute::class)
             subclass(NoticeRoute::class)
             subclass(LibraryRoute::class)
+            subclass(CampusCardRoute::class)
             subclass(LibraryDetailRoute::class)
             subclass(CareerTalkRoute::class)
             subclass(CareerTalkDetailRoute::class)
@@ -427,6 +430,7 @@ fun App(
                             // 教学通知详情页
                             noticeDetailEntry()
                             libraryEntries()
+                            campusCardEntry()
                             // 宣讲会及详情
                             careerTalkEntries()
                             // 常用网站页

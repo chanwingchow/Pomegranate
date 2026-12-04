@@ -203,6 +203,7 @@
     <string name="otp_defaults">%1$s digits · %2$s seconds</string>
     <string name="modules_tools">Campus tools</string>
     <string name="modules_academic">Academic services</string>
+    <string name="experimental_badge">Experimental</string>
     <string name="contact_dial">Dial %1$s</string>
     <string name="contact_dial_failed">Couldn’t open the dialer.</string>
     <string name="contact_hours">Office hours: %1$s</string>
@@ -379,4 +380,20 @@
     <string name="campus_map_zoom_out">Zoom out</string>
     <string name="campus_map_reset">Reset map view</string>
     <string name="academic_cache_timestamp">Saved on this device · Last synced %1$s</string>
+    <string name="campus_card">Dorm utilities</string>
+    <string name="campus_card_connect">Connect campus card</string>
+    <string name="campus_card_electricity">Electricity</string>
+    <string name="campus_card_water">Tap water</string>
+    <string name="campus_card_dorm">Dorm room</string>
+    <string name="campus_card_building">Building</string>
+    <string name="campus_card_room">Room</string>
+    <string name="campus_card_select_room">Choose dorm room</string>
+    <string name="campus_card_empty_choices">No options available</string>
+    <string name="campus_card_balance_electricity">Electricity remaining</string>
+    <string name="campus_card_balance_water">Tap water balance</string>
+    <string name="campus_card_unit_electricity">%1$s kWh</string>
+    <string name="campus_card_login_failed">Campus card sign-in failed. Retry or open the school website.</string>
+    <string name="campus_card_verification_failed">The verification code is invalid or expired. Try again.</string>
+    <string name="campus_card_query_failed">Couldn’t query dorm utilities. Try again.</string>
+    <string name="campus_card_session_expired">The campus card session expired. Reconnect to continue.</string>
 </resources>

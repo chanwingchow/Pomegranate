@@ -24,6 +24,9 @@ object PreferenceKeys {
     /** 校区，取值为 `Campus` 的下标。 */
     const val CAMPUS = "campus"
 
+    /** 手动选择的宿舍，按一卡通账号或演示模式区分。 */
+    const val CAMPUS_DORM = "campus_dorm"
+
     /** 主题色，取值为颜色的十六进制字符串。 */
     const val PRIMARY_COLOR = "primary_color"
 

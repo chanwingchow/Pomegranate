@@ -203,6 +203,7 @@
     <string name="otp_defaults">%1$s 位 · %2$s 秒</string>
     <string name="modules_tools">校園工具</string>
     <string name="modules_academic">教務服務</string>
+    <string name="experimental_badge">實驗</string>
     <string name="contact_dial">開啟%1$s的撥號介面</string>
     <string name="contact_dial_failed">無法開啟撥號介面。</string>
     <string name="contact_hours">工作時間 %1$s</string>
@@ -379,4 +380,20 @@
     <string name="campus_map_zoom_out">縮小地圖</string>
     <string name="campus_map_reset">重設地圖視角</string>
     <string name="academic_cache_timestamp">本機記錄 · 上次同步 %1$s</string>
+    <string name="campus_card">宿舍水電</string>
+    <string name="campus_card_connect">連接校園一卡通</string>
+    <string name="campus_card_electricity">電量</string>
+    <string name="campus_card_water">自來水</string>
+    <string name="campus_card_dorm">宿舍</string>
+    <string name="campus_card_building">樓棟</string>
+    <string name="campus_card_room">房間</string>
+    <string name="campus_card_select_room">選擇宿舍</string>
+    <string name="campus_card_empty_choices">沒有可選項目</string>
+    <string name="campus_card_balance_electricity">剩餘電量</string>
+    <string name="campus_card_balance_water">自來水餘額</string>
+    <string name="campus_card_unit_electricity">%1$s 度</string>
+    <string name="campus_card_login_failed">校園一卡通登入失敗，請重試或開啟學校網頁。</string>
+    <string name="campus_card_verification_failed">驗證碼有誤或已過期，請重試。</string>
+    <string name="campus_card_query_failed">暫時無法查詢宿舍水電，請重試。</string>
+    <string name="campus_card_session_expired">一卡通登入已過期，請重新連線。</string>
 </resources>

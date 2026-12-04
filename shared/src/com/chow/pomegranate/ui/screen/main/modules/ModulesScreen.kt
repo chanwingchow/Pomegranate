@@ -23,12 +23,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,9 +43,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.data.local.PreferenceKeys
+import com.chow.pomegranate.experimental_badge
 import com.chow.pomegranate.modules_academic
 import com.chow.pomegranate.modules_tools
 import com.chow.pomegranate.repository.AppPreferenceRepository
@@ -71,6 +75,7 @@ import com.chow.pomegranate.ui.screen.notice.NoticeRoute
 import com.chow.pomegranate.ui.screen.otp.OtpRoute
 import com.chow.pomegranate.ui.screen.transcript.TranscriptRoute
 import com.chow.pomegranate.ui.screen.campusmap.CampusMapRoute
+import com.chow.pomegranate.ui.screen.campuscard.CampusCardRoute
 import com.chow.pomegranate.ui.screen.websites.WebsitesRoute
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -100,7 +105,8 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val backStack = LocalBackStack.current
     val minTileWidth = 76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val tools = listOf(
-        Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap, Module.Library, Module.CareerTalks,
+        Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap, Module.CampusCard,
+        Module.Library, Module.CareerTalks,
     )
     val academic = listOf(
         listOf(Module.ExamSchedule, Module.CET),
@@ -237,7 +243,7 @@ private fun ModuleItem(
         ModuleConnection.Middle -> inner
         ModuleConnection.Single -> outer
     }
-    val badge: @Composable () -> Unit = {
+    val iconBadge: @Composable () -> Unit = {
         ExpressiveIconBadge(
             module.icon,
             module.ordinal,
@@ -246,37 +252,60 @@ private fun ModuleItem(
             iconSize = 24.dp
         )
     }
+    val horizontalPadding = if (wide) 12.dp else 4.dp
     FilledTonalButton(
         onClick = onClick,
         interactionSource = interactions,
         shapes = ButtonDefaults.shapes(connectedShape, connectedShape),
-        modifier = modifier.fillMaxWidth().heightIn(min = 90.dp)
+        modifier = modifier.fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale },
-        contentPadding = PaddingValues(horizontal = if (wide) 12.dp else 4.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = colors.surfaceContainerLow,
             contentColor = colors.onSurface,
         ),
     ) {
-        if (wide) {
-            Row(
-                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                badge()
-                Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.fillMaxWidth().heightIn(min = 90.dp), contentAlignment = Alignment.Center) {
+            val contentModifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 10.dp)
+            if (wide) {
+                Row(
+                    contentModifier, verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    iconBadge()
+                    Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge)
+                }
+            } else {
+                Column(
+                    contentModifier,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    iconBadge()
+                    Text(
+                        stringResource(module.label), style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
-        } else {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                badge()
-                Text(
-                    stringResource(module.label), style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center
-                )
+            if (module.experimental) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    shape = inner.copy(
+                        topStart = ZeroCornerSize,
+                        topEnd = connectedShape.topEnd,
+                        bottomEnd = ZeroCornerSize,
+                    ),
+                    color = colors.tertiaryContainer,
+                    contentColor = colors.onTertiaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.experimental_badge),
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 1.dp, bottom = 1.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -292,6 +321,7 @@ private fun Module.route(): NavKey = when (this) {
     Module.UsefulWebsites -> WebsitesRoute
     Module.CampusMap -> CampusMapRoute()
     Module.Library -> LibraryRoute
+    Module.CampusCard -> CampusCardRoute
     Module.CareerTalks -> CareerTalkRoute
     Module.ExamSchedule -> ExamRoute
     Module.CET -> CetRoute

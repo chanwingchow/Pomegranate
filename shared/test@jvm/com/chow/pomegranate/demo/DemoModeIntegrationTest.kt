@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.chow.pomegranate.data.local.AppDatabase
+import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.di.AppModule
 import com.chow.pomegranate.repository.AcademicProgramRepository
@@ -12,6 +13,15 @@ import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.NationalHolidayRepository
 import com.chow.pomegranate.repository.StudyCatalogRepository
 import com.chow.pomegranate.repository.TimetableRepository
+import com.chow.pomegranate.network.ConnectionPolicy
+import com.chow.pomegranate.network.SavedWebVpnConnection
+import com.chow.pomegranate.network.WebVpnPersistence
+import com.chow.pomegranate.network.WebVpnSession
+import com.chow.pomegranate.service.campuscard.CampusCardLogin
+import com.chow.pomegranate.service.campuscard.CampusFee
+import com.chow.pomegranate.service.campuscard.CampusFeeBalance
+import com.chow.pomegranate.service.campuscard.DormLevel
+import com.chow.pomegranate.ui.screen.campuscard.CampusCardViewModel
 import com.chow.pomegranate.ui.screen.settings.SettingsViewModel
 import com.chow.pomegranate.tool.ocr.OcrEngine
 import org.koin.dsl.koinApplication
@@ -40,12 +50,114 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import java.nio.file.Files
 import kotlin.io.path.deleteIfExists
 import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DemoModeIntegrationTest {
+    @Test
+    fun dormUtilitiesUseDemoRoomsAndBalancesWithoutStartingRealSignIn() = runTest {
+        withDatabase { db ->
+            val preferences = AppPreferenceRepository(db)
+            preferences.set(PreferenceKeys.CAMPUS, "1")
+            val mode = DemoModeRepository(preferences)
+            mode.setEnabled(true)
+            var vpnLoads = 0
+            val vpn = WebVpnSession(object : WebVpnPersistence {
+                override suspend fun load(): SavedWebVpnConnection {
+                    vpnLoads++
+                    return SavedWebVpnConnection(ConnectionPolicy.Automatic, null, null)
+                }
+
+                override suspend fun policy(value: ConnectionPolicy) = Unit
+                override suspend fun save(account: String, cookies: String) = Unit
+                override suspend fun forget(account: String?, requireRemoval: Boolean) = Unit
+            })
+            val session = RecordingSessionManager()
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val viewModel = CampusCardViewModel(vpn, session, mode, preferences)
+            try {
+                val initial = viewModel.uiState.first { !it.busy }
+                assertTrue(initial.demo)
+                assertEquals(CampusCardLogin.Ready, initial.login)
+                assertEquals("佛山校区", initial.selected(DormLevel.Campus)?.name, initial.toString())
+                assertEquals(CampusFeeBalance(CampusFee.Electricity, "58.40"), initial.balance)
+                assertEquals("205", initial.selection[DormLevel.Room])
+
+                viewModel.selectFee(CampusFee.Water)
+                assertEquals(initial.selection, viewModel.uiState.value.selection)
+                val foshanWater = viewModel.uiState.first { !it.busy }
+                assertEquals(initial.selection, foshanWater.selection)
+                assertEquals(CampusFeeBalance(CampusFee.Water, "24.60"), foshanWater.balance)
+                assertEquals(initial.balance, foshanWater.feeResults[CampusFee.Electricity]?.balance)
+                viewModel.selectFee(CampusFee.Electricity)
+                assertFalse(viewModel.uiState.value.busy)
+                assertEquals(initial.balance, viewModel.uiState.value.balance)
+                assertEquals(foshanWater.balance, viewModel.uiState.value.feeResults[CampusFee.Water]?.balance)
+
+                viewModel.connect()
+                val canton = initial.choices.getValue(DormLevel.Campus).first { it.name == "广州校区" }
+                viewModel.select(DormLevel.Campus, canton)
+                val switched = viewModel.uiState.first { !it.busy }
+                assertEquals("广州校区", switched.selected(DormLevel.Campus)?.name)
+                assertNull(switched.balance)
+                assertTrue(switched.feeResults.isEmpty())
+                assertNull(switched.selected(DormLevel.Room))
+                assertEquals("1", preferences.get(PreferenceKeys.CAMPUS))
+                viewModel.selectFee(CampusFee.Water)
+                val cantonWater = viewModel.uiState.first { !it.busy }
+                assertEquals(switched.selection, cantonWater.selection)
+                assertNull(cantonWater.balance)
+                viewModel.select(DormLevel.Building, cantonWater.choices.getValue(DormLevel.Building).single { it.id == "01" })
+                val building = viewModel.uiState.first { !it.busy }
+                viewModel.select(DormLevel.Room, building.choices.getValue(DormLevel.Room).single { it.id == "302" })
+                val nextRoom = viewModel.uiState.first { !it.busy }
+                assertEquals(CampusFeeBalance(CampusFee.Water, "12.00"), nextRoom.balance)
+                viewModel.selectFee(CampusFee.Electricity)
+                val cantonElectricity = viewModel.uiState.first { !it.busy }
+                assertEquals(nextRoom.selection, cantonElectricity.selection)
+                assertEquals(CampusFeeBalance(CampusFee.Electricity, "26.30"), cantonElectricity.balance)
+                assertEquals(nextRoom.balance, cantonElectricity.feeResults[CampusFee.Water]?.balance)
+                viewModel.selectFee(CampusFee.Water)
+                assertFalse(viewModel.uiState.value.busy)
+                viewModel.refresh()
+                runCurrent()
+                assertTrue(viewModel.uiState.value.refreshing)
+                assertEquals(nextRoom.balance, viewModel.uiState.value.balance)
+                val refreshed = viewModel.uiState.first { !it.busy }
+                assertFalse(refreshed.refreshing)
+                assertEquals(nextRoom.selection, refreshed.selection)
+                assertEquals(nextRoom.balance, refreshed.balance)
+                val reopened = CampusCardViewModel(vpn, session, mode, AppPreferenceRepository(db))
+                try {
+                    val restored = reopened.uiState.first { !it.busy }
+                    assertEquals(nextRoom.selection, restored.selection)
+                    assertEquals(CampusFeeBalance(CampusFee.Electricity, "26.30"), restored.balance)
+                    assertEquals("1", preferences.get(PreferenceKeys.CAMPUS))
+                } finally {
+                    reopened.viewModelScope.cancel()
+                }
+                assertEquals(0, vpnLoads)
+                assertEquals(0, session.calls)
+
+                mode.setEnabled(false)
+                val live = viewModel.uiState.first { !it.demo && !it.busy }
+                assertNull(live.login)
+                assertNull(live.balance)
+                assertTrue(live.feeResults.isEmpty())
+                assertTrue(live.selection.isEmpty())
+            } finally {
+                viewModel.viewModelScope.cancel()
+                vpn.close()
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
     @Test
     fun koinResolvesSettingsRepositoriesAndTheSameMockInstance() = runTest {
         withDatabase { db ->

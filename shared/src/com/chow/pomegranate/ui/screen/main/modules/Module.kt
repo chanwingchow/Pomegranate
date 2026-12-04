@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.twotone.CalendarMonth
 import androidx.compose.material.icons.twotone.Campaign
 import androidx.compose.material.icons.twotone.ContactPage
+import androidx.compose.material.icons.twotone.ElectricBolt
 import androidx.compose.material.icons.twotone.Groups
 import androidx.compose.material.icons.twotone.Map
 import androidx.compose.material.icons.twotone.NotificationsActive
@@ -25,6 +26,7 @@ import com.chow.pomegranate.academic_program
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.academic_notice
 import com.chow.pomegranate.campus_calendar
+import com.chow.pomegranate.campus_card
 import com.chow.pomegranate.campus_map
 import com.chow.pomegranate.career_talks
 import com.chow.pomegranate.cet
@@ -47,10 +49,12 @@ import org.jetbrains.compose.resources.StringResource
  *
  * @param label 标签
  * @param icon 图标
+ * @param experimental 是否显示实验角标
  */
 enum class Module(
     val label: StringResource,
     val icon: ImageVector,
+    val experimental: Boolean = false,
 ) {
     /** OTP */
     OTP(
@@ -85,6 +89,12 @@ enum class Module(
     Library(
         label = Res.string.library,
         icon = Icons.Outlined.LocalLibrary,
+    ),
+
+    CampusCard(
+        label = Res.string.campus_card,
+        icon = Icons.TwoTone.ElectricBolt,
+        experimental = true,
     ),
 
     /** 考试安排 */

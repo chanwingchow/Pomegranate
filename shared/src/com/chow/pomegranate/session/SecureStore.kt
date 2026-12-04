@@ -17,7 +17,7 @@ interface SecureStore {
 
     /** 保存同一次登录产生的凭据。 */
     fun putAll(values: Map<String, String>) {
-        values.forEach(::put)
+        for ((key, value) in values) put(key, value)
     }
 
     /** 返回 [key] 对应的值，不存在或解密失败时返回 `null`。 */

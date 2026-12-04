@@ -303,12 +303,14 @@ fun StudyTabs(
     selected: Int,
     scrollable: Boolean = false,
     showDivider: Boolean = false,
+    enabled: Boolean = true,
     onSelect: (Int) -> Unit
 ) {
     val tabs: @Composable () -> Unit = {
         labels.forEachIndexed { index, label ->
             Tab(
                 selected == index, onClick = { onSelect(index) },
+                enabled = enabled,
                 selectedContentColor = MaterialTheme.colorScheme.primary,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = { Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1) })

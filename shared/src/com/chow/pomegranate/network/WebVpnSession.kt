@@ -193,28 +193,11 @@ class WebVpnSession(
         )
         try {
             val response = follow(client.get("${router.origin}/rump_frontend/login/"))
-            val form = Ksoup.parse(response.bodyAsText()).getElementById("pwdFromId")
+            val form = CasPasswordForm.parse(response.bodyAsText())
                 ?: error("认证页面格式已变化。")
             val action =
-                router.redirect(response.request.url, form.attr("action"), ConnectionMode.WebVpn)
-            val fields = form.select("input[type=hidden][name]")
-                .associate { it.attr("name") to it.attr("value") }.toMutableMap()
-            val salt =
-                form.getElementById("pwdEncryptSalt")?.attr("value") ?: error("缺少认证参数。")
-            val execution =
-                form.getElementById("execution")?.attr("value") ?: error("缺少认证参数。")
-            fields.putAll(
-                mapOf(
-                    "username" to state.value.account,
-                    "password" to CasPasswordCipher.encrypt(password, salt),
-                    "execution" to execution,
-                    "_eventId" to "submit",
-                    "cllt" to "userNameLogin",
-                    "dllt" to "generalLogin",
-                    "captcha" to ""
-                )
-            )
-            pendingForm = action to fields
+                router.redirect(response.request.url, form.action, ConnectionMode.WebVpn)
+            pendingForm = action to form.credentials(state.value.account, password)
             val captchaCheck = requestUrl("/authserver/checkNeedCaptcha.htl").let { url ->
                 client.get(url) {
                     parameter(
