@@ -1,7 +1,10 @@
 package com.chow.pomegranate
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,7 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -393,10 +399,43 @@ fun App(
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
+                    val endDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+                    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                    fun pageSlide(
+                        stiffnessMultiplier: Float,
+                        threshold: IntOffset,
+                        dampingMultiplier: Float = 1f,
+                    ) = if (spatialSpec is SpringSpec) {
+                        SpringSpec(
+                            dampingRatio = spatialSpec.dampingRatio * dampingMultiplier,
+                            stiffness = spatialSpec.stiffness * stiffnessMultiplier,
+                            visibilityThreshold = threshold,
+                        )
+                    } else {
+                        spatialSpec
+                    }
+                    // 进页放缓可见位移，同时让末尾回弹更早停稳，便于接续返回手势。
+                    val forwardSlide = pageSlide(
+                        stiffnessMultiplier = 2.5f,
+                        threshold = IntOffset(4, 4),
+                        dampingMultiplier = 1.1f,
+                    )
+                    val backSlide = pageSlide(stiffnessMultiplier = 2.5f, threshold = IntOffset(2, 2))
+                    val gestureSlide = tween<IntOffset>(durationMillis = 205, easing = LinearEasing)
                     NavDisplay(
-                        // 桌面默认无转场，跨单/双栏后旧场景可能未及时释放条目；显式转场让场景完成交接。
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        popTransitionSpec = { fadeIn() togetherWith fadeOut() },
+                        transitionSpec = {
+                            slideInHorizontally(forwardSlide) { endDirection * it } togetherWith
+                                slideOutHorizontally(forwardSlide) { -endDirection * it / 4 }
+                        },
+                        popTransitionSpec = {
+                            slideInHorizontally(backSlide) { -endDirection * it / 4 } togetherWith
+                                slideOutHorizontally(backSlide) { endDirection * it }
+                        },
+                        predictivePopTransitionSpec = {
+                            // 两侧手势都沿进入页面的反方向返回。
+                            slideInHorizontally(gestureSlide) { -endDirection * it / 4 } togetherWith
+                                slideOutHorizontally(gestureSlide) { endDirection * it }
+                        },
                         backStack = backStack,
                         onBack = { backStack.popDestination() },
                         sceneStrategies = listOf(

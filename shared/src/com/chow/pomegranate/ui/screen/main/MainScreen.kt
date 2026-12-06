@@ -1,6 +1,7 @@
 package com.chow.pomegranate.ui.screen.main
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -259,9 +260,11 @@ private fun MainContent(
                 }
 
                 NavDisplay(
-                    // 与根导航保持相同的场景交接，避免顶层页面切换留下旧内容。
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    popTransitionSpec = { fadeIn() togetherWith fadeOut() },
+                    // 同级页面依次淡出、淡入，避免两页内容叠在一起。
+                    transitionSpec = {
+                        fadeIn(tween(durationMillis = 110, delayMillis = 60)) togetherWith
+                            fadeOut(tween(durationMillis = 60))
+                    },
                     backStack = backStack,
                     onBack = { backStack.popDestination() },
                     modifier = Modifier
