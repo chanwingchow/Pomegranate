@@ -41,6 +41,7 @@ internal data class CareerTalk(
     val title: String,
     val schedule: CareerTalkSchedule,
     val location: String,
+    val isOnCampus: Boolean,
     val company: String,
     val cancelled: Boolean,
 )
@@ -110,6 +111,7 @@ internal class CareerTalks(
                 title = talk.text("meet_name").ifBlank { talk.text("company_name") },
                 schedule = schedule(talk.text("meet_day"), hours),
                 location = talk.locationLabel(),
+                isOnCampus = talk.isPhysicalCampusVenue(defaultOnCampus = campus == CareerTalkCampus.OnCampus),
                 company = talk.text("company_name"),
                 cancelled = talk.text("career_state") == "1" && talk.text("overdue") != "0",
             )
@@ -185,16 +187,23 @@ internal class CareerTalks(
             .distinct()
             .joinToString(" · ")
 
-    private fun JsonObject.venue(): CareerTalkVenue {
+    private fun JsonObject.isPhysicalCampusVenue(defaultOnCampus: Boolean = false): Boolean {
         val school = text("school_name").trim()
+        val schoolId = text("school_id").toIntOrNull()?.takeIf { it > 0 }
+        val isGdufe = when {
+            schoolId != null -> schoolId == GDUFE_SCHOOL_ID
+            school.isNotEmpty() -> school.startsWith("广东财经大学") || school.startsWith("廣東財經大學")
+            else -> defaultOnCampus
+        }
+        val online = text("meet_type") in setOf("1", "2") || text("is_yun") in setOf("1", "true")
+        return isGdufe && !online
+    }
+
+    private fun JsonObject.venue(): CareerTalkVenue {
         val address = text("address").trim()
         val room = text("room").trim()
-        val schoolId = text("school_id").toIntOrNull()?.takeIf { it > 0 }
-        val isGdufe = if (schoolId != null) schoolId == GDUFE_SCHOOL_ID
-        else school.startsWith("广东财经大学") || school.startsWith("廣東財經大學")
-        val online = text("meet_type") in setOf("1", "2") || text("is_yun") in setOf("1", "true")
         val roomNumber = room.removePrefix("教室").removeSuffix("室").trim()
-        val mapLocation = address.takeIf { isGdufe && !online && it.isNotEmpty() }?.let {
+        val mapLocation = address.takeIf { it.isNotEmpty() && isPhysicalCampusVenue() }?.let {
             if (roomNumber.isEmpty() || it.removeSuffix("室").endsWith(roomNumber)) it else "$it $roomNumber"
         }
         return CareerTalkVenue(locationLabel(), mapLocation)

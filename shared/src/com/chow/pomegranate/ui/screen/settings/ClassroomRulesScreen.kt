@@ -4,9 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -531,19 +533,19 @@ internal fun ClassroomBuiltinRulesSheet(
                     enabled = !busy
                 )
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Adaptive(
                     148.dp * LocalDensity.current.fontScale.coerceAtLeast(
                         1f
                     )
                 ),
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = 12.dp,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 builtins.groupBy { it.campus.orEmpty() }.forEach { (campus, group) ->
-                    if (campus.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (campus.isNotBlank()) item(key = campus, span = StaggeredGridItemSpan.FullLine) {
                         Text(
                             campus, style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
@@ -595,9 +597,6 @@ internal fun ClassroomBuiltinRulesSheet(
                                     aliases.map { it.source }.distinct().joinToString(" / "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    minLines = 2,
-                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

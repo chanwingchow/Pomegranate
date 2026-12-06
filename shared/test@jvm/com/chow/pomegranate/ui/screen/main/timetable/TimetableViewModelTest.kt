@@ -58,6 +58,24 @@ class TimetableViewModelTest {
     }
 
     @Test
+    fun chosenDayAndWeekViewsAreRestoredByNewSessions() = runTest(dispatcher) {
+        withFixture { preferences, _, model ->
+            val first = model()
+            advanceUntilIdle()
+            assertNull(first.dayView.value)
+
+            first.setDayView(true)
+            preferences.observe(PreferenceKeys.TIMETABLE_DAY_VIEW).first { it == "true" }
+            val reopened = model()
+            assertEquals(true, reopened.dayView.first { it != null })
+
+            reopened.setDayView(false)
+            preferences.observe(PreferenceKeys.TIMETABLE_DAY_VIEW).first { it == "false" }
+            assertEquals(false, model().dayView.first { it != null })
+        }
+    }
+
+    @Test
     fun refreshKeepsTemporaryNavigationAndReturningToTodayResetsIt() = runTest(dispatcher) {
         withFixture { preferences, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")

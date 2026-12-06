@@ -88,7 +88,7 @@ class ClassroomReplacementRepositoryTest {
                 "教学楼 C221",
                 customizations.get(first.owner).getValue(first.key).classroom
             )
-            assertEquals("实验楼 A301", data.courses.first().classroom)
+            assertEquals("博学楼409", data.courses.first().classroom)
             repository.enabled(rule.id, false)
             assertEquals(
                 "教学楼 C221",
@@ -170,6 +170,31 @@ class ClassroomReplacementRepositoryTest {
             assertEquals(builtinNameRules + keep.copy(enabled = false), reopened.get())
             reopened.delete(setOf(keep.id))
             assertEquals(builtinNameRules, ClassroomReplacementRepository(preferences).get())
+        }
+    }
+
+    @Test
+    fun newClassroomAliasesFollowExistingBuiltinClassroomSettingsOnUpgrade() = runBlocking {
+        withClassroomDatabase { db ->
+            val preferences = AppPreferenceRepository(db)
+            val newIds = additionalGdufeClassroomAliases.map { it.id }.toSet()
+            val oldRules = builtinNameRules.filterNot { it.id in newIds }
+            for (enabled in listOf(true, false)) {
+                val savedRules = oldRules.map {
+                    if (it.target == NameReplacementTarget.Classroom) it.copy(enabled = enabled) else it
+                }
+                preferences.set("classroom_replacement_rules", kotlinx.serialization.json.Json.encodeToString(savedRules))
+                val rules = ClassroomReplacementRepository(preferences).get()
+                assertEquals(savedRules, rules.filterNot { it.id in newIds })
+                assertEquals(
+                    additionalGdufeClassroomAliases.map { it.copy(enabled = enabled) },
+                    rules.filter { it.id in newIds }
+                )
+                assertEquals(
+                    if (enabled) "北四206" else "敏学楼206",
+                    ClassroomReplacements(rules).format("敏学楼206")
+                )
+            }
         }
     }
 

@@ -12,13 +12,15 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
@@ -27,7 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -35,8 +41,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
@@ -45,7 +55,8 @@ import com.chow.pomegranate.personal_timetable_invalid_response
 import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableFormatException
 import com.chow.pomegranate.back_to_current_week
 import com.chow.pomegranate.back_to_today
-import com.chow.pomegranate.courses_outside_week_hint
+import com.chow.pomegranate.classroom
+import com.chow.pomegranate.instructor
 import com.chow.pomegranate.next_day
 import com.chow.pomegranate.next_week
 import com.chow.pomegranate.no_courses_today
@@ -55,7 +66,6 @@ import com.chow.pomegranate.notice_filter_today
 import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.months_abbr
 import com.chow.pomegranate.outside_week
-import com.chow.pomegranate.period_unit
 import com.chow.pomegranate.previous_day
 import com.chow.pomegranate.previous_week
 import com.chow.pomegranate.refresh_timetable
@@ -72,6 +82,7 @@ import com.chow.pomegranate.show_courses_outside_week
 import com.chow.pomegranate.timetable_day_view
 import com.chow.pomegranate.timetable_notes
 import com.chow.pomegranate.timetable_options
+import com.chow.pomegranate.timetable_period_number
 import com.chow.pomegranate.timetable_week_view
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
@@ -90,7 +101,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Serializable
 data object TimetableRoute : NavKey
 
-/** 手机和桌面共用课表；日视图按天分页，浏览状态只保留在当前会话。 */
+/** 手机和桌面共用课表；保存视图模式，浏览日期只保留在当前会话。 */
 @Composable
 fun TimetableScreen(
     toolbarExpanded: Boolean, onToolbarExpandedChange: (Boolean) -> Unit,
@@ -107,19 +118,27 @@ fun TimetableScreen(
     val campus by viewModel.campus.collectAsState()
     val currentWeek by viewModel.currentWeek.collectAsState()
     val showOtherWeeks by viewModel.showOtherWeeks.collectAsState()
+    val savedDayView by viewModel.dayView.collectAsState()
     val customizations by viewModel.customizations.collectAsState()
     val today = rememberCurrentDate()
     LaunchedEffect(today) { viewModel.updateDate(today) }
-    var dayView by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var viewingSelectedDay by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val useDayView = dayView ?: (density.fontScale > 1.5f)
-    val weekPager = rememberPagerState(initialPage = week) { TIMETABLE_MAX_WEEK }
-    val dayPager = rememberPagerState(initialPage = week * 7 + day) { TIMETABLE_MAX_WEEK * 7 }
+    val useDayView = viewingSelectedDay || (savedDayView ?: (density.fontScale > 1.5f))
+    val success = state as? TimetableUiState.Success
+    val timetableOwner = success?.timetable?.ownerKey()
+    // Use the resolved week for the first visible page when a timetable loads.
+    val weekPager = remember(timetableOwner) {
+        PagerState(currentPage = success?.week ?: week) { TIMETABLE_MAX_WEEK }
+    }
+    val dayPager = remember(timetableOwner) {
+        val initialDay = (success?.week ?: week) * 7 + (success?.day ?: day)
+        PagerState(currentPage = initialDay) { TIMETABLE_MAX_WEEK * 7 }
+    }
     val pager = if (useDayView) dayPager else weekPager
     val displayedWeek = if (useDayView) pager.currentPage / 7 else pager.currentPage
     val displayedDay = if (useDayView) pager.currentPage % 7 else day
-    val success = state as? TimetableUiState.Success
     var previousMode by remember { mutableStateOf<Boolean?>(null) }
     var navigationTarget by remember { mutableStateOf<Int?>(null) }
 
@@ -143,9 +162,10 @@ fun TimetableScreen(
     ResultEffect<TimetableWeekSelection> { selectWeek(it.week) }
     ResultEffect<TimetableDateSelection> { selectDate(it.date) }
 
-    LaunchedEffect(week, day, useDayView, currentWeek, today, success != null) {
+    LaunchedEffect(pager, week, day, useDayView, currentWeek, today, success != null) {
         if (success == null) return@LaunchedEffect
-        val target = if (useDayView) week * 7 + day else week
+        val targetWeek = viewModel.week.value
+        val target = if (useDayView) targetWeek * 7 + viewModel.selectedDay.value else targetWeek
         navigationTarget = target
         try {
             if (previousMode != useDayView) pager.scrollToPage(target)
@@ -209,7 +229,10 @@ fun TimetableScreen(
             showReturn = !historical && if (useDayView) dateAt(dayPager.currentPage) != today else displayedWeek != currentWeek,
             onPickSemester = { backStack.add(PersonalTimetableSemestersRoute(semester)) },
             onReturnToday = viewModel::returnToToday,
-            onDayView = { dayView = it },
+            onDayView = {
+                viewModel.setDayView(it)
+                viewingSelectedDay = false
+            },
             onPickWeek = { backStack.add(TimetableWeekRoute(displayedWeek)) },
             onShowOtherWeeks = viewModel::setShowOtherWeeks,
             onNotes = { success?.let { backStack.add(TimetableNotesRoute(it.timetable.note.orEmpty())) } },
@@ -288,6 +311,7 @@ fun TimetableScreen(
                                 value.timetable,
                                 customizations,
                                 pageWeek,
+                                campus,
                                 bottom,
                                 toolbarExpanded,
                                 onToolbarExpandedChange
@@ -311,20 +335,21 @@ fun TimetableScreen(
                         page,
                         showOtherWeeks
                     ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks) }
-                    Column(Modifier.fillMaxSize().padding(horizontal = sidePadding)) {
+                    val periodGutter = (if (wide) 44.dp else 36.dp) * density.fontScale.coerceAtLeast(1f)
+                    val columnSpacing = if (wide) 4.dp else 2.dp
+                    Column(Modifier.fillMaxSize().padding(horizontal = if (wide) sidePadding else 4.dp)) {
                         WeekdayHeader(
-                            page, currentWeek, today, onPickDate = if (historical) null else ::pickDate,
+                            page, currentWeek, today, periodGutter, columnSpacing,
+                            onPickDate = if (historical) null else ::pickDate,
                             onSelect = { index ->
                                 selectDate(weekDates(page, today, currentWeek)[index])
-                                dayView = true
+                                viewingSelectedDay = true
                             })
                         TimetableWeek(
                             display, value.timetable, customizations,
                             ((gridHeight - 64.dp - bottom - 48.dp) / TIMETABLE_ROW_COUNT).coerceAtLeast(
-                                (if (showOtherWeeks) 96.dp else 80.dp) * density.fontScale.coerceAtLeast(
-                                    1f
-                                )
-                            ), bottom, wide,
+                                80.dp * density.fontScale.coerceAtLeast(1f)
+                            ), bottom, wide, periodGutter, columnSpacing,
                             toolbarExpanded, onToolbarExpandedChange, page, campus,
                             onClick = { courses, row, column -> open(courses, row, column, page) })
                     }
@@ -389,21 +414,16 @@ private fun TimetableHeader(
                     text = { Text(stringResource(Res.string.refresh_timetable)) },
                     leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                     onClick = { menu = false; onRefresh() })
+                    leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
                 DropdownMenuItem(
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(Res.string.show_courses_outside_week))
-                            Text(
-                                stringResource(Res.string.courses_outside_week_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }, trailingIcon = { Switch(showOtherWeeks, onCheckedChange = null) },
-                    onClick = { onShowOtherWeeks(!showOtherWeeks) })
+                    text = { Text(stringResource(Res.string.show_courses_outside_week)) },
+                    trailingIcon = { Switch(showOtherWeeks, onCheckedChange = null) },
+                    onClick = { onShowOtherWeeks(!showOtherWeeks) }
+                )
             }
         }
     }
+                    leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
     if (compact) {
         PomToolbarSurface {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
@@ -652,6 +672,8 @@ private fun WeekdayHeader(
     week: Int,
     currentWeek: Int,
     today: LocalDate,
+    periodGutter: Dp,
+    columnSpacing: Dp,
     onPickDate: (() -> Unit)?,
     onSelect: (Int) -> Unit
 ) {
@@ -661,10 +683,10 @@ private fun WeekdayHeader(
         with(density) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp } && density.fontScale <= 1.3f
     Row(
         Modifier.fillMaxWidth().padding(vertical = if (shortWindow) 2.dp else 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(columnSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(TimetablePeriodGutter), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(periodGutter), contentAlignment = Alignment.Center) {
             if (onPickDate != null) MonthButton(dates.first().month.number, shortWindow, onPickDate)
         }
         dates.forEachIndexed { index, date ->
@@ -741,16 +763,14 @@ private fun TimetableDateChip(
     }
 }
 
-private val TimetablePeriodGutter = 44.dp
-
 /** 节次栏保持可读宽度，其余空间由七天等分；不随屏幕变窄而裁掉 11–12。 */
-private val TimetableCells = object : GridCells {
-    override fun androidx.compose.ui.unit.Density.calculateCrossAxisCellSizes(
+private data class TimetableCells(val periodGutter: Dp) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(
         availableSize: Int,
         spacing: Int
     ): List<Int> {
         val usable = (availableSize - spacing * 7).coerceAtLeast(0)
-        val gutter = TimetablePeriodGutter.roundToPx().coerceAtMost(usable)
+        val gutter = periodGutter.roundToPx().coerceAtMost(usable)
         val remaining = usable - gutter
         return listOf(gutter) + List(7) { remaining / 7 + if (it < remaining % 7) 1 else 0 }
     }
@@ -762,9 +782,11 @@ private fun TimetableWeek(
     display: TimetableDisplay,
     timetable: Timetable,
     customizations: Map<String, TimetableCourseCustomization>,
-    rowHeight: androidx.compose.ui.unit.Dp,
-    bottom: androidx.compose.ui.unit.Dp,
+    rowHeight: Dp,
+    bottom: Dp,
     wide: Boolean,
+    periodGutter: Dp,
+    columnSpacing: Dp,
     toolbarExpanded: Boolean,
     onToolbarExpandedChange: (Boolean) -> Unit,
     week: Int,
@@ -772,14 +794,21 @@ private fun TimetableWeek(
     onClick: (List<TimetableCourse>, Int, Int) -> Unit
 ) {
     val grid = rememberLazyGridState()
-    val rowTimes = remember(campus) {
-        sectionTimeRanges(campus).chunked(2).map { it.first().first to it.last().second }
-    }
+    val showSeparatePeriods = campus == Campus.Canton
+    val rowTimes = remember(campus) { sectionTimeRanges(campus).chunked(2) }
+    val typography = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    val compactLabel = typography.labelSmall.copy(letterSpacing = 0.sp, fontFeatureSettings = "tnum")
+    val timeLabel = if (wide) compactLabel else compactLabel.copy(fontSize = 10.sp, lineHeight = 14.sp)
+    val periodStyle = if (wide) typography.labelMedium else timeLabel
+    val timeStyle = if (showSeparatePeriods) timeLabel.copy(lineHeight = 13.sp) else timeLabel
+    val timeColor = colors.onSurfaceVariant.copy(alpha = .82f)
+    val timelineColor = colors.outlineVariant
     val selection =
         (LocalBackStack.current.lastOrNull() as? TimetableCourseRoute)?.lessons.orEmpty()
             .map { it.key }.toSet()
     LazyVerticalGrid(
-        TimetableCells,
+        TimetableCells(periodGutter),
         Modifier.fillMaxSize().floatingToolbarVerticalNestedScroll(
             toolbarExpanded,
             onExpand = { onToolbarExpandedChange(true) },
@@ -787,7 +816,7 @@ private fun TimetableWeek(
         state = grid,
         contentPadding = PaddingValues(top = 6.dp, bottom = bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(columnSpacing)
     ) {
         repeat(TIMETABLE_ROW_COUNT) { row ->
             if (row > 0) item(key = "divider:$row", span = { GridItemSpan(maxLineSpan) }) {
@@ -797,26 +826,39 @@ private fun TimetableWeek(
                 )
             }
             item(key = "time:$row") {
+                val times = rowTimes[row]
+                val displayedTimes = if (showSeparatePeriods) times else listOf(times.first().first to times.last().second)
                 Column(
-                    Modifier.fillMaxWidth().height(rowHeight).padding(start = 2.dp),
-                    verticalArrangement = Arrangement.Center
+                    Modifier.fillMaxWidth().height(rowHeight),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         "${row * 2 + 1}–${row * 2 + 2}",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = periodStyle,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
-                    rowTimes.getOrNull(row)?.let { (start, end) ->
-                        Text(
-                            start,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            end,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        displayedTimes.forEach { (start, end) ->
+                            Column(
+                                Modifier.fillMaxWidth().drawBehind {
+                                    val inset = 1.dp.toPx()
+                                    val x = if (layoutDirection == LayoutDirection.Ltr) inset else size.width - inset
+                                    drawLine(
+                                        timelineColor,
+                                        Offset(x, size.height * .15f),
+                                        Offset(x, size.height * .85f),
+                                        strokeWidth = 1.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(start, style = timeStyle, color = timeColor, maxLines = 1)
+                                Text(end, style = timeStyle, color = timeColor, maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -850,7 +892,7 @@ private fun CourseCell(
     name: String,
     classroom: String?,
     count: Int,
-    height: androidx.compose.ui.unit.Dp,
+    height: Dp,
     wide: Boolean,
     selected: Boolean,
     otherWeek: Boolean,
@@ -867,6 +909,7 @@ private fun CourseCell(
         selected = selected,
         otherWeek = otherWeek,
         count = count,
+        compactWeek = !wide,
         nameOverride = customization?.name,
         classroomOverride = customization?.classroom,
         onClick = onClick
@@ -880,7 +923,8 @@ private fun TimetableDay(
     timetable: Timetable,
     customizations: Map<String, TimetableCourseCustomization>,
     week: Int,
-    bottom: androidx.compose.ui.unit.Dp,
+    campus: Campus,
+    bottom: Dp,
     toolbarExpanded: Boolean,
     onToolbarExpandedChange: (Boolean) -> Unit,
     onClick: (TimetableCourse) -> Unit
@@ -897,50 +941,91 @@ private fun TimetableDay(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(courses, key = { it.lesson(timetable.ownerKey()).key }) { course ->
-            val customization = customizations[course.lesson(timetable.ownerKey()).key]
-            val room = customization?.classroom ?: course.classroom
-            ExpressiveActionCard(onClick = { onClick(course) }) { _ ->
+            TimetableDayCourseCard(
+                course,
+                customizations[course.lesson(timetable.ownerKey()).key],
+                campus,
+                otherWeek = !course.isInWeek(week),
+                onClick = { onClick(course) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimetableDayCourseCard(
+    course: TimetableCourse,
+    customization: TimetableCourseCustomization?,
+    campus: Campus,
+    otherWeek: Boolean,
+    onClick: () -> Unit,
+) {
+    val sections = course.sections.sorted()
+    val continuousTime = timetableTimeFor(sections, campus)
+    val time = continuousTime ?: sections.mapNotNull { timetableTimeFor(listOf(it), campus) }.joinToString(" · ")
+    val sectionLabel = if (continuousTime != null && sections.size > 1) {
+        "${sections.first()}–${sections.last()}"
+    } else sections.joinToString("、")
+    val room = classroomText(course.classroom.orEmpty(), customization?.classroom).takeIf { it.isNotBlank() }
+    val teacher = course.teacher?.takeIf { it.isNotBlank() }
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
+    ExpressiveActionCard(onClick = onClick) { _ ->
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (time.isNotEmpty() || sectionLabel.isNotEmpty()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        course.sections.sorted()
-                            .joinToString("、") + stringResource(Res.string.period_unit),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                    if (time.isNotEmpty()) Text(
+                        time,
+                        modifier = Modifier.weight(1f),
+                        style = typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.primary
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (sectionLabel.isNotEmpty()) Surface(
+                        color = colors.surfaceContainerHighest,
+                        contentColor = colors.onSurfaceVariant,
+                        shape = MaterialTheme.shapes.small
+                    ) {
                         Text(
-                            courseNameText(course.name, customization?.name),
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
+                            stringResource(Res.string.timetable_period_number, sectionLabel),
+                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = typography.labelMedium
                         )
-                        if (!course.isInWeek(week)) Text(
-                            stringResource(Res.string.outside_week),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        room?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                classroomText(
-                                    course.classroom.orEmpty(),
-                                    customization?.classroom
-                                ), style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                        course.teacher?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
+            Text(
+                courseNameText(course.name, customization?.name),
+                style = typography.titleMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (room != null || teacher != null || otherWeek) FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                room?.let { TimetableDayMetadata(Icons.Outlined.LocationOn, stringResource(Res.string.classroom), it) }
+                teacher?.let { TimetableDayMetadata(Icons.Outlined.PersonOutline, stringResource(Res.string.instructor), it) }
+                if (otherWeek) Text(
+                    stringResource(Res.string.outside_week),
+                    style = typography.labelLarge,
+                    color = colors.onSurfaceVariant
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TimetableDayMetadata(icon: ImageVector, description: String, value: String) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, description, Modifier.size(16.dp), tint = color)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 

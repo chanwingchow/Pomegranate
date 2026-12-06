@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
@@ -17,8 +18,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.course_outside_selected_week
 import com.chow.pomegranate.overlapping_courses_hint
@@ -37,13 +40,17 @@ internal fun TimetableCourseCard(
     otherWeek: Boolean = false,
     count: Int = 1,
     compactMetadata: Boolean = false,
+    compactWeek: Boolean = false,
     nameOverride: String? = null,
     classroomOverride: String? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val displayName = courseNameText(name, nameOverride)
-    val displayRoom = classroomOverride ?: classroom?.let { classroomText(it) }
+    val displayRoom = classroomOverride ?: classroom?.let { room ->
+        if (compactWeek) LocalClassroomReplacements.current.formatForTimetable(room, ::compactTimetableClassroom)
+        else classroomText(room)
+    }
     val color = when ((colorKey.hashCode() and Int.MAX_VALUE) % 3) {
         0 -> colors.primaryContainer
         1 -> colors.tertiaryContainer
@@ -93,23 +100,47 @@ internal fun TimetableCourseCard(
                 val compactWide = wide && maxHeight < 104.dp
                 val smallCell = compactMetadata && maxWidth < 40.dp
                 val showRoom = !compactMetadata || maxHeight >= 64.dp
+                val horizontalPadding = if (wide) 8.dp else if (compactWeek || compactMetadata) 2.dp else 4.dp
+                val verticalPadding = if (wide) 8.dp else if (compactMetadata) 2.dp else 4.dp
+                val spacing = if (compactWeek) 6.dp else 4.dp
+                val typography = MaterialTheme.typography
+                val compactText = typography.labelSmall.copy(lineHeight = 13.sp, letterSpacing = 0.sp)
+                val nameStyle = when {
+                    wide -> typography.titleSmall
+                    compactWeek -> compactText
+                    smallCell -> typography.labelSmall
+                    else -> typography.bodySmall
+                }
+                val roomStyle = when {
+                    wide -> typography.bodySmall
+                    compactWeek -> compactText.copy(fontWeight = FontWeight.Normal)
+                    else -> typography.labelSmall
+                }
+                val density = LocalDensity.current
+                val textAlign = if (compactWeek) TextAlign.Center else TextAlign.Start
+                val nameLineHeight = with(density) { nameStyle.lineHeight.toDp() }
+                val roomLines = if (compactWeek) {
+                    // 留出两行给课名，教室可用剩余行数显示楼栋和门牌号。
+                    val roomHeight = maxHeight - verticalPadding * 2 - spacing - nameLineHeight * 2
+                    val roomLineHeight = with(density) { roomStyle.lineHeight.toDp() }
+                    (roomHeight / roomLineHeight).toInt().coerceIn(1, 4)
+                } else 2
                 Column(
                     Modifier.fillMaxSize()
-                        .padding(if (wide) 8.dp else if (compactMetadata) 2.dp else 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                    verticalArrangement = Arrangement.spacedBy(
+                        spacing,
+                        if (compactWeek) Alignment.CenterVertically else Alignment.Top,
+                    )
                 ) {
-                    BoxWithConstraints(Modifier.weight(1f)) {
-                        val style = when {
-                            wide -> MaterialTheme.typography.titleSmall
-                            smallCell -> MaterialTheme.typography.labelSmall
-                            else -> MaterialTheme.typography.bodySmall
-                        }
-                        val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-                        val lines = (maxHeight.value / lineHeight.value).toInt()
+                    BoxWithConstraints(Modifier.weight(1f, fill = !compactWeek)) {
+                        val lines = (maxHeight / nameLineHeight).toInt()
                             .coerceIn(1, if (wide) 3 else 4)
                         Text(
                             displayName,
-                            style = style,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = nameStyle,
+                            textAlign = textAlign,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = lines,
                             overflow = TextOverflow.Ellipsis
@@ -118,8 +149,10 @@ internal fun TimetableCourseCard(
                     displayRoom?.takeIf { showRoom && it.isNotBlank() }?.let {
                         Text(
                             it,
-                            style = if (wide) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = roomStyle,
+                            textAlign = textAlign,
+                            maxLines = roomLines,
                             overflow = TextOverflow.Ellipsis,
                             color = colors.onSurfaceVariant
                         )
@@ -136,4 +169,16 @@ internal fun TimetableCourseCard(
             }
         }
     }
+}
+
+// 单独排教室号。教务系统把楼栋代码写在括号里时，门牌号仍在括号之后。
+private val buildingAndRoom = Regex(
+    """^([\u4e00-\u9fff]+[楼樓教]|北[二三四五2345])[ \u3000]*""" +
+        """(?:(?:\([A-Z]{2,4}\d{0,2}\)|（[A-Z]{2,4}\d{0,2}）)[ \u3000]*)?([A-Za-z]*\d.*)$"""
+)
+
+internal fun compactTimetableClassroom(value: String): String {
+    val match = buildingAndRoom.matchEntire(value) ?: return value
+    val (_, building, room) = match.groupValues
+    return "$building\n$room"
 }

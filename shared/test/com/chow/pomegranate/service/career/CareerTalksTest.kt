@@ -44,7 +44,27 @@ class CareerTalksTest {
             assertEquals(7L, talk.id)
             assertEquals(CareerTalkSchedule(LocalDate(2026, 12, 10), "14:00–16:00"), talk.schedule)
             assertEquals("华南师范大学 · 石牌校区马克思主义学院一楼顺德厅", talk.location)
+            assertFalse(talk.isOnCampus)
             assertFalse(page.hasNextPage)
+        }
+    }
+
+    @Test
+    fun campusListIdentifiesPhysicalVenuesWhileKeepingTheOriginalLocation() = runTest {
+        HttpClient(MockEngine { request ->
+            assertEquals("inner", request.url.parameters["type"])
+            respond(
+                """{"code":1,"data":{"total":4,"list":[
+                    {"career_talk_id":1,"address":"乐学楼503"},
+                    {"career_talk_id":2,"school_id":114,"address":"立德楼321"},
+                    {"career_talk_id":3,"school_id":114,"address":"乐学楼503","is_yun":true},
+                    {"career_talk_id":4,"school_id":285,"address":"尚学楼307"}
+                ]}}"""
+            )
+        }).use { client ->
+            val talks = CareerTalks(client).getPage(CareerTalkCampus.OnCampus, CareerTalkStatus.All, "", 1).talks
+            assertEquals(listOf(true, true, false, false), talks.map { it.isOnCampus })
+            assertEquals(listOf("乐学楼503", "立德楼321", "乐学楼503", "尚学楼307"), talks.map { it.location })
         }
     }
 

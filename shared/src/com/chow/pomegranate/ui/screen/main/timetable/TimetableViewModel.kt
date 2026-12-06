@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -51,6 +52,8 @@ sealed interface TimetableUiState {
     data class Success(
         val timetable: Timetable,
         val display: TimetableDisplay,
+        val week: Int,
+        val day: Int,
     ) : TimetableUiState
 
     /** 加载失败。 */
@@ -95,6 +98,8 @@ class TimetableViewModel(
         field = MutableStateFlow(0)
     val showOtherWeeks: StateFlow<Boolean>
         field = MutableStateFlow(false)
+    val dayView: StateFlow<Boolean?>
+        field = MutableStateFlow(null)
 
     val customizations: StateFlow<Map<String, TimetableCourseCustomization>>
         field = MutableStateFlow(emptyMap())
@@ -130,6 +135,16 @@ class TimetableViewModel(
         viewModelScope.launch {
             preferenceRepository.observe("timetable_show_other_weeks")
                 .collect { showOtherWeeks.value = it == "true" }
+        }
+        viewModelScope.launch {
+            var saved = preferenceRepository.get(PreferenceKeys.TIMETABLE_DAY_VIEW)?.toBooleanStrictOrNull()
+            dayView.compareAndSet(null, saved)
+            dayView.filterNotNull().collect { value ->
+                if (value != saved) {
+                    preferenceRepository.set(PreferenceKeys.TIMETABLE_DAY_VIEW, value.toString())
+                    saved = value
+                }
+            }
         }
         viewModelScope.launch {
             sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
@@ -208,6 +223,10 @@ class TimetableViewModel(
         }
     }
 
+    fun setDayView(value: Boolean) {
+        dayView.value = value
+    }
+
     /** 从教务系统刷新课表。 */
     fun refresh() {
         refreshRequests.tryEmit(true)
@@ -269,5 +288,7 @@ class TimetableViewModel(
     private fun successState(timetable: Timetable) = TimetableUiState.Success(
         timetable = timetable,
         display = TimetableDisplay.of(timetable.courses, week = week.value),
+        week = week.value,
+        day = selectedDay.value,
     )
 }

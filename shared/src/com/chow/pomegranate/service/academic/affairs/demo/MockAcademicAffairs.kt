@@ -43,7 +43,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "数据结构",
             "林知远",
             "1-18周",
-            "实验楼 A301",
+            "博学楼409",
             DayOfWeek.MONDAY,
             setOf(1, 2),
             "计算机演示班"
@@ -52,7 +52,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "高等数学",
             "陈思雨",
             "1-17周(单)",
-            "教学楼 B202",
+            "立德楼321",
             DayOfWeek.MONDAY,
             setOf(5, 6)
         ),
@@ -60,7 +60,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "大学英语",
             "周明",
             "1-18周",
-            "教学楼 A105",
+            "敏学楼206",
             DayOfWeek.TUESDAY,
             setOf(3, 4)
         ),
@@ -84,7 +84,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "经济学导论",
             "李若溪",
             "1-18周",
-            "教学楼 C201",
+            "博学楼402",
             DayOfWeek.THURSDAY,
             setOf(7, 8)
         ),
@@ -92,12 +92,22 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "毛泽东思想和中国特色社会主义理论体系概论",
             "李若溪",
             "1-18周",
-            "教学楼 C305",
+            "尚学楼307",
             DayOfWeek.THURSDAY,
             setOf(5, 6)
         ),
         TimetableCourse("大学体育", "王晨", "1-18周", "体育馆", DayOfWeek.FRIDAY, setOf(3, 4)),
     )
+    private val classrooms = mapOf(
+        Campus.Canton to listOf("博学楼405", "立德楼321", "敏学楼206", "乐学楼503", "尚学楼307"),
+        Campus.Foshan to listOf("励学楼409", "拓新楼135", "笃行楼217", "同心楼304", "厚德楼104"),
+    )
+
+    private fun classroomAt(campus: Campus, index: Int): String {
+        val rooms = classrooms.getValue(campus)
+        return rooms[index % rooms.size]
+    }
+
     private val teachers = listOf(
         BasicTeacher("demo-teacher-1", "林知远", "信息学院"),
         BasicTeacher("demo-teacher-2", "陈思雨", "数学学院"),
@@ -157,7 +167,6 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 courses.map { course ->
                     course.copy(
                         clazz = "计算机演示 ${classIndex} 班",
-                        classroom = "教学楼 ${('A'.code + (classIndex - 1) % 3).toChar()}${200 + classIndex}",
                     )
                 }
             })
@@ -186,7 +195,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                         LocalDateTime(date, LocalTime(hour, 0)),
                         LocalDateTime(date, LocalTime(hour + 2, 0)),
                         Campus.Canton,
-                        "教学楼 B${201 + index}"
+                        classroomAt(Campus.Canton, index)
                     )
                 } + (0 until 12).map { index ->
                     val date = past.minus(index, DateTimeUnit.DAY)
@@ -196,7 +205,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                         LocalDateTime(date, LocalTime(9, 0)),
                         LocalDateTime(date, LocalTime(11, 0)),
                         Campus.Canton,
-                        "教学楼 A${105 + index}"
+                        classroomAt(Campus.Canton, index)
                     )
                 })
         }
@@ -448,7 +457,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 "李若溪",
                 DayOfWeek.TUESDAY,
                 5,
-                CourseSelectCategory.General
+                CourseSelectCategory.General,
+                classroom = "励学楼409",
             ),
             selectable(
                 "demo-select-2",
@@ -456,7 +466,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 "林知远",
                 DayOfWeek.THURSDAY,
                 3,
-                CourseSelectCategory.General
+                CourseSelectCategory.General,
+                classroom = "拓新楼135",
             ),
             selectable(
                 "demo-select-3",
@@ -464,25 +475,18 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 "周明",
                 DayOfWeek.FRIDAY,
                 7,
-                CourseSelectCategory.General
+                CourseSelectCategory.General,
+                classroom = "笃行楼217",
             ),
         ) + CourseSelectCategory.entries.flatMap { category ->
             demoCourseNames.take(48).mapIndexed { index, name ->
-                val room =
-                    "${if (index % 2 == 0) "教学楼" else "实验楼"} ${('A'.code + index % 3).toChar()}${201 + index}"
+                val campus = if (index % 3 == 0) Campus.Canton else Campus.Foshan
                 val full = index % 13 == 8
                 selectable(
                     "demo-${category.name}-$index", name, teachers[index % teachers.size].name,
-                    DayOfWeek.entries[index % 5], index % 6 * 2 + 1, category
+                    DayOfWeek.entries[index % 5], index % 6 * 2 + 1, category,
+                    classroom = classroomAt(campus, index), campus = campus,
                 ).copy(
-                    classroom = room,
-                    campusId = (if (index % 3 == 0) Campus.Canton else Campus.Foshan).courseSelectionId,
-                    schedules = listOf(
-                        SelectableCourse.ClassSchedule(
-                            (1..16).map(Int::toString), "1-16", index % 5 + 1,
-                            "${index % 6 * 2 + 1}-${index % 6 * 2 + 2}", room
-                        )
-                    ),
                     credits = if (category == CourseSelectCategory.General) 1.0 + index % 3 else 2.0 + index % 3,
                     totalHours = 16 * (1 + index % 4),
                     department = demoDepartments[index % demoDepartments.size],
@@ -727,7 +731,9 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         teacher: String,
         day: DayOfWeek,
         firstSection: Int,
-        category: CourseSelectCategory
+        category: CourseSelectCategory,
+        classroom: String,
+        campus: Campus = Campus.Foshan,
     ) = SelectableCourse(
         id = id,
         courseId = "DEMO-$id",
@@ -737,15 +743,15 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         teacher = teacher,
         teacherIds = teachers.first { it.name == teacher }.id,
         schedule = "1-16周 星期${"一二三四五六日"[day.ordinal]} $firstSection-${firstSection + 1}节",
-        classroom = "教学楼 A201",
-        campusId = Campus.Foshan.courseSelectionId,
+        classroom = classroom,
+        campusId = campus.courseSelectionId,
         schedules = listOf(
             SelectableCourse.ClassSchedule(
                 (1..16).map(Int::toString),
                 "1-16",
                 day.ordinal + 1,
                 "$firstSection-${firstSection + 1}",
-                "教学楼 A201"
+                classroom
             )
         ),
         capacity = 40,

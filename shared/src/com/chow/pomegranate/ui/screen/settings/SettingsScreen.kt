@@ -324,14 +324,6 @@ private fun SettingsContent(
             item { LanguageSetting(viewModel != null) }
 
             item {
-                PomSettingRow(
-                    stringResource(Res.string.version_history),
-                    Icons.Outlined.History,
-                    0,
-                    onClick = { backStack.add(VersionHistoryRoute) })
-            }
-
-            item {
                 // 周次设置
                 PomSettingRow(
                     stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
@@ -377,6 +369,14 @@ private fun SettingsContent(
                     onClick = { onStartupPromptsChange(!startupPromptsEnabled) },
                 )
                 startupPromptsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+
+            item {
+                PomSettingRow(
+                    stringResource(Res.string.version_history),
+                    Icons.Outlined.History,
+                    0,
+                    onClick = { backStack.add(VersionHistoryRoute) })
             }
 
             item {

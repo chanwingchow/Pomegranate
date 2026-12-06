@@ -73,6 +73,7 @@ import com.chow.pomegranate.ui.component.PomSearchBar
 import com.chow.pomegranate.ui.component.PomSearchTopBar
 import com.chow.pomegranate.ui.component.StudyDetailPlaceholder
 import com.chow.pomegranate.ui.component.StudyTabs
+import com.chow.pomegranate.ui.component.classroomText
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
@@ -281,7 +282,7 @@ private fun CareerTalkCard(talk: CareerTalk, selected: Boolean, onClick: () -> U
                 CareerTalkMetadata(
                     talk.company.takeUnless { it == talk.title }.orEmpty(),
                     talk.schedule.displayText(),
-                    talk.location,
+                    if (talk.isOnCampus) classroomText(talk.location) else talk.location,
                 )
                 if (talk.cancelled) Text(
                     stringResource(Res.string.career_talk_cancelled),

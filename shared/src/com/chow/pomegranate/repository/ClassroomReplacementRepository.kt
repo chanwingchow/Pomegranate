@@ -31,23 +31,45 @@ class ClassroomReplacements(
     private val active =
         rules.filter { it.enabled && it.source.isNotEmpty() && it.target == target }
             .sortedWith(compareBy<ClassroomReplacementRule> { it.isBuiltin }.thenByDescending { it.source.length })
+            .flatMap { rule ->
+                val source = rule.source
+                if (rule.isBuiltin && '（' in source) {
+                    listOf(source to rule, source.replace('（', '(').replace('）', ')') to rule)
+                } else listOf(source to rule)
+            }
 
-    fun format(value: String, custom: String? = null): String {
-        if (custom != null) return custom
+    fun format(value: String, custom: String? = null): String = custom ?: replace(value)
+
+    internal fun formatForTimetable(value: String, compact: (String) -> String): String {
+        var hasCustomParentheses = false
+        val formatted = replace(value) { rule ->
+            if (!rule.isBuiltin && rule.replacement.any { it == '(' || it == '（' }) {
+                hasCustomParentheses = true
+            }
+        }
+        return if (hasCustomParentheses) formatted else compact(formatted)
+    }
+
+    private inline fun replace(
+        value: String,
+        onReplacement: (ClassroomReplacementRule) -> Unit = {},
+    ): String {
         if (active.isEmpty()) return value
         return buildString {
             var position = 0
             while (position < value.length) {
-                val rule = active.firstOrNull { value.startsWith(it.source, position) }
-                if (rule == null) append(value[position++])
+                val match = active.firstOrNull { (source, _) -> value.startsWith(source, position) }
+                if (match == null) append(value[position++])
                 else {
+                    val (source, rule) = match
+                    onReplacement(rule)
                     append(rule.replacement)
-                    position += rule.source.length
+                    position += source.length
                     // 官方页面及部分系统会同时写正式名和简称，内置规则合并重复的括注。
                     if (rule.sourceUrl != null) {
                         val digitAlias =
                             rule.replacement.replace("北二", "北2").replace("北三", "北3")
-                                .replace("北五", "北5")
+                                .replace("北四", "北4").replace("北五", "北5")
                         val suffix = listOf(rule.replacement, digitAlias).distinct()
                             .flatMap { listOf("（$it）", "($it)") }
                             .firstOrNull { value.startsWith(it, position) }
@@ -85,10 +107,15 @@ class ClassroomReplacementRepository(private val preferences: AppPreferenceRepos
     private suspend fun load(): List<ClassroomReplacementRule> {
         val saved = preferences.get(key)
         val entries = decode(saved)
+        val classroomAliasesEnabled = entries.any { it.isBuiltin && it.target == NameReplacementTarget.Classroom && it.enabled }
         // Previously deleted defaults remain available, switched off rather than silently re-enabled.
         val rules = builtinNameRules.map { builtin ->
             entries.firstOrNull { it.id == builtin.id }
-                ?: builtin.copy(enabled = saved == null || entries.isNotEmpty() && builtin.target == NameReplacementTarget.Course)
+                ?: builtin.copy(
+                    enabled = saved == null ||
+                        entries.isNotEmpty() && builtin.target == NameReplacementTarget.Course ||
+                        classroomAliasesEnabled && builtin in additionalGdufeClassroomAliases
+                )
         } + entries.filterNot { it.isBuiltin }
         if (saved == null || entries != rules) preferences.set(key, json.encodeToString(rules))
         return rules

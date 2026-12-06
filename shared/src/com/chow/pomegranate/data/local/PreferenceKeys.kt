@@ -18,6 +18,9 @@ object PreferenceKeys {
     /** 当前周校准值及所在周周一，供跨周自动递增。 */
     const val WEEK_ANCHOR = "academic_week_anchor"
 
+    /** 课表视图，`true` 为日视图，`false` 为周视图。 */
+    const val TIMETABLE_DAY_VIEW = "timetable_day_view"
+
     /** 性别，取值为 `Gender` 的下标。 */
     const val GENDER = "gender"
 
