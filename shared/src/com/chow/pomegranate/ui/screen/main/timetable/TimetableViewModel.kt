@@ -100,6 +100,10 @@ class TimetableViewModel(
         field = MutableStateFlow(false)
     val dayView: StateFlow<Boolean?>
         field = MutableStateFlow(null)
+    internal val weekCardStyle: StateFlow<TimetableCardStyle?>
+        field = MutableStateFlow(null)
+    internal val dayCardStyle: StateFlow<TimetableCardStyle?>
+        field = MutableStateFlow(null)
 
     val customizations: StateFlow<Map<String, TimetableCourseCustomization>>
         field = MutableStateFlow(emptyMap())
@@ -146,6 +150,8 @@ class TimetableViewModel(
                 }
             }
         }
+        bindCardStylePreference(PreferenceKeys.TIMETABLE_WEEK_CARD_STYLE, weekCardStyle)
+        bindCardStylePreference(PreferenceKeys.TIMETABLE_DAY_CARD_STYLE, dayCardStyle)
         viewModelScope.launch {
             sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
                 clearTimetable()
@@ -225,6 +231,24 @@ class TimetableViewModel(
 
     fun setDayView(value: Boolean) {
         dayView.value = value
+    }
+
+    internal fun setCardStyle(dayView: Boolean, value: TimetableCardStyle) {
+        if (dayView) dayCardStyle.value = value else weekCardStyle.value = value
+    }
+
+    private fun bindCardStylePreference(key: String, style: MutableStateFlow<TimetableCardStyle?>) {
+        viewModelScope.launch {
+            val stored = preferenceRepository.get(key)
+            var saved = TimetableCardStyle.entries.firstOrNull { it.name == stored }
+            style.compareAndSet(null, saved)
+            style.filterNotNull().collect { value ->
+                if (value != saved) {
+                    preferenceRepository.set(key, value.name)
+                    saved = value
+                }
+            }
+        }
     }
 
     /** 从教务系统刷新课表。 */

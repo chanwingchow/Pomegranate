@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ fun ExpressiveActionCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    containerColor: Color = Color.Unspecified,
     content: @Composable ColumnScope.(pressed: Boolean) -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -46,7 +48,11 @@ fun ExpressiveActionCard(
     )
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        when {
+            selected -> colors.secondaryContainer
+            containerColor != Color.Unspecified -> containerColor
+            else -> colors.surfaceContainerLow
+        },
         MaterialTheme.motionScheme.fastEffectsSpec(), label = "Card selection"
     )
     // 按压波纹与选中态都使用主题色，避免默认 onSurface 灰色波纹在松开时突变。

@@ -21,6 +21,9 @@ object PreferenceKeys {
     /** 课表视图，`true` 为日视图，`false` 为周视图。 */
     const val TIMETABLE_DAY_VIEW = "timetable_day_view"
 
+    const val TIMETABLE_WEEK_CARD_STYLE = "timetable_week_card_style"
+    const val TIMETABLE_DAY_CARD_STYLE = "timetable_day_card_style"
+
     /** 性别，取值为 `Gender` 的下标。 */
     const val GENDER = "gender"
 

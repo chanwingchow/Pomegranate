@@ -79,6 +79,7 @@ import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.show_courses_outside_week
+import com.chow.pomegranate.timetable_card_style
 import com.chow.pomegranate.timetable_day_view
 import com.chow.pomegranate.timetable_notes
 import com.chow.pomegranate.timetable_options
@@ -119,6 +120,8 @@ fun TimetableScreen(
     val currentWeek by viewModel.currentWeek.collectAsState()
     val showOtherWeeks by viewModel.showOtherWeeks.collectAsState()
     val savedDayView by viewModel.dayView.collectAsState()
+    val weekCardStyle by viewModel.weekCardStyle.collectAsState()
+    val dayCardStyle by viewModel.dayCardStyle.collectAsState()
     val customizations by viewModel.customizations.collectAsState()
     val today = rememberCurrentDate()
     LaunchedEffect(today) { viewModel.updateDate(today) }
@@ -126,6 +129,11 @@ fun TimetableScreen(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val useDayView = viewingSelectedDay || (savedDayView ?: (density.fontScale > 1.5f))
+    val cardStyle = if (useDayView) {
+        dayCardStyle ?: TimetableCardStyle.Neutral
+    } else {
+        weekCardStyle ?: TimetableCardStyle.Colorful
+    }
     val success = state as? TimetableUiState.Success
     val timetableOwner = success?.timetable?.ownerKey()
     // Use the resolved week for the first visible page when a timetable loads.
@@ -139,6 +147,10 @@ fun TimetableScreen(
     val pager = if (useDayView) dayPager else weekPager
     val displayedWeek = if (useDayView) pager.currentPage / 7 else pager.currentPage
     val displayedDay = if (useDayView) pager.currentPage % 7 else day
+    val timetableCourses = success?.timetable?.courses.orEmpty()
+    val colors = MaterialTheme.colorScheme
+    val courseColors = remember(cardStyle, timetableCourses, colors) { cardStyle.courseColors(timetableCourses, colors) }
+    var showCardStyleDialog by rememberSaveable { mutableStateOf(false) }
     var previousMode by remember { mutableStateOf<Boolean?>(null) }
     var navigationTarget by remember { mutableStateOf<Int?>(null) }
 
@@ -207,6 +219,17 @@ fun TimetableScreen(
             )
         )
     }
+    if (showCardStyleDialog) {
+        TimetableCardStyleDialog(
+            dayView = useDayView,
+            selected = cardStyle,
+            onSelect = {
+                viewModel.setCardStyle(useDayView, it)
+                showCardStyleDialog = false
+            },
+            onDismiss = { showCardStyleDialog = false },
+        )
+    }
     Scaffold(topBar = {
         TimetableHeader(
             displayedWeek,
@@ -235,6 +258,7 @@ fun TimetableScreen(
             },
             onPickWeek = { backStack.add(TimetableWeekRoute(displayedWeek)) },
             onShowOtherWeeks = viewModel::setShowOtherWeeks,
+            onPickCardStyle = { showCardStyleDialog = true },
             onNotes = { success?.let { backStack.add(TimetableNotesRoute(it.timetable.note.orEmpty())) } },
             onRefresh = viewModel::refresh
         )
@@ -310,6 +334,7 @@ fun TimetableScreen(
                                 courses,
                                 value.timetable,
                                 customizations,
+                                courseColors,
                                 pageWeek,
                                 campus,
                                 bottom,
@@ -346,7 +371,7 @@ fun TimetableScreen(
                                 viewingSelectedDay = true
                             })
                         TimetableWeek(
-                            display, value.timetable, customizations,
+                            display, value.timetable, customizations, courseColors,
                             ((gridHeight - 64.dp - bottom - 48.dp) / TIMETABLE_ROW_COUNT).coerceAtLeast(
                                 80.dp * density.fontScale.coerceAtLeast(1f)
                             ), bottom, wide, periodGutter, columnSpacing,
@@ -376,6 +401,7 @@ private fun TimetableHeader(
     onDayView: (Boolean) -> Unit,
     onPickWeek: () -> Unit,
     onShowOtherWeeks: (Boolean) -> Unit,
+    onPickCardStyle: () -> Unit,
     onNotes: () -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -408,22 +434,27 @@ private fun TimetableHeader(
                     onClick = { menu = false; onReturnToday() })
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.switch_semester)) },
+                    leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
                     onClick = { menu = false; onPickSemester() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.refresh_timetable)) },
                     leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                     onClick = { menu = false; onRefresh() })
-                    leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.timetable_card_style)) },
+                    leadingIcon = { Icon(Icons.Rounded.Palette, null) },
+                    onClick = { menu = false; onPickCardStyle() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.show_courses_outside_week)) },
+                    leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
                     trailingIcon = { Switch(showOtherWeeks, onCheckedChange = null) },
                     onClick = { onShowOtherWeeks(!showOtherWeeks) }
                 )
             }
         }
     }
-                    leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
     if (compact) {
         PomToolbarSurface {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
@@ -782,6 +813,7 @@ private fun TimetableWeek(
     display: TimetableDisplay,
     timetable: Timetable,
     customizations: Map<String, TimetableCourseCustomization>,
+    courseColors: Map<String, Color>,
     rowHeight: Dp,
     bottom: Dp,
     wide: Boolean,
@@ -878,7 +910,8 @@ private fun TimetableWeek(
                         wide,
                         (LocalTimetableDetailPane.current && key in selection),
                         !first.isInWeek(week),
-                        customizations[key]
+                        customizations[key],
+                        courseColors[first.name],
                     ) { onClick(courses, row, day) }
                 }
             }
@@ -897,6 +930,7 @@ private fun CourseCell(
     selected: Boolean,
     otherWeek: Boolean,
     customization: TimetableCourseCustomization?,
+    courseColor: Color?,
     onClick: () -> Unit
 ) {
     TimetableCourseCard(
@@ -912,6 +946,7 @@ private fun CourseCell(
         compactWeek = !wide,
         nameOverride = customization?.name,
         classroomOverride = customization?.classroom,
+        colorOverride = courseColor,
         onClick = onClick
     )
 }
@@ -922,6 +957,7 @@ private fun TimetableDay(
     courses: List<TimetableCourse>,
     timetable: Timetable,
     customizations: Map<String, TimetableCourseCustomization>,
+    courseColors: Map<String, Color>,
     week: Int,
     campus: Campus,
     bottom: Dp,
@@ -946,6 +982,7 @@ private fun TimetableDay(
                 customizations[course.lesson(timetable.ownerKey()).key],
                 campus,
                 otherWeek = !course.isInWeek(week),
+                courseColor = courseColors[course.name],
                 onClick = { onClick(course) }
             )
         }
@@ -958,6 +995,7 @@ private fun TimetableDayCourseCard(
     customization: TimetableCourseCustomization?,
     campus: Campus,
     otherWeek: Boolean,
+    courseColor: Color?,
     onClick: () -> Unit,
 ) {
     val sections = course.sections.sorted()
@@ -971,7 +1009,10 @@ private fun TimetableDayCourseCard(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
 
-    ExpressiveActionCard(onClick = onClick) { _ ->
+    ExpressiveActionCard(
+        onClick = onClick,
+        containerColor = if (otherWeek) Color.Unspecified else courseColor ?: Color.Unspecified,
+    ) { _ ->
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (time.isNotEmpty() || sectionLabel.isNotEmpty()) {
                 Row(

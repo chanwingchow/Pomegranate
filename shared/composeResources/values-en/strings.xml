@@ -894,6 +894,13 @@
     <string name="this_semester">This semester</string>
     <string name="time">Time</string>
     <string name="timetable_day_view">Day</string>
+    <string name="timetable_card_style">Card colors</string>
+    <string name="timetable_card_style_primary">Single color</string>
+    <string name="timetable_card_style_theme">Theme colors</string>
+    <string name="timetable_card_style_colorful">Color by course</string>
+    <string name="timetable_card_style_neutral">Default background</string>
+    <string name="timetable_week_card_style">Week view colors</string>
+    <string name="timetable_day_card_style">Day view colors</string>
     <string name="timetable_filter_fields">Day, period, week, instructor, classroom, class</string>
     <string name="timetable_notes">Timetable notes</string>
     <string name="timetable_options">Timetable options</string>

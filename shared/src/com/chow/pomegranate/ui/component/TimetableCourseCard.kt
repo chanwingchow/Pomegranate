@@ -10,10 +10,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -43,6 +46,7 @@ internal fun TimetableCourseCard(
     compactWeek: Boolean = false,
     nameOverride: String? = null,
     classroomOverride: String? = null,
+    colorOverride: Color? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -51,13 +55,14 @@ internal fun TimetableCourseCard(
         if (compactWeek) LocalClassroomReplacements.current.formatForTimetable(room, ::compactTimetableClassroom)
         else classroomText(room)
     }
-    val color = when ((colorKey.hashCode() and Int.MAX_VALUE) % 3) {
+    val color = colorOverride ?: when ((colorKey.hashCode() and Int.MAX_VALUE) % 3) {
         0 -> colors.primaryContainer
         1 -> colors.tertiaryContainer
         else -> colors.secondaryContainer
     }
     val shape = MaterialTheme.shapes.medium
     val containerColor = if (otherWeek) colors.surfaceContainerLow else color
+    val darkTheme = colors.surface.luminance() < .5f
     val description = listOfNotNull(
         stringResource(Res.string.course_outside_selected_week).takeIf { otherWeek },
         stringResource(Res.string.overlapping_courses_hint, count).takeIf { count > 1 },
@@ -66,9 +71,11 @@ internal fun TimetableCourseCard(
         // 叠层只在卡片外缘画提示，不占名称或教室的布局空间。
         for (layer in minOf(count - 1, 2) downTo 1) {
             val shift = (layer + 1).dp
+            val layerColor = if (darkTheme) lerp(containerColor, colors.onSurface, .12f) else containerColor
+            val layerOutline = if (darkTheme) colors.outline else colors.outlineVariant
             Box(
                 Modifier.matchParentSize().offset(x = shift, y = -shift)
-                    .background(containerColor, shape).border(1.dp, colors.outlineVariant, shape)
+                    .background(layerColor, shape).border(1.dp, layerOutline, shape)
             )
         }
         Surface(

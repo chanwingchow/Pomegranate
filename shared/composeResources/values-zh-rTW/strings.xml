@@ -894,6 +894,13 @@
     <string name="this_semester">本學期</string>
     <string name="time">時間</string>
     <string name="timetable_day_view">日</string>
+    <string name="timetable_card_style">卡片配色</string>
+    <string name="timetable_card_style_primary">純色</string>
+    <string name="timetable_card_style_theme">主題多色</string>
+    <string name="timetable_card_style_colorful">依課程配色</string>
+    <string name="timetable_card_style_neutral">預設底色</string>
+    <string name="timetable_week_card_style">週檢視配色</string>
+    <string name="timetable_day_card_style">日檢視配色</string>
     <string name="timetable_filter_fields">星期、節次、週次、教師、教室、班級</string>
     <string name="timetable_notes">課表備註</string>
     <string name="timetable_options">課表選項</string>
