@@ -51,9 +51,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import com.chow.pomegranate.Res
-import com.chow.pomegranate.career_talk_brochure_image
+import com.chow.pomegranate.career_talk_image_preview
 import com.chow.pomegranate.career_talk_image_saved
 import com.chow.pomegranate.career_talk_save_image
 import com.chow.pomegranate.close
@@ -96,6 +99,11 @@ internal fun CareerTalkImagePreview(route: CareerTalkImageRoute) {
     val closePreview: () -> Unit = {
         if (backStack.lastOrNull() == route) backStack.popDestination()
     }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = backStack.lastOrNull() == route,
+        onBackCompleted = closePreview,
+    )
 
     CareerTalkImageSystemBars()
     MaterialTheme(colorScheme = darkColorScheme(primary = Color.White)) {
@@ -214,7 +222,7 @@ private fun ZoomableCareerTalkImage(
     ) {
         AsyncImage(
             model = route.url,
-            contentDescription = route.description.ifBlank { stringResource(Res.string.career_talk_brochure_image) },
+            contentDescription = route.description.ifBlank { stringResource(Res.string.career_talk_image_preview) },
             contentScale = ContentScale.Fit,
             onSuccess = { result ->
                 intrinsicSize = Size(result.result.image.width.toFloat(), result.result.image.height.toFloat())

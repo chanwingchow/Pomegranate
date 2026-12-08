@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.OpenInBrowser
 import androidx.compose.material3.IconButton
@@ -40,15 +41,15 @@ import com.chow.pomegranate.repository.NoticeDetail
 import com.chow.pomegranate.repository.NoticeRepository
 import com.chow.pomegranate.service.academic.notice.model.BasicNotice
 import com.chow.pomegranate.ui.component.BackIconButton
-import com.chow.pomegranate.ui.component.BackToTopButton
+import com.chow.pomegranate.ui.component.DocumentWebView
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.component.isStudyTwoPane
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.career.CareerTalkImageRoute
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
-import de.charlex.compose.htmltext.material3.HtmlText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,7 +161,6 @@ private fun NoticeDetailScreen(
         }
     }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val twoPane = isStudyTwoPane()
     // UI 状态
     val uiState by viewModel.uiState.collectAsState()
@@ -195,7 +195,6 @@ private fun NoticeDetailScreen(
                 },
             )
         },
-        floatingActionButton = { BackToTopButton(listState) },
     ) { innerPadding ->
         val contentPadding = innerPadding + PaddingValues(16.dp)
 
@@ -209,9 +208,10 @@ private fun NoticeDetailScreen(
 
             is NoticeDetailUiState.Success -> NoticeDetailContent(
                 detail = state.detail,
-                listState = listState,
                 onOpenInBrowser = openLink,
-                contentPadding = contentPadding,
+                onPreviewImage = { url, description -> backStack.add(CareerTalkImageRoute(url, description)) },
+                contentPadding = innerPadding,
+                coveredByImagePreview = backStack.lastOrNull() is CareerTalkImageRoute,
             )
         }
     }
@@ -225,56 +225,50 @@ private fun NoticeDetailContent(
     detail: NoticeDetail,
     onOpenInBrowser: (String) -> Unit,
     contentPadding: PaddingValues,
-    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onPreviewImage: (String, String) -> Unit,
+    coveredByImagePreview: Boolean = false,
 ) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+    if (detail.html.isNotBlank()) {
+        DocumentWebView(
+            html = detail.html,
+            onOpenLink = onOpenInBrowser,
+            modifier = Modifier.fillMaxSize(),
+            baseUrl = detail.urlString,
+            title = detail.title,
+            subtitle = detail.date,
+            showBackToTop = true,
+            useNoticeTypography = true,
+            contentPadding = contentPadding,
+            onPreviewImage = { image -> onPreviewImage(image.url, image.description) },
+            coveredByImagePreview = coveredByImagePreview,
+        )
+        return
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(contentPadding + PaddingValues(16.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                // 标题
-                Text(
-                    detail.title,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-
-                // 发布日期
-                Text(
-                    detail.date,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(detail.title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                detail.date,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
-        // PDF 通知只给出下载入口
         detail.pdfUrlString?.let { pdfUrl ->
-            item {
-                Text(
-                    text = stringResource(Res.string.open_notice_pdf),
-                    // 打开 PDF 本身，而不是通知页——否则用户点进去还是同一个页面
-                    modifier = Modifier.clickable { onOpenInBrowser(pdfUrl) },
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
-
-        if (detail.html.isNotBlank()) {
-            item {
-                // HTML 正文
-                HtmlText(
-                    text = detail.html,
-                    onUriClick = onOpenInBrowser,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            Text(
+                text = stringResource(Res.string.open_notice_pdf),
+                modifier = Modifier.clickable { onOpenInBrowser(pdfUrl) },
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
     }
 }
@@ -292,6 +286,7 @@ private fun NoticeDetailContentPreview() {
             ),
             onOpenInBrowser = {},
             contentPadding = PaddingValues(16.dp),
+            onPreviewImage = { _, _ -> },
         )
     }
 }

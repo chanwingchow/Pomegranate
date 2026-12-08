@@ -59,7 +59,7 @@ internal data class CareerTalkDetail(
     val schedule: CareerTalkSchedule,
     val venue: CareerTalkVenue,
     val company: String,
-    val brochure: List<CareerTalkBrochureBlock>,
+    val brochure: CareerTalkBrochure,
 )
 
 /** 广财就业网的公开宣讲会。使用独立客户端，避免携带教务会话。 */

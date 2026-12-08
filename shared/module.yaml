@@ -47,7 +47,7 @@ dependencies:
   - $libs.koin.compose.navigation3
   - $libs.kotlinx.io.core
   - $libs.ksoup
-  - $libs.html.text
+  - $libs.webview
   - $libs.moon.ocr
   - $libs.room.runtime
   - $libs.sqlite.bundled

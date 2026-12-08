@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +26,7 @@ import com.chow.pomegranate.no_degree_plan
 import com.chow.pomegranate.refresh
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
-import com.chow.pomegranate.ui.component.BackToTopButton
+import com.chow.pomegranate.ui.component.DocumentWebView
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
@@ -38,7 +36,6 @@ import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
-import de.charlex.compose.htmltext.material3.HtmlText
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -89,8 +86,6 @@ private fun AcademicProgramContent(
     viewModel: AcademicProgramViewModel? = null,
 ) {
     val backStack = LocalBackStack.current
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-
     // 打开培养方案中的链接
     val uriHandler = LocalUriHandler.current
 
@@ -127,7 +122,6 @@ private fun AcademicProgramContent(
                 },
             )
         },
-        floatingActionButton = { BackToTopButton(listState) },
     ) { innerPadding ->
         val contentPadding = innerPadding + PaddingValues(16.dp)
 
@@ -159,19 +153,13 @@ private fun AcademicProgramContent(
                             contentPadding = contentPadding,
                             message = stringResource(Res.string.no_degree_plan)
                         )
-                        else LazyColumn(
+                        else DocumentWebView(
+                            html = uiState.html,
+                            onOpenLink = { runCatching { uriHandler.openUri(it) } },
                             modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
-                            state = listState,
-                            contentPadding = contentPadding,
-                        ) {
-                            item {
-                                HtmlText(
-                                    text = uiState.html,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    onUriClick = { uriHandler.openUri(it) },
-                                )
-                            }
-                        }
+                            showBackToTop = true,
+                            contentPadding = innerPadding,
+                        )
                     }
                 }
 

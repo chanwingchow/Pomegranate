@@ -111,7 +111,15 @@ fun packageDesktop(
         "--main-class", "com.chow.pomegranate.MainKt", "--dest", destination.toString(),
         "--icon", icon.toString(), "--add-modules", "ALL-MODULE-PATH",
     )
-    if (mac) command += listOf("--mac-package-identifier", "com.chow.pomegranate")
+    command += listOf(
+        "--java-options", "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
+        "--java-options", "--add-opens=java.desktop/java.awt.peer=ALL-UNNAMED",
+    )
+    if (mac) command += listOf(
+        "--mac-package-identifier", "com.chow.pomegranate",
+        "--java-options", "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+        "--java-options", "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+    )
     if (!mac && !windows && format == "deb") command += listOf(
         "--linux-package-name",
         "com.chow.pomegranate"

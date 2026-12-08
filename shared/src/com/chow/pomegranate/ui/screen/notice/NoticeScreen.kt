@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.twotone.NotificationsActive
 import androidx.compose.material.icons.twotone.OpenInBrowser
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -435,7 +436,7 @@ private fun NoticeCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ExpressiveIconBadge(
-                    Icons.TwoTone.OpenInBrowser,
+                    Icons.TwoTone.NotificationsActive,
                     notice.title.hashCode().and(Int.MAX_VALUE),
                     pressed,
                     Modifier.size(36.dp),

@@ -71,10 +71,12 @@ internal class AcademicImpl(
     }
 
     override suspend fun getAcademicProgram(): AcademicProgram {
-        val html = httpClient.get("/jsxsd/pyfa/pyfazd_query")
-            .bodyAsText()
-
-        return AcademicProgramParser.parse(html, userId = userId.requireAcademicUserId())
+        val response = httpClient.get("/jsxsd/pyfa/pyfazd_query")
+        return AcademicProgramParser.parse(
+            html = response.bodyAsText(),
+            userId = userId.requireAcademicUserId(),
+            baseUrl = response.request.url.toString(),
+        )
     }
 
     override suspend fun getGraduationAudit(isPrimary: Boolean): GraduationAudit {

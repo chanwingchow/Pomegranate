@@ -74,7 +74,7 @@ import com.chow.pomegranate.ui.component.PomSearchTopBar
 import com.chow.pomegranate.ui.component.StudyDetailPlaceholder
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.classroomText
-import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
+import com.chow.pomegranate.ui.navigation.AlertDialogSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
 import kotlinx.datetime.number
@@ -97,10 +97,9 @@ internal fun EntryProviderScope<NavKey>.careerTalkEntries() {
         ),
     ) { CareerTalkScreen() }
     entry<CareerTalkDetailRoute>(
-        metadata = ListDetailSceneStrategy.detailPane(sceneKey = "careerTalks") +
-            BottomSheetSceneStrategy.adaptiveDetail(),
+        metadata = ListDetailSceneStrategy.detailPane(sceneKey = "careerTalks"),
     ) { CareerTalkDetailScreen(it) }
-    entry<CareerTalkImageRoute> { CareerTalkImagePreview(it) }
+    entry<CareerTalkImageRoute>(metadata = AlertDialogSceneStrategy.contentOverlay()) { CareerTalkImagePreview(it) }
 }
 
 @Composable

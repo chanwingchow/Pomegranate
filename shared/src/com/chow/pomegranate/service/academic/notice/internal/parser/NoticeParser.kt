@@ -39,7 +39,7 @@ internal object NoticeParser {
             // 正文附件通常使用 /_upload/... 相对地址，交给系统前必须补全。
             content.select("a[href]").forEach { link ->
                 val absoluteUrl = link.absUrl("href")
-                if (absoluteUrl.isNotBlank()) link.attr("href", absoluteUrl)
+                if (absoluteUrl.isNotBlank() && !link.attr("href").startsWith('#')) link.attr("href", absoluteUrl)
             }
 
             return@withContext Notice.Html(

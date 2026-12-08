@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.career
 
+import com.fleeksoft.ksoup.Ksoup
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -13,7 +14,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class CareerTalksTest {
@@ -112,7 +113,7 @@ class CareerTalksTest {
             assertEquals("校招宣讲", detail.title)
             assertEquals(CareerTalkSchedule(LocalDate(2026, 12, 2), "19:00"), detail.schedule)
             assertEquals(CareerTalkVenue("广东财经大学 · 勤学楼506", "勤学楼506"), detail.venue)
-            val brochure = assertIs<CareerTalkBrochureBlock.Html>(detail.brochure.single()).text
+            val brochure = detail.brochure.html
             assertContains(brochure, "岗位；详情")
             assertContains(brochure, "https://grad.gdufe.edu.cn/docs/recruit.pdf")
             assertTrue("javascript:" !in brochure)
@@ -121,24 +122,47 @@ class CareerTalksTest {
 
     @Test
     fun brochureKeepsImagesBetweenTheOriginalTextAndPreservesFormatting() {
-        val blocks = parseCareerTalkBrochure(
+        val brochure = parseCareerTalkBrochure(
             """
             <p><a href="/apply"><strong>扫码报名<img src="//o.bysjy.com.cn/qr.png" alt="报名二维码">报名说明</strong></a></p>
-            <p><img data-src="/docs/poster.jpg" src="/placeholder.png"></p>
+            <table><tr><td><img data-src="/docs/poster.jpg" src="/placeholder.png"></td></tr></table>
             <p>联系方式<img src="javascript:void(0)" alt="补充说明"></p>
             """.trimIndent(),
             "https://grad.gdufe.edu.cn/detail/career?id=7",
         )
 
-        assertEquals(5, blocks.size)
-        for ((index, text) in listOf(0 to "扫码报名", 2 to "报名说明")) {
-            val html = assertIs<CareerTalkBrochureBlock.Html>(blocks[index]).text
-            assertContains(html, "<strong>$text</strong>")
-            assertContains(html, "https://grad.gdufe.edu.cn/apply")
-        }
-        assertEquals(CareerTalkBrochureBlock.Image("https://o.bysjy.com.cn/qr.png", "报名二维码"), blocks[1])
-        assertEquals(CareerTalkBrochureBlock.Image("https://grad.gdufe.edu.cn/docs/poster.jpg", ""), blocks[3])
-        assertContains(assertIs<CareerTalkBrochureBlock.Html>(blocks[4]).text, "联系方式补充说明")
+        val body = Ksoup.parse(brochure.html).body()
+        val application = assertNotNull(body.selectFirst("a"))
+        assertEquals("https://grad.gdufe.edu.cn/apply", application.attr("href"))
+        assertContains(application.html(), "扫码报名<img")
+        assertContains(application.html(), ">报名说明</strong>")
+        assertEquals("https://o.bysjy.com.cn/qr.png", application.selectFirst("strong img")?.attr("src"))
+        assertEquals(
+            listOf(CareerTalkBrochureImage("https://grad.gdufe.edu.cn/docs/poster.jpg", "")),
+            brochure.previewImages,
+        )
+        assertEquals("${BrochureImageLink}0", body.selectFirst("table td a")?.attr("href"))
+        assertContains(body.text(), "联系方式补充说明")
+    }
+
+    @Test
+    fun brochureJoinsWrappedNumberedTextWithoutJoiningSeparateItems() {
+        val brochure = parseCareerTalkBrochure(
+            """
+                <p style="text-indent:28px;">1.负责相应业务的商务拓展，对项目结果负责，完成各部门协调，保证与合作伙伴的合</p>
+                <p style="text-indent:28px;"><span>作顺利落地；</span></p>
+                <p style="text-indent:28px;">2.负责后续工作；</p>
+                <p style="text-indent:28px;"><strong>工作地点</strong></p>
+            """.trimIndent(),
+            "https://grad.gdufe.edu.cn/",
+        )
+
+        val paragraphs = Ksoup.parse(brochure.html).select("p")
+        assertEquals(3, paragraphs.size)
+        assertContains(paragraphs.first()!!.text(), "合作顺利落地；")
+        assertNotNull(paragraphs.first()!!.selectFirst("span"))
+        assertEquals("2.负责后续工作；", paragraphs[1].text())
+        assertNotNull(paragraphs[2].selectFirst("strong"))
     }
 
     @Test

@@ -1,6 +1,8 @@
 # Native entry points and JNA structures used by desktop OCR.
 -keep class com.sun.jna.** { *; }
 -keep class net.sourceforge.tess4j.** { *; }
+-keep class org.cef.** { *; }
+-keep class kotlinx.coroutines.swing.SwingDispatcherFactory
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }

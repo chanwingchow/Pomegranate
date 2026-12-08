@@ -40,7 +40,7 @@ koin = "4.2.2"
 koinCompiler = "1.2.3"
 koltinx-io = "0.9.3"
 ksoup = "0.2.6"
-htmlText = "3.0.0-beta02"
+webview = "2.0.3"
 moonKmp = "1.0.0"
 tess4j = "5.21.0"
 
@@ -116,7 +116,7 @@ koin-compose-navigation3 = { module = "io.insert-koin:koin-compose-navigation3" 
 koin-android = { module = "io.insert-koin:koin-android" }
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "koltinx-io" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
-html-text = { module = "de.charlex.compose:html-text-material3", version.ref = "htmlText" }
+webview = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "webview" }
 moon-ocr = { module = "io.github.moondev-studio:moon-ocr-kmp", version.ref = "moonKmp" }
 tess4j = { module = "net.sourceforge.tess4j:tess4j", version.ref = "tess4j" }
 java-keyring = { module = "com.github.javakeyring:java-keyring", version = "1.0.4" }
