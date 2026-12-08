@@ -79,6 +79,7 @@ import com.chow.pomegranate.campus_card_balance_electricity
 import com.chow.pomegranate.campus_card_balance_water
 import com.chow.pomegranate.campus_card_building
 import com.chow.pomegranate.campus_card_connect
+import com.chow.pomegranate.campus_card_connect_required
 import com.chow.pomegranate.campus_card_dorm
 import com.chow.pomegranate.campus_card_electricity
 import com.chow.pomegranate.campus_card_empty_choices
@@ -90,8 +91,10 @@ import com.chow.pomegranate.cancel
 import com.chow.pomegranate.captcha
 import com.chow.pomegranate.captcha_display_failed
 import com.chow.pomegranate.confirm
+import com.chow.pomegranate.connect_webvpn
 import com.chow.pomegranate.connection_method
 import com.chow.pomegranate.login
+import com.chow.pomegranate.logging_in
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.open_in_browser
 import com.chow.pomegranate.otp_code
@@ -109,9 +112,13 @@ import com.chow.pomegranate.sso_password
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.ChooseSavedOtpButton
+import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
+import com.chow.pomegranate.ui.component.InlineErrorCard
+import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
+import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomStateTextField
@@ -153,6 +160,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
     val account = vpnAccount.ifEmpty { accounts.firstOrNull { it.isActive && !it.isDemo }?.userId.orEmpty() }
     val backStack = LocalBackStack.current
     val uriHandler = LocalUriHandler.current
+    val openPortal = { uriHandler.openUri(CAMPUS_CARD_PORTAL) }
     val ready = state.login == CampusCardLogin.Ready
     val fees = CampusFee.entries
     val pager = rememberPagerState(initialPage = state.fee.ordinal) { fees.size }
@@ -189,7 +197,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                             text = { Text(stringResource(Res.string.open_in_browser)) },
                             onClick = {
                                 showConnectionMenu = false
-                                uriHandler.openUri(CAMPUS_CARD_PORTAL)
+                                openPortal()
                             },
                         )
                     }
@@ -255,24 +263,35 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                 }
                 return@PomPullToRefreshBox
             }
-            CampusCardList(padding, state.error) {
-                when (val stage = state.login) {
-                    null -> if (!state.demo) item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (state.needsWebVpn) backStack.add(LoginRoute) else viewModel.connect()
-                                },
-                                enabled = !state.busy,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(Res.string.campus_card_connect)) }
+            if (state.login == null) {
+                val error = state.error
+                when {
+                    state.busy -> LoadingContent(contentPadding = padding)
+                    error != null -> ErrorContent(
+                        message = stringResource(error),
+                        contentPadding = padding,
+                    ) {
+                        FlowRow(horizontalArrangement = Arrangement.Center) {
                             if (state.needsWebVpn) {
-                                TextButton(onClick = viewModel::connect, enabled = !state.busy) {
-                                    Text(stringResource(Res.string.retry))
+                                TextButton(onClick = { backStack.add(LoginRoute) }) {
+                                    Text(stringResource(Res.string.connect_webvpn))
                                 }
                             }
+                            TextButton(onClick = viewModel::connect) { Text(stringResource(Res.string.retry)) }
+                            TextButton(onClick = openPortal) { Text(stringResource(Res.string.open_in_browser)) }
                         }
                     }
+                    !state.demo -> NotLoggedInContent(
+                        onLogin = viewModel::connect,
+                        contentPadding = padding,
+                        message = stringResource(Res.string.campus_card_connect_required),
+                        buttonLabel = stringResource(Res.string.campus_card_connect),
+                    )
+                }
+                return@PomPullToRefreshBox
+            }
+            CampusCardList(padding, state.error) {
+                when (val stage = state.login) {
                     CampusCardLogin.Credentials -> item {
                         CampusCardCredentials(account, vpnAccount.isNotEmpty(), state.busy, viewModel::signIn)
                     }
@@ -295,9 +314,8 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                             onSubmit = viewModel::submitOtp,
                         )
                     }
-                    CampusCardLogin.Ready -> Unit
+                    CampusCardLogin.Ready, null -> Unit
                 }
-                if (state.busy) item { PomLoadingIndicator(Modifier.padding(start = 8.dp)) }
             }
         }
     }
@@ -320,7 +338,7 @@ private fun CampusCardList(
         ) {
             content()
             if (error != null) {
-                item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) }
+                item { InlineErrorCard(stringResource(error)) }
             }
         }
     }
@@ -357,7 +375,7 @@ private fun CampusCardCredentials(
                 password.clearText()
             },
             enabled = !busy && user.text.isNotBlank() && password.text.isNotBlank(),
-        ) { Text(stringResource(Res.string.login)) }
+        ) { Text(stringResource(if (busy) Res.string.logging_in else Res.string.login)) }
     }
 }
 
@@ -408,7 +426,7 @@ private fun CampusCardChallenge(
                 },
                 enabled = enabled && if (otp) code.text.length == 6 && code.text.all { it in '0'..'9' }
                 else code.text.isNotBlank(),
-            ) { Text(stringResource(Res.string.confirm)) }
+            ) { Text(stringResource(if (busy) Res.string.logging_in else Res.string.confirm)) }
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
         }
     }

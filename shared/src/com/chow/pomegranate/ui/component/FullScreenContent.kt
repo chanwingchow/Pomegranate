@@ -2,8 +2,10 @@ package com.chow.pomegranate.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
@@ -14,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -84,6 +87,21 @@ fun ErrorContent(
     contentPadding: PaddingValues = PaddingValues.Zero,
     message: String? = null,
 ) {
+    ErrorContent(
+        message = message ?: throwable.loginMessageResource?.let { stringResource(it) }
+            ?: throwable.message ?: throwable.toString(),
+        modifier = modifier,
+        contentPadding = contentPadding,
+    )
+}
+
+@Composable
+fun ErrorContent(
+    message: String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues.Zero,
+    actions: (@Composable () -> Unit)? = null,
+) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(16.dp),
         contentPadding = contentPadding + PaddingValues(16.dp),
@@ -102,10 +120,24 @@ fun ErrorContent(
             )
         }
 
-        item {
-            val text = message ?: throwable.loginMessageResource?.let { stringResource(it) }
-                ?: throwable.message ?: throwable.toString()
-            Text(text, textAlign = TextAlign.Center)
+        item { Text(message, textAlign = TextAlign.Center) }
+        if (actions != null) item { actions() }
+    }
+}
+
+@Composable
+internal fun InlineErrorCard(message: String, detail: String? = null) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(message, style = MaterialTheme.typography.titleSmall)
+            if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

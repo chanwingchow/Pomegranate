@@ -382,6 +382,7 @@
     <string name="academic_cache_timestamp">Saved on this device · Last synced %1$s</string>
     <string name="campus_card">Dorm utilities</string>
     <string name="campus_card_connect">Connect campus card</string>
+    <string name="campus_card_connect_required">Connect your campus card to check your dorm utility balances.</string>
     <string name="campus_card_electricity">Electricity</string>
     <string name="campus_card_water">Tap water</string>
     <string name="campus_card_dorm">Dorm room</string>

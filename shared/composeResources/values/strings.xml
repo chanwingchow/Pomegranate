@@ -425,6 +425,7 @@
     <string name="academic_cache_timestamp">本地记录 · 上次同步 %1$s</string>
     <string name="campus_card">宿舍水电</string>
     <string name="campus_card_connect">连接校园一卡通</string>
+    <string name="campus_card_connect_required">连接校园一卡通后可查询宿舍水电余额。</string>
     <string name="campus_card_electricity">电量</string>
     <string name="campus_card_water">自来水</string>
     <string name="campus_card_dorm">宿舍</string>

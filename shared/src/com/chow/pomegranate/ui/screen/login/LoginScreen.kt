@@ -289,23 +289,10 @@ private fun LoginScreen(
                     return@LazyColumn
                 }
                 if (retry != null) item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                stringResource(retry.error.message),
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            val detail = retry.error.detailResource?.let { stringResource(it) } ?: retry.error.detail
-                            if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    InlineErrorCard(
+                        message = stringResource(retry.error.message),
+                        detail = retry.error.detailResource?.let { stringResource(it) } ?: retry.error.detail,
+                    )
                 }
                 if (needsWebVpn) item {
                     Text(

@@ -31,15 +31,17 @@ fun NotLoggedInContent(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
+    message: String = stringResource(Res.string.login_required),
+    buttonLabel: String = stringResource(Res.string.login),
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(contentPadding),
+        modifier = modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // 提示
         Text(
-            stringResource(Res.string.login_required),
+            message,
             textAlign = TextAlign.Center,
         )
 
@@ -47,7 +49,7 @@ fun NotLoggedInContent(
 
         // 前往登录
         Button(onClick = onLogin) {
-            Text(stringResource(Res.string.login))
+            Text(buttonLabel)
         }
     }
 }
