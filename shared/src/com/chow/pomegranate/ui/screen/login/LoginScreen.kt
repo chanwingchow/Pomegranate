@@ -569,22 +569,16 @@ private fun WebVpnVerificationFields(
         )
         if (otp) {
             val backStack = LocalBackStack.current
-            val focus = LocalFocusManager.current
-            TextButton(
+            ChooseSavedOtpButton(
                 onClick = {
                     val route = WebVpnOtpPickerRoute(state.revision)
                     if (backStack.lastOrNull() != route) {
-                        focus.clearFocus()
                         backStack.add(route)
                     }
                 },
                 modifier = Modifier.align(Alignment.End),
                 enabled = enabled && !filling,
-            ) {
-                Icon(Icons.Rounded.VpnKey, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.webvpn_choose_otp))
-            }
+            )
         }
     }
     Button(

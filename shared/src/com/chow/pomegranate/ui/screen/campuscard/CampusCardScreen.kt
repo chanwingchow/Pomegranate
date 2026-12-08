@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ElectricBolt
@@ -96,6 +97,7 @@ import com.chow.pomegranate.open_in_browser
 import com.chow.pomegranate.otp_code
 import com.chow.pomegranate.refresh
 import com.chow.pomegranate.refresh_captcha
+import com.chow.pomegranate.repository.OtpAccountRepository
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.campuscard.CAMPUS_CARD_PORTAL
 import com.chow.pomegranate.service.campuscard.CampusCardLogin
@@ -106,12 +108,15 @@ import com.chow.pomegranate.service.campuscard.DormLevel
 import com.chow.pomegranate.sso_password
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
+import com.chow.pomegranate.ui.component.ChooseSavedOtpButton
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
+import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomStateTextField
 import com.chow.pomegranate.ui.component.PomTopAppBar
+import com.chow.pomegranate.ui.component.SavedOtpPickerContent
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.withoutBottom
 import com.chow.pomegranate.ui.navigation.LocalBackStack
@@ -119,11 +124,14 @@ import com.chow.pomegranate.ui.navigation.popDestination
 import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.username
+import com.chow.pomegranate.utils.runSuspendCatching
+import com.chow.pomegranate.webvpn_otp_unavailable
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
@@ -353,6 +361,7 @@ private fun CampusCardCredentials(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CampusCardChallenge(
     label: String,
@@ -364,6 +373,10 @@ private fun CampusCardChallenge(
     otp: Boolean = false,
 ) {
     val code = remember(label, image) { TextFieldState() }
+    var showOtpPicker by remember { mutableStateOf(false) }
+    var filling by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val enabled = !busy && !filling
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (image != null && onRefresh != null) {
             val bitmap = remember(image) { runCatching { image.decodeToImageBitmap() }.getOrNull() }
@@ -378,18 +391,52 @@ private fun CampusCardChallenge(
             Modifier.fillMaxWidth(),
             label = label,
             keyboardOptions = KeyboardOptions(keyboardType = if (otp) KeyboardType.Number else KeyboardType.Ascii),
-            enabled = !busy,
+            enabled = enabled,
         )
+        if (otp) {
+            ChooseSavedOtpButton(
+                onClick = { showOtpPicker = true },
+                modifier = Modifier.align(Alignment.End),
+                enabled = enabled,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
                     onSubmit(code.text.toString())
                     code.clearText()
                 },
-                enabled = !busy && if (otp) code.text.length == 6 && code.text.all { it in '0'..'9' }
+                enabled = enabled && if (otp) code.text.length == 6 && code.text.all { it in '0'..'9' }
                 else code.text.isNotBlank(),
             ) { Text(stringResource(Res.string.confirm)) }
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+        }
+    }
+
+    if (otp && showOtpPicker) {
+        val repository = koinInject<OtpAccountRepository>()
+        val snackbar = LocalSnackbarHostState.current
+        val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
+        val sheetState = rememberBottomSheetState(
+            SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+        ModalBottomSheet(onDismissRequest = { showOtpPicker = false }, sheetState = sheetState) {
+            SavedOtpPickerContent(onSelect = { id ->
+                if (showOtpPicker && enabled) {
+                    showOtpPicker = false
+                    filling = true
+                    scope.launch {
+                        val value = try {
+                            runSuspendCatching { repository.sixDigitCode(id) }.getOrNull()
+                        } finally {
+                            filling = false
+                        }
+                        if (value == null) snackbar.showSnackbar(unavailable)
+                        else code.setTextAndPlaceCursorAtEnd(value)
+                    }
+                }
+            })
         }
     }
 }
