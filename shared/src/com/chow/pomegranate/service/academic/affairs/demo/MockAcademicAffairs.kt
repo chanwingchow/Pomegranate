@@ -213,22 +213,34 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         override suspend fun getCourseTranscript(): CourseTranscript {
             val grades = demoCourseNames.mapIndexed { index, name ->
                 val term = when (index / 20) {
-                    0 -> semester; 1 -> semester.previous(); else -> semester.previous().previous()
+                    0 -> if (index == 0) semester.previous() else semester
+                    1 -> semester.previous()
+                    else -> semester.previous().previous()
                 }
-                val score = when (index) {
-                    0 -> "54"; 1 -> "58"; 5 -> "不及格"; 9 -> "46"; else -> (98 - index % 14 * 2).toString()
+                val gradeLevel = when (index) {
+                    3 -> "优"
+                    6 -> "良"
+                    12 -> "中"
+                    else -> null
+                }
+                val score = gradeLevel ?: when (index) {
+                    0 -> "54"
+                    1 -> "58"
+                    5 -> "56"
+                    9 -> "46"
+                    else -> (98 - index % 14 * 2).toString()
                 }
                 CourseGrade(
                     term,
                     "DEMO${index + 1}",
                     name,
                     "90",
-                    null,
+                    if (index == 0) "88" else null,
                     score,
                     score,
                     3.0,
                     48.0,
-                    if (index % 4 == 0) "考查" else "考试",
+                    if (gradeLevel != null || index % 4 == 0) "考查" else "考试",
                     if (index % 5 == 0) "选修" else "必修",
                     if (index < 20) "专业基础课" else "通识教育课程",
                     null,
@@ -238,7 +250,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 )
             }
             val attempts = listOf(
-                grades[0].copy(score = "76", finalScore = "76", examCategory = "补考"),
+                grades[0].copy(score = "57", finalScore = "57", examCategory = "补考"),
+                grades[0].copy(semester = semester, score = "76", finalScore = "76", examCategory = "重修"),
                 grades[1].copy(score = "83", finalScore = "83", examCategory = "重修"),
                 grades[9].copy(score = "57", finalScore = "57", examCategory = "补考"),
                 grades[22].copy(

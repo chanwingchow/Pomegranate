@@ -1,6 +1,11 @@
 package com.chow.pomegranate.ui.screen.transcript
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -18,7 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -27,7 +35,6 @@ import com.chow.pomegranate.all_semesters
 import com.chow.pomegranate.course_overview
 import com.chow.pomegranate.course_transcript
 import com.chow.pomegranate.credit_count
-import com.chow.pomegranate.failed_courses
 import com.chow.pomegranate.level_transcript
 import com.chow.pomegranate.no_matching_course_grades
 import com.chow.pomegranate.no_matching_exam_results
@@ -39,6 +46,8 @@ import com.chow.pomegranate.score
 import com.chow.pomegranate.search_course_or_course_code
 import com.chow.pomegranate.search_exam_name
 import com.chow.pomegranate.service.academic.affairs.model.LevelGrade
+import com.chow.pomegranate.transcript_switch_to_compact_layout
+import com.chow.pomegranate.transcript_switch_to_full_layout
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
@@ -67,9 +76,13 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
     val refreshing by viewModel.isRefreshing.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val backStack = LocalBackStack.current
+    val selectedDetailId = if (isStudyTwoPane()) {
+        (backStack.lastOrNull() as? TranscriptDetailRoute)?.detail?.id
+    } else null
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
     var termMenu by remember { mutableStateOf(false) }
+    val compactCourseGrades by viewModel.compactCourseGrades.collectAsState()
     val courseGrid = rememberLazyGridState()
     val levelGrid = rememberLazyGridState()
     val grid = if (pager.currentPage == 0) courseGrid else levelGrid
@@ -94,6 +107,20 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 if (pager.currentPage == 0 && overview != null) IconButton(
                     onClick = { backStack.add(TranscriptOverviewRoute(overview)) }
                 ) { Icon(Icons.Outlined.Info, stringResource(Res.string.course_overview)) }
+                if (pager.currentPage == 0 && visibleResult?.isSuccess == true) {
+                    val label = stringResource(
+                        if (compactCourseGrades == true) Res.string.transcript_switch_to_full_layout
+                        else Res.string.transcript_switch_to_compact_layout
+                    )
+                    PomTooltipBox(tooltip = { PlainTooltip { Text(label) } }) {
+                        IconButton(onClick = viewModel::toggleCourseGradeLayout, enabled = compactCourseGrades != null) {
+                            Icon(
+                                if (compactCourseGrades == true) Icons.Rounded.ViewAgenda else Icons.Rounded.DensitySmall,
+                                contentDescription = label,
+                            )
+                        }
+                    }
+                }
                 IconButton(onClick = viewModel::refresh) {
                     Icon(
                         Icons.Rounded.Refresh,
@@ -182,7 +209,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                     0
                                 ); dismissDetail()
                                 },
-                                label = { Text(stringResource(Res.string.failed_courses)) },
+                                label = { Text(stringResource(Res.string.not_passed)) },
                                 leadingIcon = {
                                     Icon(
                                         if (filters.failedOnly) Icons.Rounded.Check else Icons.Rounded.FilterAlt,
@@ -254,6 +281,10 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                             }
                             return@HorizontalPager
                         }
+                        if (tab == TranscriptTab.Course && compactCourseGrades == null) {
+                            LoadingContent()
+                            return@HorizontalPager
+                        }
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (if (page == 0) groups.isEmpty() else levelGrades.isEmpty()) EmptyContent(
@@ -279,14 +310,23 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     if (page == 0) items(groups, key = { it.id }) { group ->
-                                        CourseGradesCard(group) { backStack.openTranscriptDetail(it.detailRoute()) }
+                                        CourseGradesCard(
+                                            group = group,
+                                            compact = compactCourseGrades == true,
+                                            isSelected = group.attempts.last().id == selectedDetailId,
+                                        ) {
+                                            backStack.openTranscriptDetail(group.detailRoute())
+                                        }
                                     } else itemsIndexed(
                                         levelGrades,
-                                        key = { index, g -> "${g.name}:${g.date}:$index" }) { index, grade ->
+                                        key = { index, g -> "${g.name}:${g.date}:$index" },
+                                    ) { index, grade ->
+                                        val detailRoute = grade.detailRoute(index)
                                         LevelGradeCard(
                                             grade,
-                                            index
-                                        ) { backStack.openTranscriptDetail(grade.detailRoute(index)) }
+                                            index,
+                                            isSelected = detailRoute.detail.id == selectedDetailId,
+                                        ) { backStack.openTranscriptDetail(detailRoute) }
                                     }
                                 }
                             }
@@ -300,97 +340,83 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CourseGradesCard(group: CourseGradeGroup, onAttempt: (GradeAttempt) -> Unit) {
-    val selected = (LocalBackStack.current.lastOrNull() as? TranscriptDetailRoute)?.detail?.id
-    CompositionLocalProvider(LocalRippleConfiguration provides RippleConfiguration(color = MaterialTheme.colorScheme.primary)) {
+private fun CourseGradesCard(
+    group: CourseGradeGroup,
+    compact: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val grade = group.latest
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val failed = grade.isFailed
+    val scoreColor = if (failed) colors.error else colors.primary
+    val gradeStatus = if (failed) stringResource(Res.string.not_passed) else null
+    val container by animateColorAsState(
+        if (isSelected) colors.secondaryContainer else colors.surfaceContainerLow,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "Grade selection",
+    )
+
+    CompositionLocalProvider(LocalRippleConfiguration provides RippleConfiguration(color = colors.primary)) {
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(.5.dp, MaterialTheme.colorScheme.outlineVariant)
+            onClick = onClick,
+            modifier = Modifier.semantics {
+                gradeStatus?.let { stateDescription = it }
+                if (isSelected) selected = true
+            },
+            shape = MaterialTheme.shapes.medium,
+            color = container,
+            border = BorderStroke(.5.dp, colors.outlineVariant),
         ) {
-            Column(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        courseNameText(group.latest.name),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        listOf(
-                            group.latest.courseId,
-                            stringResource(Res.string.credit_count, credit(group.latest.credits)),
-                            group.latest.attribute
-                        ).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                group.attempts.forEach { attempt ->
-                    val grade = attempt.grade
-                    val container by animateColorAsState(
-                        if (selected == attempt.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-                        MaterialTheme.motionScheme.fastEffectsSpec(), label = "Grade selection"
-                    )
-                    Surface(
-                        onClick = { onAttempt(attempt) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = container
+                Column(Modifier.weight(1f)) {
+                    Text(courseNameText(grade.name), style = typography.titleMedium)
+                    val motion = MaterialTheme.motionScheme
+                    AnimatedVisibility(
+                        visible = !compact,
+                        enter = expandVertically(motion.fastSpatialSpec(), expandFrom = Alignment.Top) +
+                            fadeIn(motion.fastEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
+                            fadeOut(motion.fastEffectsSpec()),
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    grade.examCategory.ifBlank { stringResource(Res.string.course_transcript) },
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                                Text(
-                                    grade.semester.toString(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (grade.isFailed) Text(
-                                    stringResource(Res.string.not_passed),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                        Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                grade.score,
-                                Modifier.widthIn(max = 100.dp),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = if (grade.isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                listOf(
+                                    grade.courseId,
+                                    stringResource(Res.string.credit_count, credit(grade.credits)),
+                                    transcriptLabel(grade.attribute),
+                                ).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant,
                             )
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
-                                null,
-                                Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                courseGradeSummary(grade.semester.toString(), grade.examCategory),
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant,
                             )
                         }
                     }
                 }
+                Text(
+                    transcriptLabel(grade.score),
+                    Modifier.widthIn(max = 100.dp),
+                    style = typography.bodyLarge,
+                    color = scoreColor,
+                    textAlign = TextAlign.End,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LevelGradeCard(grade: LevelGrade, index: Int, onClick: () -> Unit) {
-    val selected =
-        (LocalBackStack.current.lastOrNull() as? TranscriptDetailRoute)?.detail?.id == grade.detailRoute(
-            index
-        ).detail.id
-    ExpressiveActionCard(onClick, selected = selected) { pressed ->
+private fun LevelGradeCard(grade: LevelGrade, index: Int, isSelected: Boolean, onClick: () -> Unit) {
+    ExpressiveActionCard(onClick, selected = isSelected) { pressed ->
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -6,22 +6,24 @@ import com.chow.pomegranate.service.foundation.Semester
 internal data class GradeAttempt(val id: String, val grade: CourseGrade)
 internal data class CourseGradeGroup(val id: String, val attempts: List<GradeAttempt>) {
     val latest: CourseGrade get() = attempts.last().grade
-    val hasFailure: Boolean get() = attempts.any { it.grade.isFailed }
 }
 
-/** 未出分、缓考等状态不当作挂科；文字等级与百分制分别判断。 */
+private val failingGradeLabels = setOf(
+    "不合格", "未通过", "不通过", "缺考", "旷考", "取消考试资格", "违纪", "作弊", "违纪作弊",
+)
+
+/** 优先使用总评。缺考可能只出现在成绩标识或备注中，缓考标识表示尚未参加该次考核。 */
 internal val CourseGrade.isFailed: Boolean
     get() {
-        val value = score.trim().replace("分", "").trim()
-        return value.toDoubleOrNull()?.let { it < 60 } ?: (value in setOf(
-            "不及格",
-            "不合格",
-            "未通过",
-            "不通过",
-            "缺考",
-            "旷考",
-            "作弊"
-        ))
+        val value = score.trim()
+        val gradeMark = mark.orEmpty().trim()
+        if (value == "缓考" || gradeMark == "缓考") return false
+        val numericScore = value.removeSuffix("分").trimEnd().toDoubleOrNull()
+        return when {
+            numericScore != null -> numericScore in 0.0..<60.0
+            value.isBlank() -> gradeMark in failingGradeLabels || note.orEmpty().trim() in failingGradeLabels
+            else -> value in failingGradeLabels
+        }
     }
 
 internal fun List<CourseGrade>.defaultTranscriptSemester(current: Semester = Semester.now()): String? =
@@ -53,7 +55,7 @@ internal fun List<CourseGrade>.courseGradeGroups(
         }
         .filter { group ->
             (semester == null || group.attempts.any { it.grade.semester.toString() == semester }) &&
-                    (!failedOnly || group.hasFailure) && group.attempts.map { it.grade }
+                    (!failedOnly || group.latest.isFailed) && group.attempts.map { it.grade }
                 .filterCourseGradesByKeyword(keyword).isNotEmpty()
         }
         .sortedByDescending { it.latest.semester }

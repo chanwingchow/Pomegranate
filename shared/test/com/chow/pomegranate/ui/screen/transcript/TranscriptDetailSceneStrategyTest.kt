@@ -40,9 +40,18 @@ class TranscriptDetailSceneStrategyTest {
     }
 
     @Test
-    fun restoredDetailKeepsAttemptIdentityScoreAndFullSnapshot() {
-        val original =
-            TranscriptDetailRoute(StudyDetailRoute("CS101:term:补考", "程序设计", "补考"), "76")
+    fun restoredDetailKeepsLatestScoreAndGradeHistory() {
+        val original = TranscriptDetailRoute(
+            StudyDetailRoute("CS101:term:补考", "程序设计", "补考"),
+            "76",
+            history = listOf(
+                TranscriptGradeRecord(
+                    StudyDetailRoute("CS101:term:正常考试", "程序设计", "正常考试"),
+                    "54",
+                    failed = true,
+                ),
+            ),
+        )
         assertEquals(
             original,
             Json.decodeFromString<TranscriptDetailRoute>(Json.encodeToString(original))

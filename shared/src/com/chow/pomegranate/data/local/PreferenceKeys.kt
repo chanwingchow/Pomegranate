@@ -24,6 +24,9 @@ object PreferenceKeys {
     const val TIMETABLE_WEEK_CARD_STYLE = "timetable_week_card_style"
     const val TIMETABLE_DAY_CARD_STYLE = "timetable_day_card_style"
 
+    /** 课程成绩是否使用紧凑布局。 */
+    const val COURSE_GRADES_COMPACT_LAYOUT = "course_grades_compact_layout"
+
     /** 性别，取值为 `Gender` 的下标。 */
     const val GENDER = "gender"
 

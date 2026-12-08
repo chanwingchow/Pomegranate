@@ -2,7 +2,9 @@ package com.chow.pomegranate.ui.screen.transcript
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AcademicSnapshotRepository
+import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.repository.TranscriptRepository
 import com.chow.pomegranate.service.academic.affairs.model.CourseTranscript
 import com.chow.pomegranate.service.academic.affairs.model.LevelTranscript
@@ -12,13 +14,18 @@ import com.chow.pomegranate.repository.loadLocalFirst
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koin.core.annotation.KoinViewModel
 
 /** 成绩页 UI 状态。 */
@@ -46,6 +53,7 @@ class TranscriptViewModel(
     private val repository: TranscriptRepository,
     private val sessionManager: SessionManager,
     private val snapshots: AcademicSnapshotRepository,
+    private val preferences: AppPreferenceRepository,
 ) : ViewModel() {
     /** 当前 UI 状态。 */
     val uiState: StateFlow<TranscriptUiState>
@@ -59,6 +67,12 @@ class TranscriptViewModel(
 
     val filters: StateFlow<TranscriptFilters>
         field = MutableStateFlow(TranscriptFilters())
+    internal val compactCourseGrades: StateFlow<Boolean?> = preferences
+        .observe(PreferenceKeys.COURSE_GRADES_COMPACT_LAYOUT)
+        .map { it == "true" }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
+    private val layoutChanges = Mutex()
+
     private var filtersOwner: String? = null
     private data class RefreshRequest(val tab: TranscriptTab? = null, val manual: Boolean = false)
     private val refreshRequests = MutableSharedFlow<RefreshRequest>(extraBufferCapacity = 1)
@@ -159,5 +173,15 @@ class TranscriptViewModel(
 
     fun showFailedOnly(value: Boolean) {
         filters.value = filters.value.copy(failedOnly = value)
+    }
+
+    internal fun toggleCourseGradeLayout() {
+        viewModelScope.launch {
+            layoutChanges.withLock {
+                val key = PreferenceKeys.COURSE_GRADES_COMPACT_LAYOUT
+                val compact = preferences.get(key) == "true"
+                preferences.set(key, (!compact).toString())
+            }
+        }
     }
 }

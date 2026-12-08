@@ -1,6 +1,10 @@
 package com.chow.pomegranate.ui.screen.transcript
 
 import androidx.lifecycle.viewModelScope
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.chow.pomegranate.data.local.AppDatabase
+import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.repository.TranscriptRepository
 import com.chow.pomegranate.repository.memoryAcademicSnapshots
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
@@ -10,6 +14,7 @@ import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.*
 import kotlin.test.*
 
@@ -18,9 +23,10 @@ class TranscriptStateTest {
     @Test
     fun refreshKeepsExplicitAllSemestersQueriesAndFailedFilter() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val database = createDatabase()
         val model = TranscriptViewModel(
             TranscriptRepository(MockAcademicAffairs(0, 0)),
-            TranscriptSession(), memoryAcademicSnapshots(),
+            TranscriptSession(), memoryAcademicSnapshots(), AppPreferenceRepository(database),
         )
         try {
             advanceUntilIdle()
@@ -39,6 +45,7 @@ class TranscriptStateTest {
         } finally {
             model.viewModelScope.cancel()
             runCurrent()
+            database.close()
             Dispatchers.resetMain()
         }
     }
@@ -46,6 +53,7 @@ class TranscriptStateTest {
     @Test
     fun courseGradesDisplayBeforeLevelGradesAndStayVisibleWhenOnlyLevelGradesAreRetried() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val database = createDatabase()
         val demo = MockAcademicAffairs(0, 0)
         val firstLevelRequest = CompletableDeferred<LevelTranscript>()
         var courseRequests = 0
@@ -60,7 +68,9 @@ class TranscriptStateTest {
                 } else demo.enrollment.getLevelTranscript()
             }
         }
-        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots())
+        val model = TranscriptViewModel(
+            TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots(), AppPreferenceRepository(database),
+        )
         try {
             runCurrent()
             val loading = assertIs<TranscriptUiState.Content>(model.uiState.value)
@@ -83,6 +93,7 @@ class TranscriptStateTest {
         } finally {
             model.viewModelScope.cancel()
             runCurrent()
+            database.close()
             Dispatchers.resetMain()
         }
     }
@@ -90,6 +101,7 @@ class TranscriptStateTest {
     @Test
     fun courseGradeRetryPreservesTheLoadedLevelGradesAndTheirSearch() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val database = createDatabase()
         val demo = MockAcademicAffairs(0, 0)
         var courseRequests = 0
         val api = object : AcademicAffairs by demo {
@@ -99,7 +111,9 @@ class TranscriptStateTest {
                 } else demo.enrollment.getCourseTranscript()
             }
         }
-        val model = TranscriptViewModel(TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots())
+        val model = TranscriptViewModel(
+            TranscriptRepository(api), TranscriptSession(), memoryAcademicSnapshots(), AppPreferenceRepository(database),
+        )
         try {
             advanceUntilIdle()
             val failed = assertIs<TranscriptUiState.Content>(model.uiState.value)
@@ -117,9 +131,47 @@ class TranscriptStateTest {
         } finally {
             model.viewModelScope.cancel()
             runCurrent()
+            database.close()
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun selectedCourseLayoutIsRestoredWhenThePageReopens() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val database = createDatabase()
+        val repository = TranscriptRepository(MockAcademicAffairs(0, 0))
+        val preferences = AppPreferenceRepository(database)
+        val models = mutableListOf<TranscriptViewModel>()
+        fun open() = TranscriptViewModel(repository, TranscriptSession(), memoryAcademicSnapshots(), preferences)
+            .also(models::add)
+
+        try {
+            val first = open()
+            assertEquals(false, first.compactCourseGrades.first { it != null })
+            first.toggleCourseGradeLayout()
+            first.compactCourseGrades.first { it == true }
+            first.viewModelScope.cancel()
+
+            val reopened = open()
+            assertEquals(true, reopened.compactCourseGrades.first { it != null })
+            reopened.toggleCourseGradeLayout()
+            reopened.compactCourseGrades.first { it == false }
+            reopened.viewModelScope.cancel()
+
+            assertEquals(false, open().compactCourseGrades.first { it != null })
+        } finally {
+            models.forEach { it.viewModelScope.cancel() }
+            runCurrent()
+            database.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun createDatabase() = Room.inMemoryDatabaseBuilder<AppDatabase>()
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.Main)
+        .build()
 }
 
 private class TranscriptSession : SessionManager {
