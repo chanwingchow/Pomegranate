@@ -111,8 +111,11 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                             )
                         }
                     }
-                    (state as? ExamUiState.Success)?.cachedAtMillis?.let { millis ->
-                        CachedAcademicTimestamp(millis, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    (state as? ExamUiState.Success)?.let { current ->
+                        CachedAcademicTimestamp(
+                            current.cachedAtMillis,
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
                     }
                 },
             )

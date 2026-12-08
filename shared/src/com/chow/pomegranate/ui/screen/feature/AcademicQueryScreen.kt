@@ -186,8 +186,11 @@ internal fun <T : Any> AcademicQueryContent(
                     Column(
                         Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (showCacheTime) current.cachedAtMillis?.let { recordedAt ->
-                            CachedAcademicTimestamp(recordedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                        if (showCacheTime) {
+                            CachedAcademicTimestamp(
+                                current.cachedAtMillis,
+                                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            )
                         }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             content(current.value)

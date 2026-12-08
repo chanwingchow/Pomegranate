@@ -175,9 +175,9 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column {
                                     Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
-                                    current.cachedAtMillis?.let { CachedAcademicTimestamp(it) }
+                                    CachedAcademicTimestamp(current.cachedAtMillis, Modifier.padding(top = 4.dp))
                                 }
                             }
                             itemsIndexed(items) { index, (label, exam) ->
