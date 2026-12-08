@@ -78,7 +78,16 @@ data class StudyDetailRoute(
     val eventId: Int? = null,
     val action: StudyAction? = null,
     val academicProgress: StudyAcademicProgress? = null,
+    val secondClassroomLog: SecondClassroomLogDetails? = null,
 ) : NavKey
+
+@Serializable
+data class SecondClassroomLogDetails(
+    val category: String,
+    val score: Double,
+    val awardedAt: String,
+    val note: String? = null,
+)
 
 /** 手机弹窗、大屏列表详情共用同一份可恢复的资料快照。 */
 @Serializable
@@ -477,7 +486,9 @@ internal fun CompactStudySectionContent(section: StudySection) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 section.fields.forEach { field ->
-                    if (field.value.length > 45 || LocalDensity.current.fontScale > 1.3f ||
+                    if (field.label.isBlank()) {
+                        StudyFieldValue(field, Modifier.fillMaxWidth())
+                    } else if (field.value.length > 45 || LocalDensity.current.fontScale > 1.3f ||
                         (field.label.length > 4 && LocalDensity.current.fontScale > 1.2f)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -18,6 +18,23 @@ import kotlin.test.*
 
 class AdaptiveStudyDetailTest {
     @Test
+    fun restoredSecondClassroomLogUsesTheNewLayoutData() {
+        val saved = """
+            {"id":"extracurricular:log:7","title":"志愿活动","summary":"2026-2027学年 - 第一学期","sections":[
+                {"title":"获取记录","fields":[{"label":"分类","value":"志愿公益"},
+                {"label":"分数","value":"-0.5"},{"label":"获得时间","value":"2026-12-07 12:00"},
+                {"label":"备注","value":"更正记录"}]}]}
+        """.trimIndent()
+        val detail = Json.decodeFromString<StudyDetailRoute>(saved)
+        assertEquals("2026-2027学年 - 第一学期", detail.summary)
+        assertEquals(
+            SecondClassroomLogDetails("志愿公益", -0.5, "2026-12-07 12:00", "更正记录"),
+            detail.secondClassroomLogDetails(),
+        )
+        assertEquals("-0.5", formatPointChange(-0.5))
+    }
+
+    @Test
     fun bothEventListsOpenTheSameBottomSheetScene() = runTest {
         val repository =
             StudyCatalogRepository(MockAcademicAffairs(0, 0), MockExtracurricularActivity(0))

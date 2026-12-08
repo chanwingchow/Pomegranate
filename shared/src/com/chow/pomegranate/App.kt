@@ -43,10 +43,15 @@ import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.result.rememberResultEventBusNavEntryDecorator
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.NavigationBackHandler
+import androidx.navigation3.scene.OverlayScene
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.chow.pomegranate.app_name
@@ -422,31 +427,8 @@ fun App(
                     )
                     val backSlide = pageSlide(stiffnessMultiplier = 2.5f, threshold = IntOffset(2, 2))
                     val gestureSlide = tween<IntOffset>(durationMillis = 205, easing = LinearEasing)
-                    NavDisplay(
-                        transitionSpec = {
-                            slideInHorizontally(forwardSlide) { endDirection * it } togetherWith
-                                slideOutHorizontally(forwardSlide) { -endDirection * it / 4 }
-                        },
-                        popTransitionSpec = {
-                            slideInHorizontally(backSlide) { -endDirection * it / 4 } togetherWith
-                                slideOutHorizontally(backSlide) { endDirection * it }
-                        },
-                        predictivePopTransitionSpec = {
-                            // 两侧手势都沿进入页面的反方向返回。
-                            slideInHorizontally(gestureSlide) { -endDirection * it / 4 } togetherWith
-                                slideOutHorizontally(gestureSlide) { endDirection * it }
-                        },
+                    val entries = rememberDecoratedNavEntries(
                         backStack = backStack,
-                        onBack = { backStack.popDestination() },
-                        sceneStrategies = listOf(
-                            timetableSceneStrategy,
-                            bottomSheetSceneStrategy,
-                            alertDialogSceneStrategy,
-                            dialogListDetailSceneStrategy,
-                            dialogSceneStrategy,
-                            overviewSceneStrategy,
-                            listDetailSceneStrategy,
-                        ),
                         entryDecorators = listOf(
                             saveableEntryDecorator,
                             viewModelEntryDecorator,
@@ -488,6 +470,44 @@ fun App(
                             academicFeatureEntries()
                             // 培养方案页
                             academicProgramEntry()
+                        },
+                    )
+                    val onBack: () -> Unit = { backStack.popDestination() }
+                    val sceneState = rememberSceneState(
+                        entries = entries,
+                        sceneStrategies = listOf(
+                            timetableSceneStrategy,
+                            bottomSheetSceneStrategy,
+                            alertDialogSceneStrategy,
+                            dialogListDetailSceneStrategy,
+                            dialogSceneStrategy,
+                            overviewSceneStrategy,
+                            listDetailSceneStrategy,
+                        ),
+                        onBack = onBack,
+                    )
+                    val animatedBack = rememberNavigationEventState(sceneState)
+                    val deferredBack = rememberNavigationEventState(sceneState)
+                    // 预览覆盖场景可能提前创建弹窗窗口，导致系统取消正在进行的手势。
+                    val backHandlerState = if (sceneState.previousScenes.lastOrNull() is OverlayScene<*>) {
+                        deferredBack
+                    } else animatedBack
+                    NavigationBackHandler(sceneState, backHandlerState, onBackCompleted = onBack)
+                    NavDisplay(
+                        sceneState = sceneState,
+                        navigationEventState = animatedBack,
+                        transitionSpec = {
+                            slideInHorizontally(forwardSlide) { endDirection * it } togetherWith
+                                slideOutHorizontally(forwardSlide) { -endDirection * it / 4 }
+                        },
+                        popTransitionSpec = {
+                            slideInHorizontally(backSlide) { -endDirection * it / 4 } togetherWith
+                                slideOutHorizontally(backSlide) { endDirection * it }
+                        },
+                        predictivePopTransitionSpec = {
+                            // 两侧手势都沿进入页面的反方向返回。
+                            slideInHorizontally(gestureSlide) { -endDirection * it / 4 } togetherWith
+                                slideOutHorizontally(gestureSlide) { endDirection * it }
                         },
                     )
 

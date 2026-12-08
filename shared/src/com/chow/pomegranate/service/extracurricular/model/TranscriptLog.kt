@@ -35,7 +35,9 @@ data class TranscriptLog(
     @SerialName("optName") val optionName: String? = null,
     @SerialName("className") val category: String,
     val score: Double,
-    @SerialName("sendTime") val time: Long,
+    @Serializable(SecondClassroomTimestampSerializer::class)
+    @SerialName("sendTime")
+    val time: Long,
     @SerialName("xueqiName") val semester: String,
     @SerialName("sourceType") val sourceType: Int? = null,
     val note: String? = null,

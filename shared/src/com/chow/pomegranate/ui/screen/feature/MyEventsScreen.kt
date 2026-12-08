@@ -138,7 +138,8 @@ internal fun MyEventsContent(
                             itemsIndexed(
                                 records,
                                 key = { _, record -> record.id }) { index, record ->
-                                StudyRecordCard(record, Icons.Rounded.Groups, index) {
+                                val icon = record.secondClassroomCategoryIcon() ?: Icons.Rounded.Groups
+                                StudyRecordCard(record, icon, index) {
                                     backStack.openAdaptiveStudyDetail(record.detail)
                                 }
                             }

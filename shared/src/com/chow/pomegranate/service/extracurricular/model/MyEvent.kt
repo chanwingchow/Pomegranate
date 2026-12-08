@@ -29,14 +29,17 @@ data class MyEvent(
     @SerialName("name") override val name: String,
     @SerialName("category") override val category: String,
     @SerialName("hours") override val score: Double,
-    @SerialName("startTime") override val startTime: Long,
-    @SerialName("endTime") override val endTime: Long,
+    @Serializable(SecondClassroomTimestampSerializer::class)
+    override val startTime: Long,
+    @Serializable(SecondClassroomTimestampSerializer::class)
+    override val endTime: Long,
     @SerialName("orgName") override val organizer: String,
     @SerialName("logo") override val imageUrl: String? = null,
     @SerialName("typeName") override val eventType: String,
     @Serializable(IntBooleanSerializer::class)
     @SerialName("oto")
     override val isOnline: Boolean,
+    @Serializable(SecondClassroomTimestampSerializer::class)
     val enrollEndTime: Long? = null,
     @SerialName("audit_status") val auditStatus: Int? = null,
     @SerialName("audit_remark") val auditNote: String? = null,

@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.campusmap
 
+import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
 import com.chow.pomegranate.service.foundation.Campus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,6 +9,20 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
 class CampusMapDataTest {
+    @Test
+    fun demoActivityLocationsCoverMappedAndUnmappedPlaces() = runTest {
+        val maps = loadCampusMaps()
+        val activities = MockExtracurricularActivity(0).activity
+        val mapped = activities.getEvent(1002).location
+        val unmapped = activities.getEvent(1001).location
+
+        val match = assertNotNull(maps.searchPlaces(mapped, campusInLocation(mapped), matchLocation = true).uniqueLocation())
+        assertEquals(Campus.Canton, match.campus)
+        assertEquals("勤学楼", match.place.name)
+        assertEquals("506", match.room)
+        assertEquals(emptyList(), maps.searchPlaces(unmapped, matchLocation = true))
+    }
+
     @Test
     fun matchesTeachingBuildingAliasesAndRoomFromLocation() = runTest {
         val maps = loadCampusMaps()

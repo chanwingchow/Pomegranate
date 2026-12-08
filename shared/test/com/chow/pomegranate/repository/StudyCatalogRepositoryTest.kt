@@ -3,9 +3,11 @@ package com.chow.pomegranate.repository
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgressModule
 import com.chow.pomegranate.service.extracurricular.demo.MockExtracurricularActivity
+import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.StudyDetailRoute
 import com.chow.pomegranate.ui.component.openStudyDetail
+import com.chow.pomegranate.ui.screen.feature.secondClassroomCategoryIcon
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -98,6 +100,20 @@ class StudyCatalogRepositoryTest {
         assertTrue(logs.records.none { it.detail.eventId != null })
         assertTrue(logs.records.all { it.tags.size == 2 && it.tags.count { tag -> tag.isScore } == 1 && it.subtitle.isBlank() })
         assertTrue(logs.records.all { Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$").matches(it.supporting) })
+        val log = logs.records.first()
+        val logDetails = assertNotNull(log.detail.secondClassroomLog)
+        assertEquals(log.supporting, logDetails.awardedAt)
+        assertEquals(log.tags.first { !it.isScore }.text, logDetails.category)
+        assertEquals(log.tags.first { it.isScore }.text, "${formatPointChange(logDetails.score)} 分")
+        assertEquals(log.detail, Json.decodeFromString<StudyDetailRoute>(Json.encodeToString(log.detail)))
+
+        val categoryIcons = grades.records.associate { it.title to assertNotNull(it.secondClassroomCategoryIcon()) }
+        assertEquals(7, categoryIcons.values.toSet().size)
+        val myEvents = repository.myEvents(EventState.Enrolled)
+        for (record in events.records + logs.records + myEvents) {
+            val category = record.tags.single { !it.isScore }.text
+            assertEquals(categoryIcons.getValue(category), record.secondClassroomCategoryIcon(), record.title)
+        }
     }
 
     @Test

@@ -90,17 +90,59 @@ class SecondClassroomApiTest {
             assertEquals("student", transcript.userId)
             assertEquals(2.0, transcript.items.single().score)
             assertNull(transcript.items.single().activityScore)
-            assertEquals("Test event", api.achievement.getTranscriptLogs().items.single().displayName)
-            assertNull(api.activity.getEvents().single().participantCount)
-            assertNull(api.activity.getMyEvents(EventState.Ongoing).single().auditStatus)
+            val log = api.achievement.getTranscriptLogs().items.single()
+            assertEquals("Test event", log.displayName)
+            assertEquals(1700000000000L, log.time)
+            val activity = api.activity.getEvents().single()
+            assertEquals(1700000000000L, activity.startTime)
+            assertEquals(1700003600000L, activity.endTime)
+            assertNull(activity.participantCount)
+            val myActivity = api.activity.getMyEvents(EventState.Ongoing).single()
+            assertNull(myActivity.enrollEndTime)
+            assertNull(myActivity.auditStatus)
             val oldDetail = api.activity.getEvent(7)
             assertEquals(7, oldDetail.id)
+            assertEquals("2026-01-01T12:30:00", oldDetail.startTime)
+            assertEquals("2026-01-01T14:00:00", oldDetail.endTime)
             assertEquals("2025-12-31", oldDetail.enrollEndTime)
             assertNull(oldDetail.isFinished)
             val currentDetail = api.activity.getEvent(8)
             assertEquals(8, currentDetail.id)
             assertEquals("2025-12-30", currentDetail.enrollEndTime)
             assertEquals(true, currentDetail.isFinished)
+        }
+    }
+
+    @Test
+    fun activityListsAndTranscriptLogsAcceptSchoolLocalDateTimes() = runTest {
+        val datedEvent = event
+            .replace("1700000000000", "\"2026-12-09T12:30:00\"")
+            .replace("1700003600000", "\"2026-12-09T14:00:00\"")
+        val myEvent = datedEvent
+            .replace("2026-12-09T14:00:00", "2026-12-09T06:00:00Z")
+            .replace("\"oto\":0", "\"oto\":0,\"enrollEndTime\":\"2026-12-09 11:00\"")
+        withApi({ request ->
+            when (request.url.encodedPath) {
+                "/apps/common/login" -> reply("""{"id":"session-id"}""", token = "test-token")
+                "/apps/activityImpl/list/getActivityByUser" -> reply("""{"records":[$datedEvent,$event]}""")
+                "/apps/activityImpl/getmyjoinactivitylist" -> reply("""{"records":[$myEvent]}""")
+                "/apps/user/achievement/by-classify-list-detail" -> reply(
+                    """[{"actName":"Test event","className":"Service","score":2.0,
+                         "sendTime":"2026-12-08T22:53:00","xueqiName":"Test term"}]""",
+                )
+                else -> error("Unexpected request ${request.url.encodedPath}")
+            }
+        }) { api ->
+            api.auth.login("student", "test-password")
+            val (activity, legacyActivity) = api.activity.getEvents()
+            assertEquals(1796790600000L, activity.startTime)
+            assertEquals(1796796000000L, activity.endTime)
+            assertEquals(1700000000000L, legacyActivity.startTime)
+            val enrolled = api.activity.getMyEvents(EventState.Enrolled).single()
+            assertEquals(activity.startTime, enrolled.startTime)
+            assertEquals(activity.endTime, enrolled.endTime)
+            assertEquals(1796785200000L, enrolled.enrollEndTime)
+            assertEquals(1796741580000L, api.achievement.getTranscriptLogs().items.single().time)
         }
     }
 
@@ -253,7 +295,7 @@ class SecondClassroomApiTest {
         {"name":"Test event","introduce":"Test description","className":"Service","hours":2.0,
          "pitchAddress":"Test room","senrollEndTime":"2025-12-31","haibaoUrl":"","zhubanName":"Test group",
          "adminName":"Test administrator","adminContact":"","teacherName":null,"typeName":"Campus",
-         "startTime":"2026-01-01","endTime":"2026-01-02","classHours":2.0,
+         "startTime":"2026-01-01T12:30:00","endTime":"2026-01-01T14:00:00","classHours":2.0,
          "subJob":0,"peopleLimit":10,"peopleCount":1}
     """.trimIndent()
 }

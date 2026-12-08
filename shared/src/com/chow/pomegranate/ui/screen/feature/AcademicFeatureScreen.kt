@@ -560,7 +560,10 @@ private fun StudyCatalogScreen(
                                     itemsIndexed(
                                         records,
                                         key = { _, record -> record.id }) { index, record ->
-                                        val recordIcon = if (record.achievement != null) when {
+                                        val categoryIcon = if (feature == AcademicFeature.Extracurricular) {
+                                            record.secondClassroomCategoryIcon()
+                                        } else null
+                                        val recordIcon = categoryIcon ?: if (record.achievement != null) when {
                                             "思想" in record.title || "道德" in record.title -> Icons.Rounded.Verified
                                             "创新" in record.title -> Icons.Rounded.Lightbulb
                                             "志愿" in record.title || "社会" in record.title -> Icons.Rounded.VolunteerActivism

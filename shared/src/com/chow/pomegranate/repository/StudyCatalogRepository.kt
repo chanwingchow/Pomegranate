@@ -5,9 +5,9 @@ import com.chow.pomegranate.service.academic.affairs.model.*
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.extracurricular.model.IBasicEvent
+import com.chow.pomegranate.service.extracurricular.model.secondClassroomTimeZone
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.*
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import org.koin.core.annotation.Single
@@ -28,6 +28,8 @@ internal fun fields(vararg values: Pair<String, String?>) = values.mapNotNull { 
 
 internal fun credit(value: Double?) =
     value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "—"
+
+internal fun formatPointChange(score: Double) = if (score > 0) "+${credit(score)}" else credit(score)
 
 /** 按功能保留学期、课次、模块及明细层级，详情不再丢失为一个字段表。 */
 @Single
@@ -165,23 +167,18 @@ class StudyCatalogRepository(
                         "记录",
                         extracurricular.achievement.getTranscriptLogs().items.mapIndexed { index, log ->
                             val id = "extracurricular:log:$index"
+                            val awardedAt = dateTime(log.time)
                             StudyRecord(
-                                id, log.displayName, supporting = dateTime(log.time),
+                                id, log.displayName, supporting = awardedAt,
                                 tags = listOf(
                                     StudyRecordTag(log.category),
-                                    StudyRecordTag("+${credit(log.score)} 分", isScore = true)
+                                    StudyRecordTag("${formatPointChange(log.score)} 分", isScore = true)
                                 ),
                                 detail = StudyDetailRoute(
-                                    id, log.displayName, log.semester, listOf(
-                                        StudySection(
-                                            "获取记录", fields(
-                                                "分类" to log.category,
-                                                "分数" to credit(log.score),
-                                                "获得时间" to dateTime(log.time),
-                                                "备注" to log.note
-                                            )
-                                        )
-                                    )
+                                    id, log.displayName, log.semester,
+                                    secondClassroomLog = SecondClassroomLogDetails(
+                                        log.category, log.score, awardedAt, log.note,
+                                    ),
                                 )
                             )
                         })
@@ -338,7 +335,7 @@ internal fun AcademicProgressModule.record(key: String): StudyRecord {
 }
 
 private fun dateTime(epoch: Long) =
-    Instant.fromEpochMilliseconds(epoch).toLocalDateTime(TimeZone.currentSystemDefault()).let {
+    Instant.fromEpochMilliseconds(epoch).toLocalDateTime(secondClassroomTimeZone).let {
         "${it.date} ${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}"
     }
 

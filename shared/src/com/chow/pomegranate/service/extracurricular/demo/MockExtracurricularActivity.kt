@@ -2,8 +2,8 @@ package com.chow.pomegranate.service.extracurricular.demo
 
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.model.*
+import com.chow.pomegranate.service.foundation.Semester
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -24,8 +24,7 @@ class MockExtracurricularActivity(
     private val now = Clock.System.now().toEpochMilliseconds()
     private val day = 86_400_000L
     private val categories = listOf(
-        "思想政治与道德素养", "创新创业与实践能力", "社会责任与志愿服务",
-        "团队协作与交流能力", "文化艺术与审美素养", "身心健康与体育素养", "职业发展与综合能力"
+        "思想引领", "创新创业", "志愿公益", "实践实习", "文体艺术", "技能培训", "菁英成长",
     )
 
     // 每项为一次独立历史活动的实际得分，成绩由这些记录汇总，不把总分平均拆分。
@@ -43,10 +42,10 @@ class MockExtracurricularActivity(
             "青年理论研学",
             "创新实践训练",
             "社区志愿服务",
-            "团队交流工作坊",
+            "社会实践工作坊",
             "校园艺术体验",
-            "运动健康课堂",
-            "职业能力训练"
+            "应急救护培训",
+            "学生骨干服务"
         )[category]
         scores.mapIndexed { index, score ->
             val start = now - (30 + category * 7 + index * 2) * day
@@ -91,7 +90,7 @@ class MockExtracurricularActivity(
             24.0
         ),
         BasicEvent(
-            1003, "职业生涯规划讲座（演示）", categories[6], 1.0, now - 3_600_000, now + 3_600_000,
+            1003, "学生骨干交流会（演示）", categories[6], 1.0, now - 3_600_000, now + 3_600_000,
             "学生发展中心（演示）", null, "专题讲座", true, 72.0
         ),
         BasicEvent(
@@ -114,13 +113,13 @@ class MockExtracurricularActivity(
         }
         val end = if (phase == 1) now + (index + 1) * 60_000L else start + 7_200_000L
         val title = listOf(
-            "青年读书分享",
-            "社区志愿行动",
+            "青年理论学习分享",
             "创新创意工坊",
+            "社区志愿行动",
+            "社会实践交流",
             "校园艺术展",
-            "运动健康课堂",
-            "求职能力训练",
-            "社会实践交流"
+            "计算机技能培训",
+            "学生骨干成长交流"
         )[index % 7]
         BasicEvent(
             1100 + index,
@@ -138,11 +137,18 @@ class MockExtracurricularActivity(
     } + history
 
     private fun dateTime(epochMillis: Long) = Instant.fromEpochMilliseconds(epochMillis)
-        .toLocalDateTime(TimeZone.currentSystemDefault()).let {
+        .toLocalDateTime(secondClassroomTimeZone).let {
             "${it.date} ${it.hour.toString().padStart(2, '0')}:${
                 it.minute.toString().padStart(2, '0')
             }"
         }
+
+    private fun semesterName(epochMillis: Long): String {
+        val date = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(secondClassroomTimeZone).date
+        val semester = Semester.at(date)
+        val term = if (semester.term == Semester.Term.First) "第一学期" else "第二学期"
+        return "${semester.year}～${semester.year + 1} 年度$term"
+    }
 
     override val auth = object : ExtracurricularActivity.Auth {
         override suspend fun login(userId: String, password: String): String {
@@ -163,20 +169,22 @@ class MockExtracurricularActivity(
         override suspend fun getTranscriptLogs(): TranscriptLogs {
             delay(responseDelayMillis)
             val activities = history.map { event ->
+                val awardedAt = event.endTime + day
                 TranscriptLog(
-                    event.name, null, null, event.category, event.score, event.endTime + day,
-                    "演示学期", sourceType = 1, note = "虚构的活动成绩记录，仅供演示。"
+                    event.name, null, null, event.category, event.score, awardedAt,
+                    semesterName(awardedAt), sourceType = 1, note = "虚构的活动成绩记录，仅供演示。"
                 )
             }
             val projects = transcript.items.mapIndexed { index, grade ->
+                val awardedAt = now - (index + 1) * day
                 TranscriptLog(
                     null,
                     "${grade.name}实践项目（演示）",
                     null,
                     grade.name,
                     requireNotNull(grade.projectScore),
-                    now - (index + 1) * day,
-                    "演示学期",
+                    awardedAt,
+                    semesterName(awardedAt),
                     sourceType = 2,
                     note = "虚构的项目成绩记录，仅供演示。"
                 )
@@ -227,7 +235,11 @@ class MockExtracurricularActivity(
                 description = "本活动及参与记录均为虚构数据，用于预览第二课堂功能。无需报名，不产生真实学分。",
                 category = event.category,
                 score = event.score,
-                location = if (event.isOnline) "线上会议室（演示）" else "学生活动中心（演示）",
+                location = when {
+                    event.isOnline -> "线上会议室（演示）"
+                    id == 1002 -> "广州校区勤学楼 506室"
+                    else -> "学生活动中心（演示）"
+                },
                 coverUrl = "",
                 organizer = event.organizer,
                 admin = "演示管理员",

@@ -33,6 +33,7 @@ internal fun AdaptiveStudyDetailScreen(
     viewModel: StudyDetailViewModel = koinViewModel()
 ) {
     val detail = route.detail
+    val secondClassroomLog = remember(detail) { detail.secondClassroomLogDetails() }
     val backStack = LocalBackStack.current
     val state by viewModel.state.collectAsState()
     val dynamic = detail.teacherId != null || detail.eventId != null
@@ -52,6 +53,10 @@ internal fun AdaptiveStudyDetailScreen(
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            if (secondClassroomLog != null) {
+                item { SecondClassroomLogContent(studyTitleText(detail), detail.summary, secondClassroomLog) }
+                return@LazyColumn
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(studyTitleText(detail), style = MaterialTheme.typography.titleLarge)
@@ -135,7 +140,22 @@ internal fun AdaptiveStudyDetailScreen(
             color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
-                content(Modifier.fillMaxWidth().weight(1f, fill = false), PaddingValues(24.dp))
+                if (secondClassroomLog != null) {
+                    Text(
+                        detailLabel,
+                        Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                content(
+                    Modifier.fillMaxWidth().weight(1f, fill = false),
+                    PaddingValues(
+                        start = 24.dp,
+                        top = if (secondClassroomLog != null) 4.dp else 24.dp,
+                        end = 24.dp,
+                        bottom = 24.dp,
+                    ),
+                )
                 if (detail.action != null) StudyCourseActionButton(
                     detail,
                     Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)

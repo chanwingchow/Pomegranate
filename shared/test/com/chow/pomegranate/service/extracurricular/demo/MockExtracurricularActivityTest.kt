@@ -17,7 +17,10 @@ class MockExtracurricularActivityTest {
         api.auth.restore("ignored-account", "ignored-session")
         val transcript = api.achievement.getTranscript()
         assertEquals(MockExtracurricularActivity.USER_ID, transcript.userId)
-        assertEquals(7, transcript.items.size)
+        assertEquals(
+            listOf("思想引领", "创新创业", "志愿公益", "实践实习", "文体艺术", "技能培训", "菁英成长"),
+            transcript.items.map { it.name },
+        )
         assertEquals(7, transcript.items.map { it.categoryId }.toSet().size)
         assertTrue(transcript.items.any { it.score >= it.requiredScore })
         assertTrue(transcript.items.any { it.score < it.requiredScore })
@@ -26,8 +29,11 @@ class MockExtracurricularActivityTest {
         assertEquals(transcript.userId, logs.userId)
         assertTrue(logs.items.size >= 40)
         assertTrue(logs.items.all { it.displayName.isNotBlank() && it.score > 0 })
+        val semesterFormat = Regex("""\d{4}～\d{4} 年度第[一二]学期""")
+        assertTrue(logs.items.all { it.semester.matches(semesterFormat) })
         assertTrue(logs.items.all { log -> transcript.items.any { it.name == log.category } })
         val events = api.activity.getEvents()
+        assertEquals(transcript.items.map { it.name }.toSet(), events.map { it.category }.toSet())
         transcript.items.forEach { grade ->
             val records = logs.items.filter { it.category == grade.name }
             assertEquals(grade.score, records.sumOf { it.score })
