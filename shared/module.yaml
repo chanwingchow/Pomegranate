@@ -2,6 +2,9 @@ product:
   type: kmp/lib
   platforms: [android, jvm, iosArm64, iosSimulatorArm64]
 
+aliases:
+  - mobile: [android, iosArm64, iosSimulatorArm64]
+
 apply:
   - //common.module-template.yaml
 
@@ -47,10 +50,12 @@ dependencies:
   - $libs.koin.compose.navigation3
   - $libs.kotlinx.io.core
   - $libs.ksoup
-  - $libs.webview
   - $libs.moon.ocr
   - $libs.room.runtime
   - $libs.sqlite.bundled
+
+dependencies@mobile:
+  - $libs.webview
 
 dependencies@android:
   - $libs.androidx.core.ktx
@@ -68,6 +73,8 @@ dependencies@android:
   - cz.adaptech.tesseract4android:tesseract4android:4.9.0@aar
 
 dependencies@jvm:
+  - $libs.swingWebview
+  - $libs.html.text
   - $libs.cryptography.jdk
   - $libs.ktor.client.okhttp
   - $libs.tess4j

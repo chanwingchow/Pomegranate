@@ -54,7 +54,9 @@ fun packageDesktop(
         .filterNotNull().map(Path::of)
         .firstOrNull { it.resolve("bin/jpackage${if (windows) ".exe" else ""}").isRegularFile() }
         ?: error("Set JPACKAGE_JAVA_HOME or JAVA_HOME to a full JDK 21 containing jpackage and jmods")
-    val input = outputDirectory.resolve("input").createDirectories()
+    val input = outputDirectory.resolve("input")
+    check(input.toFile().deleteRecursively()) { "Could not clear desktop packaging input: $input" }
+    input.createDirectories()
     val sources = (listOf(appJar.artifact) + runtimeClasspath.resolvedFiles).distinct()
     require(sources.all { it.isRegularFile() && it.extension == "jar" }) { "Expected a JAR runtime classpath: $sources" }
     val outputs = sources.mapIndexed { index, jar ->
@@ -111,18 +113,10 @@ fun packageDesktop(
         "--main-class", "com.chow.pomegranate.MainKt", "--dest", destination.toString(),
         "--icon", icon.toString(), "--add-modules", "ALL-MODULE-PATH",
     )
-    command += listOf(
-        "--java-options", "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
-        "--java-options", "--add-opens=java.desktop/java.awt.peer=ALL-UNNAMED",
-    )
-    if (mac) command += listOf(
-        "--mac-package-identifier", "com.chow.pomegranate",
-        "--java-options", "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
-        "--java-options", "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
-    )
+    if (mac) command += listOf("--mac-package-identifier", "com.chow.pomegranate")
     if (!mac && !windows && format == "deb") command += listOf(
-        "--linux-package-name",
-        "com.chow.pomegranate"
+        "--linux-package-name", "com.chow.pomegranate",
+        "--linux-package-deps", "libwebkit2gtk-4.1",
     )
     val process = ProcessBuilder(command).inheritIO().start()
     check(process.waitFor() == 0) { "jpackage failed for $format" }

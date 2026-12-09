@@ -1,7 +1,6 @@
 # Native entry points and JNA structures used by desktop OCR.
 -keep class com.sun.jna.** { *; }
 -keep class net.sourceforge.tess4j.** { *; }
--keep class org.cef.** { *; }
 -keep class kotlinx.coroutines.swing.SwingDispatcherFactory
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
@@ -31,6 +30,9 @@
 -dontwarn org.apache.commons.logging.impl.ServletContextCleaner
 -dontwarn org.apache.commons.logging.jakarta.ServletContextCleaner
 -dontwarn org.jboss.vfs.**
+
+# The system WebView JNI bridge resolves Java classes and callbacks by name.
+-keep class ca.weblite.webview.** { *; }
 
 # Signature-polymorphic MethodHandle calls are resolved by the JVM at runtime.
 -dontwarn com.conamobile.pdfkmp.viewer.TrackpadMagnify_jvmKt

@@ -1,12 +1,8 @@
 package com.chow.pomegranate.ui.component
 
 import android.view.View
-import androidx.compose.runtime.Composable
 import com.multiplatform.webview.web.NativeWebView
 import kotlinx.coroutines.awaitCancellation
-
-@Composable
-internal actual fun rememberDocumentEngine(): DocumentEngine = DocumentEngine.Ready
 
 internal actual fun NativeWebView.scrollDocumentToTop() {
     scrollTo(scrollX, 0)

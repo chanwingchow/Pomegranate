@@ -1,21 +1,10 @@
 package com.chow.pomegranate.ui.component
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -24,24 +13,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import com.chow.pomegranate.Res
-import com.chow.pomegranate.load_failed
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
-import com.multiplatform.webview.request.RequestInterceptor
-import com.multiplatform.webview.request.WebRequest
-import com.multiplatform.webview.request.WebRequestInterceptResult
-import com.multiplatform.webview.web.NativeWebView
-import com.multiplatform.webview.web.WebView
-import com.multiplatform.webview.web.WebViewNavigator
-import com.multiplatform.webview.web.rememberWebViewNavigator
-import com.multiplatform.webview.web.rememberWebViewStateWithHTMLData
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
 
-private const val DocumentUrl = "https://reader.pomegranate.invalid/"
+internal const val DocumentUrl = "https://reader.pomegranate.invalid/"
 private const val DocumentImageUrl = "${DocumentUrl}image/"
 private val NoticeSpacer = Regex("[\\u00a0\\u3000 ]{4,}")
 private val WhiteBackground = Regex(
@@ -52,18 +29,21 @@ private val BackgroundColor = Regex("""(?i)(^|;)\s*background(?:-color)?\s*:\s*(
 private val RgbColor = Regex("""(?i)rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)""")
 private val PositionedMedia = Regex("""(?i)(?:^|;)\s*position\s*:\s*(?:absolute|fixed)\b""")
 
-internal enum class DocumentEngine { Loading, Ready, Failed }
-
 @Composable
-internal expect fun rememberDocumentEngine(): DocumentEngine
+internal expect fun PlatformDocumentWebView(
+    html: String,
+    onOpenLink: (String) -> Unit,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+    backgroundColor: Color,
+    showBackToTop: Boolean,
+    coveredByImagePreview: Boolean,
+)
 
-internal expect fun NativeWebView.scrollDocumentToTop()
+internal expect val documentViewAppliesContentPadding: Boolean
 
-internal expect fun NativeWebView.configureDocumentViewport()
-
-internal expect fun NativeWebView.setDocumentViewVisible(visible: Boolean)
-
-internal expect suspend fun NativeWebView.observeDocumentScroll(onScroll: (Int) -> Unit)
+internal fun isExternalDocumentLink(url: String): Boolean =
+    url.linkScheme() in setOf("http", "https", "mailto", "tel")
 
 internal data class DocumentImage(val url: String, val description: String)
 
@@ -96,10 +76,11 @@ internal fun DocumentWebView(
     val subheadingSize = with(density) { subheading.fontSize.toDp().value }
     val captionSize = with(density) { caption.fontSize.toDp().value }
     val direction = LocalLayoutDirection.current
-    val topPadding = (contentPadding.calculateTopPadding() + 4.dp).value
-    val rightPadding = (contentPadding.calculateRightPadding(direction) + 16.dp).value
-    val bottomPadding = (contentPadding.calculateBottomPadding() + 32.dp).value
-    val leftPadding = (contentPadding.calculateLeftPadding(direction) + 16.dp).value
+    val htmlInsets = if (documentViewAppliesContentPadding) PaddingValues(0.dp) else contentPadding
+    val topPadding = (htmlInsets.calculateTopPadding() + 4.dp).value
+    val rightPadding = (htmlInsets.calculateRightPadding(direction) + 16.dp).value
+    val bottomPadding = (htmlInsets.calculateBottomPadding() + 32.dp).value
+    val leftPadding = (htmlInsets.calculateLeftPadding(direction) + 16.dp).value
     val style = """
         html { background: ${colors.surface.css()}; color: ${colors.onSurface.css()}; color-scheme: ${if (darkSurface == null) "light" else "dark"}; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-width: none; }
         html::-webkit-scrollbar { display: none; }
@@ -142,86 +123,26 @@ internal fun DocumentWebView(
             readerHtml(html, baseUrl, title, subtitle, style, useNoticeTypography, darkSurface, previewImages)
         }
     }
-    val engine = rememberDocumentEngine()
-
-    Box(modifier) {
-        val reader = document
-        when {
-            engine == DocumentEngine.Failed -> Text(
-                text = stringResource(Res.string.load_failed),
-                modifier = Modifier.align(Alignment.Center),
-            )
-
-            engine == DocumentEngine.Loading || reader == null -> LoadingContent(
-                Modifier.fillMaxSize(), contentPadding = contentPadding,
-            )
-
-            else -> {
-                val state = rememberWebViewStateWithHTMLData(reader.html, baseUrl = DocumentUrl, historyUrl = DocumentUrl)
-                state.webSettings.apply {
-                    isJavaScriptEnabled = false
-                    backgroundColor = colors.surface
-                    androidWebSettings.useWideViewPort = true
-                    desktopWebSettings.disablePopupWindows = true
+    val reader = document
+    if (reader == null) {
+        LoadingContent(modifier, contentPadding = contentPadding)
+    } else {
+        PlatformDocumentWebView(
+            html = reader.html,
+            onOpenLink = { url ->
+                if (url.startsWith(DocumentImageUrl)) {
+                    val index = url.removePrefix(DocumentImageUrl).toIntOrNull()
+                    index?.let { reader.images.getOrNull(it) }?.let { onPreviewImage?.invoke(it) }
+                } else if (isExternalDocumentLink(url)) {
+                    onOpenLink(url)
                 }
-                val openLink by rememberUpdatedState<(String) -> Unit> { url ->
-                    if (url.startsWith(DocumentImageUrl)) {
-                        val index = url.removePrefix(DocumentImageUrl).toIntOrNull()
-                        val image = index?.let { reader.images.getOrNull(it) }
-                        if (image != null) onPreviewImage?.invoke(image)
-                    } else {
-                        onOpenLink(url)
-                    }
-                }
-                val interceptor = remember {
-                    object : RequestInterceptor {
-                        override fun onInterceptUrlRequest(
-                            request: WebRequest,
-                            navigator: WebViewNavigator,
-                        ): WebRequestInterceptResult {
-                            val url = request.url
-                            if (url == DocumentUrl || url.startsWith("$DocumentUrl#") ||
-                                url == "about:blank" || url.startsWith("about:blank#") ||
-                                url.startsWith("data:text/html", ignoreCase = true)
-                            ) {
-                                return WebRequestInterceptResult.Allow
-                            }
-                            if (url.linkScheme() in setOf("http", "https", "mailto", "tel")) {
-                                navigator.coroutineScope.launch { openLink(url) }
-                            }
-                            return WebRequestInterceptResult.Reject
-                        }
-                    }
-                }
-                val navigator = rememberWebViewNavigator(requestInterceptor = interceptor)
-                var nativeView by remember { mutableStateOf<NativeWebView?>(null) }
-                SideEffect { nativeView?.setDocumentViewVisible(!coveredByImagePreview) }
-                var previousOffset by remember(reader.html) { mutableStateOf(0) }
-                var showTopButton by remember(reader.html) { mutableStateOf(false) }
-                LaunchedEffect(nativeView, reader.html, showBackToTop) {
-                    if (showBackToTop) nativeView?.observeDocumentScroll { offset ->
-                        showTopButton = offset > 0 && offset < previousOffset
-                        previousOffset = offset
-                    }
-                }
-                WebView(
-                    state = state,
-                    modifier = Modifier.fillMaxSize(),
-                    captureBackPresses = false,
-                    navigator = navigator,
-                    onCreated = { view ->
-                        view.configureDocumentViewport()
-                        nativeView = view
-                    },
-                    onDispose = { _: NativeWebView -> nativeView = null },
-                )
-                if (showBackToTop) {
-                    Box(Modifier.align(Alignment.BottomEnd).padding(contentPadding).padding(16.dp)) {
-                        BackToTopButton(showTopButton) { nativeView?.scrollDocumentToTop() }
-                    }
-                }
-            }
-        }
+            },
+            modifier = modifier,
+            contentPadding = contentPadding,
+            backgroundColor = colors.surface,
+            showBackToTop = showBackToTop,
+            coveredByImagePreview = coveredByImagePreview,
+        )
     }
 }
 
