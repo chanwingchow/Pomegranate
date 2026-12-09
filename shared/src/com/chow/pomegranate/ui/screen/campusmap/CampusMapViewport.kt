@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -29,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -48,9 +48,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
@@ -64,11 +66,8 @@ import com.chow.pomegranate.campus_map_zoom_out
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
-private val mapLayers = listOf(
-    "campus", "green", "water", "pitch", "buildings", "dormBuildings", "roads", "drives", "walk"
-)
-
 private val markerHitSize = 32.dp
+private val mapLabelShape = RoundedCornerShape(6.dp)
 
 @Stable
 internal class CampusMapCamera(center: Offset, zoom: Float) {
@@ -104,11 +103,7 @@ internal fun CampusMapViewport(
     onAttributionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val paths = remember(map) {
-        mapLayers.mapNotNull { layer ->
-            map.layers[layer]?.let { layer to PathParser().parsePathString(it).toPath() }
-        }
-    }
+    val paths = map.layerPaths
     val selectedPath = remember(selected?.footprint) {
         selected?.footprint?.let { PathParser().parsePathString(it).toPath() }
     }
@@ -207,21 +202,28 @@ internal fun CampusMapViewport(
             }
             val labelStyle = MaterialTheme.typography.labelSmall
             val textMeasurer = rememberTextMeasurer(cacheSize = 96)
-            val labels = remember(markers, density, textMeasurer, labelStyle, selectedId, labelMaxWidth) {
+            val labelText = remember(markers, density, textMeasurer, labelStyle, labelMaxWidth) {
+                val constraints = Constraints(maxWidth = with(density) { labelMaxWidth.roundToPx() })
+                markers.associate { marker ->
+                    val place = marker.anchor
+                    place.id to textMeasurer.measure(
+                        text = place.name,
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = constraints,
+                    )
+                }
+            }
+            val labels = remember(markers, density, labelText, selectedId) {
                 with(density) {
                     layoutMapLabels(
                         markers,
                         gap = 3.dp.toPx(),
                         markerRadius = { markerSize(it.anchor.id == selectedId).toPx() / 2 },
                     ) { marker ->
-                        val text = textMeasurer.measure(
-                            text = marker.anchor.name,
-                            style = labelStyle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = labelMaxWidth.roundToPx()),
-                        )
-                        Size(text.size.width + 8.dp.toPx(), text.size.height + 4.dp.toPx())
+                        val textSize = labelText.getValue(marker.anchor.id).size
+                        Size(textSize.width + 8.dp.toPx(), textSize.height + 4.dp.toPx())
                     }
                 }
             }
@@ -257,6 +259,7 @@ internal fun CampusMapViewport(
                     controls.none { it.overlaps(bounds) }
 
             val hitRadius = with(density) { markerHitSize.toPx() / 2 }
+            val labelPadding = with(density) { IntOffset(4.dp.roundToPx(), 2.dp.roundToPx()) }
             val visible = markers.filter { marker ->
                 fitsOnMap(Rect(marker.point + origin, hitRadius))
             }
@@ -266,23 +269,31 @@ internal fun CampusMapViewport(
                 val place = marker.anchor
                 if (place.id in visibleIds && fitsOnMap(bounds)) {
                     val active = place.id == selectedId
-                    Surface(
-                        modifier = Modifier.offset {
-                            IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt())
-                        }.widthIn(max = labelMaxWidth + 8.dp).clickable(role = Role.Button) { onSelect(place) }
-                            .clearAndSetSemantics {},
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (active) colors.primaryContainer else colors.surface,
-                        contentColor = if (active) colors.onPrimaryContainer else colors.onSurface,
-                    ) {
-                        Text(
-                            place.name,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                            style = labelStyle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    val text = labelText.getValue(place.id)
+                    val background = if (active) colors.primaryContainer else colors.surface
+                    val foreground = if (active) colors.onPrimaryContainer else colors.onSurface
+                    val labelSize = with(density) {
+                        DpSize(
+                            (text.size.width + labelPadding.x * 2).toDp(),
+                            (text.size.height + labelPadding.y * 2).toDp(),
                         )
                     }
+                    Box(
+                        Modifier.offset {
+                            IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt())
+                        }.size(labelSize)
+                            .clip(mapLabelShape)
+                            .drawBehind {
+                                drawRect(background)
+                                drawText(
+                                    text,
+                                    color = foreground,
+                                    topLeft = Offset(labelPadding.x.toFloat(), labelPadding.y.toFloat()),
+                                )
+                            }
+                            .clickable(role = Role.Button) { onSelect(place) }
+                            .clearAndSetSemantics {},
+                    )
                 }
             }
             visible.forEach { marker ->
@@ -467,23 +478,24 @@ private fun MapPlaceMarker(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val outline = MaterialTheme.colorScheme.surface
     Box(
-        modifier.size(markerHitSize).semantics { contentDescription = name }
+        modifier.size(markerHitSize)
+            .drawBehind {
+                val radius = markerSize(selected).toPx() / 2
+                drawCircle(outline, radius)
+                drawCircle(tint, radius - 1.5.dp.toPx())
+            }
+            .semantics { contentDescription = name }
             .selectable(selected, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.size(markerSize(selected)).background(tint, CircleShape)
-                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(if (selected) 18.dp else 14.dp),
-                tint = if (tint.luminance() > .179f) Color.Black else Color.White,
-            )
-        }
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(if (selected) 18.dp else 14.dp),
+            tint = if (tint.luminance() > .179f) Color.Black else Color.White,
+        )
     }
 }
 

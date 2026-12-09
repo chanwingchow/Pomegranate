@@ -1,12 +1,20 @@
 package com.chow.pomegranate.ui.screen.campusmap
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.PathParser
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.service.foundation.Campus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 internal const val CAMPUS_MAP_ATTRIBUTION = "https://www.openstreetmap.org/copyright"
+
+private val campusMapLayers = listOf(
+    "campus", "green", "water", "pitch", "buildings", "dormBuildings", "roads", "drives", "walk",
+)
 
 @Serializable
 internal enum class PlaceGroup { All, Study, Housing, Dining, Delivery, Restrooms, Services, Sports, Landmarks, Transport }
@@ -17,7 +25,13 @@ internal data class CampusMap(
     val extent: List<Float>,
     val layers: Map<String, String>,
     val places: List<CampusPlace>,
-)
+) {
+    val layerPaths: List<Pair<String, Path>> by lazy {
+        campusMapLayers.mapNotNull { layer ->
+            layers[layer]?.let { layer to PathParser().parsePathString(it).toPath() }
+        }
+    }
+}
 
 @Serializable
 internal data class CampusPlace(
@@ -51,9 +65,15 @@ internal data class CampusPlaceMatch(
     val rank: Int = 0,
 )
 
+private val campusMapsMutex = Mutex()
+private var cachedCampusMaps: Map<Campus, CampusMap>? = null
+
 @OptIn(ExperimentalResourceApi::class)
-internal suspend fun loadCampusMaps(): Map<Campus, CampusMap> =
-    Json.decodeFromString(Res.readBytes("files/campus-maps.json").decodeToString())
+internal suspend fun loadCampusMaps(): Map<Campus, CampusMap> = campusMapsMutex.withLock {
+    cachedCampusMaps ?: Json.decodeFromString<Map<Campus, CampusMap>>(
+        Res.readBytes("files/campus-maps.json").decodeToString(),
+    ).also { cachedCampusMaps = it }
+}
 
 private val classroomSuffix = Regex("^(?:教室)?([a-z]?[0-9][0-9a-z-]*)室?$")
 private val academyPrefixes = listOf(

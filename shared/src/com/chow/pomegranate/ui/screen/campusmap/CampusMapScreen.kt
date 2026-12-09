@@ -117,7 +117,9 @@ private fun CampusMapScreen(route: CampusMapRoute) {
     val result by produceState<Result<Pair<Map<Campus, CampusMap>, Campus>>?>(null, retry) {
         value = null
         value = try {
-            val maps = withContext(Dispatchers.Default) { loadCampusMaps() }
+            val maps = withContext(Dispatchers.Default) {
+                loadCampusMaps().also { maps -> maps.values.forEach { it.layerPaths } }
+            }
             val preferred = preferences.get(PreferenceKeys.CAMPUS)?.toIntOrNull()?.let(Campus.entries::getOrNull)
             Result.success(maps to (preferred ?: Campus.Canton))
         } catch (cancelled: CancellationException) {
