@@ -63,7 +63,7 @@ internal object AcademicProgressParser {
             modules += AcademicProgressModule(
                 name = name,
                 requiredCredits = lastTr.child(lastTrChildrenSize - 2).text().toDoubleOrNull(),
-                earnedCredits = lastTr.child(lastTrChildrenSize - 1).text().toDouble(),
+                earnedCredits = lastTr.child(lastTrChildrenSize - 1).text().toDoubleOrNull(),
                 courses = courses,
             )
         }
