@@ -379,6 +379,8 @@ private fun CampusCardCredentials(
     }
 }
 
+private data class FilledCampusOtp(val accountId: Long, val code: String)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CampusCardChallenge(
@@ -391,10 +393,34 @@ private fun CampusCardChallenge(
     otp: Boolean = false,
 ) {
     val code = remember(label, image) { TextFieldState() }
+    var filledOtp by remember(code) { mutableStateOf<FilledCampusOtp?>(null) }
     var showOtpPicker by remember { mutableStateOf(false) }
     var filling by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val repository = koinInject<OtpAccountRepository>()
+    val snackbar = LocalSnackbarHostState.current
+    val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
     val enabled = !busy && !filling
+
+    fun generateSavedOtp(accountId: Long, onGenerated: (String) -> Unit) {
+        filling = true
+        scope.launch {
+            val value = try {
+                runSuspendCatching { repository.sixDigitCode(accountId) }.getOrNull()
+            } finally {
+                filling = false
+            }
+            if (value == null) snackbar.showSnackbar(unavailable)
+            else onGenerated(value)
+        }
+    }
+
+    fun submit(value: String) {
+        onSubmit(value)
+        code.clearText()
+        filledOtp = null
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (image != null && onRefresh != null) {
             val bitmap = remember(image) { runCatching { image.decodeToImageBitmap() }.getOrNull() }
@@ -421,8 +447,10 @@ private fun CampusCardChallenge(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    onSubmit(code.text.toString())
-                    code.clearText()
+                    val enteredCode = code.text.toString()
+                    val selectedOtp = filledOtp?.takeIf { it.code == enteredCode }
+                    if (selectedOtp == null) submit(enteredCode)
+                    else generateSavedOtp(selectedOtp.accountId, ::submit)
                 },
                 enabled = enabled && if (otp) code.text.length == 6 && code.text.all { it in '0'..'9' }
                 else code.text.isNotBlank(),
@@ -432,9 +460,6 @@ private fun CampusCardChallenge(
     }
 
     if (otp && showOtpPicker) {
-        val repository = koinInject<OtpAccountRepository>()
-        val snackbar = LocalSnackbarHostState.current
-        val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
         val sheetState = rememberBottomSheetState(
             SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -443,15 +468,9 @@ private fun CampusCardChallenge(
             SavedOtpPickerContent(onSelect = { id ->
                 if (showOtpPicker && enabled) {
                     showOtpPicker = false
-                    filling = true
-                    scope.launch {
-                        val value = try {
-                            runSuspendCatching { repository.sixDigitCode(id) }.getOrNull()
-                        } finally {
-                            filling = false
-                        }
-                        if (value == null) snackbar.showSnackbar(unavailable)
-                        else code.setTextAndPlaceCursorAtEnd(value)
+                    generateSavedOtp(id) { value ->
+                        filledOtp = FilledCampusOtp(id, value)
+                        code.setTextAndPlaceCursorAtEnd(value)
                     }
                 }
             })

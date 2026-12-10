@@ -275,9 +275,11 @@ private fun LoginScreen(
                         ) {
                             if (connectionState.stage == WebVpnStage.Otp || connectionState.stage == WebVpnStage.Captcha) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    WebVpnVerificationFields(connectionState, enabled = !loggingIn) { code ->
-                                        focus.clearFocus()
-                                        viewModel.submitWebVpnVerification(code, onSuccess = completeLogin)
+                                    key(connectionState.revision, connectionState.stage) {
+                                        WebVpnVerificationFields(connectionState, enabled = !loggingIn) { code ->
+                                            focus.clearFocus()
+                                            viewModel.submitWebVpnVerification(code, onSuccess = completeLogin)
+                                        }
                                     }
                                 }
                             }
@@ -497,6 +499,8 @@ private fun LoginScreen(
     }
 }
 
+private data class FilledWebVpnOtp(val accountId: Long, val code: String)
+
 @Composable
 private fun WebVpnVerificationFields(
     state: WebVpnState,
@@ -504,27 +508,45 @@ private fun WebVpnVerificationFields(
     onVerify: (String) -> Unit,
 ) {
     val otp = state.stage == WebVpnStage.Otp
-    val code = remember(state.stage, state.revision) { TextFieldState() }
-    var filling by remember(state.revision) { mutableStateOf(false) }
+    val code = remember { TextFieldState() }
+    var filledOtp by remember { mutableStateOf<FilledWebVpnOtp?>(null) }
+    var filling by remember { mutableStateOf(false) }
+    val repository = koinInject<OtpAccountRepository>()
+    val snackbar = LocalSnackbarHostState.current
+    val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
+    val scope = rememberCoroutineScope()
     val canVerify = enabled && !filling && code.text.isNotBlank()
-    val verify = { if (canVerify) onVerify(code.text.toString()) }
+
+    fun fillSavedOtp(accountId: Long, submit: Boolean = false) {
+        filling = true
+        scope.launch {
+            val value = try {
+                runSuspendCatching { repository.sixDigitCode(accountId) }.getOrNull()
+            } finally {
+                filling = false
+            }
+            if (value == null) {
+                snackbar.showSnackbar(unavailable)
+            } else {
+                filledOtp = FilledWebVpnOtp(accountId, value)
+                code.setTextAndPlaceCursorAtEnd(value)
+                if (submit) onVerify(value)
+            }
+        }
+    }
+
+    fun verify() {
+        val enteredCode = code.text.toString()
+        if (!enabled || filling || enteredCode.isBlank()) return
+        val selectedOtp = filledOtp?.takeIf { it.code == enteredCode }
+        if (selectedOtp == null) onVerify(enteredCode)
+        else fillSavedOtp(selectedOtp.accountId, submit = true)
+    }
+
     if (otp) {
-        val repository = koinInject<OtpAccountRepository>()
-        val snackbar = LocalSnackbarHostState.current
-        val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
-        val scope = rememberCoroutineScope()
         ResultEffect<WebVpnOtpSelection> { selection ->
             if (state.revision == selection.challengeRevision && !filling) {
-                filling = true
-                scope.launch {
-                    val value = try {
-                        runSuspendCatching { repository.sixDigitCode(selection.id) }.getOrNull()
-                    } finally {
-                        filling = false
-                    }
-                    if (value == null) snackbar.showSnackbar(unavailable)
-                    else code.setTextAndPlaceCursorAtEnd(value)
-                }
+                fillSavedOtp(selection.id)
             }
         }
     }
@@ -547,7 +569,7 @@ private fun WebVpnVerificationFields(
             code,
             Modifier.fillMaxWidth(),
             label = stringResource(if (otp) Res.string.otp_code else Res.string.image_verification_code),
-            enabled = enabled,
+            enabled = enabled && !filling,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (otp) KeyboardType.Number else KeyboardType.Ascii,
                 imeAction = ImeAction.Done,
@@ -569,7 +591,7 @@ private fun WebVpnVerificationFields(
         }
     }
     Button(
-        onClick = verify,
+        onClick = ::verify,
         enabled = canVerify,
         modifier = Modifier.fillMaxWidth(),
     ) { Text(stringResource(Res.string.verify_and_connect)) }
