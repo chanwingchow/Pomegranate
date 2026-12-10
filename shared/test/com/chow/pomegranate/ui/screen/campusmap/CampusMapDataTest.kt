@@ -63,11 +63,16 @@ class CampusMapDataTest {
     @Test
     fun searchesOfflineDirectoryAndKeepsApproximatePickupLocations() = runTest {
         val maps = loadCampusMaps()
-        assertEquals(154, maps.values.sumOf { it.places.size })
         assertEquals(
             "有为书院9栋",
             maps.searchPlaces("有为书院9栋", Campus.Foshan, PlaceGroup.Housing).single().place.name
         )
+        assertEquals(
+            setOf("菜鸟驿站（四饭）", "妈妈驿站（一饭）"),
+            maps.getValue(Campus.Foshan).places.filter { it.isInGroup(PlaceGroup.Delivery) }
+                .map(CampusPlace::name).toSet(),
+        )
+        assertEquals(emptyList(), maps.searchPlaces("快递服务中心", Campus.Foshan))
         val pickup = maps.searchPlaces("圆通", Campus.Foshan, PlaceGroup.Delivery).single().place
         assertEquals("妈妈驿站（一饭）", pickup.name)
         assertNotNull(pickup.hint)
@@ -152,6 +157,19 @@ class CampusMapDataTest {
 
             assertEquals(name, study.name)
             assertEquals(study, sports)
+        }
+    }
+
+    @Test
+    fun findsGreaterBaySportsParkWithoutTheFormerSportsFields() = runTest {
+        val maps = loadCampusMaps()
+
+        assertEquals(
+            "大湾体育公园",
+            maps.searchPlaces("大湾体育公园", Campus.Canton, PlaceGroup.Sports).single().place.name,
+        )
+        for (name in listOf("南田径场", "南足球场")) {
+            assertEquals(emptyList(), maps.searchPlaces(name, Campus.Canton), name)
         }
     }
 }
