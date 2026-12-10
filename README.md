@@ -14,9 +14,9 @@
 > 
 > 感谢 **cd233ljx** 的开源项目 [gdufe-campus-balance](https://github.com/cd233ljx/gdufe-campus-balance)，v1.2.2 加入了宿舍水电功能（未经测试）。
 > 
-> 感谢 **斋藤酱** 的反馈，v1.2.4 修复了第二课堂活动、宿舍水电、培养方案等的展示问题。
+> 感谢 **suelingquan（斋藤酱）** 的反馈和开源项目 [gdufe-transfer-assistant](https://github.com/suelingquan/gdufe-transfer-assistant)，v1.2.4 修复了第二课堂活动、宿舍水电、培养方案等的展示问题。v1.3.0 修复了第二课堂、培养方案等等一系列功能问题。Windows 在 v1.3.0 才能正常使用。
 
-### 未发布更新
+### 最近更新（v1.3.0）
 
 - 优化手机端底部导航栏的液态玻璃效果
 - 优化模块页分类和小屏布局
