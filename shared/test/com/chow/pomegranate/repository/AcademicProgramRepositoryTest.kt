@@ -4,6 +4,7 @@ import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
 import com.chow.pomegranate.service.academic.affairs.model.AcademicPlan
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
+import com.chow.pomegranate.service.academic.affairs.model.AcademicProgramSearchParams
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgress
 import com.chow.pomegranate.service.academic.affairs.model.GraduationAudit
 import kotlinx.coroutines.runBlocking
@@ -62,6 +63,12 @@ private class FakeAcademic(
             html = programHtml,
         )
     }
+
+    override suspend fun getAcademicProgramSearchOptions() = fail()
+
+    override suspend fun getAcademicProgramMajors(grade: String, college: String) = fail()
+
+    override suspend fun searchAcademicProgram(params: AcademicProgramSearchParams) = fail()
 
     override suspend fun getGraduationAudit(isPrimary: Boolean): GraduationAudit = fail()
 

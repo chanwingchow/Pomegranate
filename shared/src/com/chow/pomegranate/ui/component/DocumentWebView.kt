@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -13,10 +15,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_program_fit_table
+import com.chow.pomegranate.academic_program_restore_table
 import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.DataNode
 import com.fleeksoft.ksoup.nodes.Element
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 internal const val DocumentUrl = "https://reader.pomegranate.invalid/"
 private const val DocumentImageUrl = "${DocumentUrl}image/"
@@ -38,6 +45,8 @@ internal expect fun PlatformDocumentWebView(
     backgroundColor: Color,
     showBackToTop: Boolean,
     coveredByImagePreview: Boolean,
+    scrollPosition: ReaderScrollPosition,
+    onScroll: ((Int) -> Unit)?,
 )
 
 internal expect val documentViewAppliesContentPadding: Boolean
@@ -49,6 +58,46 @@ internal data class DocumentImage(val url: String, val description: String)
 
 internal data class ReaderDocument(val html: String, val images: List<DocumentImage>)
 
+internal class ReaderScrollPosition(var offset: Int = 0)
+
+private val ReaderScrollPositionSaver = Saver<ReaderScrollPosition, Int>(
+    save = { it.offset },
+    restore = ::ReaderScrollPosition,
+)
+
+internal data class ReaderTableFitLabels(val fit: String, val restore: String)
+
+private val FixedTableWidth = Regex("""(?:^|;)\s*width\s*:\s*([\d.]+)(px|pt)\b""", RegexOption.IGNORE_CASE)
+
+private const val TableFitSwitchId = "pom-fit-program"
+private const val TableFitEnabled = ".pom-fit-switch:checked ~ .pom-program-content"
+private const val AcademicTableHeader = ".pom-academic-program .pom-table :is(thead th, thead td, th:not([scope=row], [scope=rowgroup]))"
+
+private val TableFitStyle = """
+    .pom-fit-switch { position: fixed; inset-block-start: 0; inset-inline-start: 0; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+    .pom-fit-label {
+        position: relative; display: inline-flex; align-items: center; margin: 4px 0; min-height: 36px;
+        padding: 0 14px; border-radius: 999px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .pom-fit-label:active::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: .12; pointer-events: none; }
+    .pom-fit-switch:focus-visible ~ .pom-program-content .pom-fit-label { outline: 2px solid currentColor; outline-offset: 2px; }
+    .pom-fit-label .pom-fit-restore, $TableFitEnabled .pom-fit-action { display: none; }
+    $TableFitEnabled .pom-fit-restore { display: inline; }
+    $TableFitEnabled .pom-fit-table > .pom-table > table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: .8em !important; }
+    $TableFitEnabled .pom-fit-table > .pom-table > table :is(colgroup, col, th, td) { width: auto !important; min-width: 0 !important; }
+    $TableFitEnabled .pom-fit-table > .pom-table > table :is(th, td) { padding: 2px !important; }
+    $TableFitEnabled .pom-fit-table > .pom-table > table :is(th, td),
+    $TableFitEnabled .pom-fit-table > .pom-table > table :is(th, td) * { font-size: inherit !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+    @supports (zoom: calc(1px / 1px)) and (width: 1cqi) {
+        $TableFitEnabled .pom-fit-table > .pom-table { container-type: inline-size; }
+        $TableFitEnabled .pom-fit-table > .pom-table > table {
+            width: var(--pom-fit-width) !important;
+            font-size: inherit !important;
+            zoom: min(1, calc(100cqi / var(--pom-fit-width)));
+        }
+    }
+""".trimIndent()
+
 @Composable
 internal fun DocumentWebView(
     html: String,
@@ -59,22 +108,25 @@ internal fun DocumentWebView(
     subtitle: String = "",
     showBackToTop: Boolean = false,
     useNoticeTypography: Boolean = false,
+    useAcademicProgramLayout: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onPreviewImage: ((DocumentImage) -> Unit)? = null,
     coveredByImagePreview: Boolean = false,
+    onScroll: ((Int) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val darkSurface = colors.surface.takeIf { it.luminance() < .25f }
     val body = MaterialTheme.typography.bodyLarge
     val heading = MaterialTheme.typography.titleLarge
     val subheading = MaterialTheme.typography.titleMedium
-    val caption = MaterialTheme.typography.bodyMedium
+    val mediumBody = MaterialTheme.typography.bodyMedium
     val density = LocalDensity.current
     val bodySize = with(density) { body.fontSize.toDp().value }
     val bodyLineHeight = with(density) { body.lineHeight.toDp().value }
     val headingSize = with(density) { heading.fontSize.toDp().value }
     val subheadingSize = with(density) { subheading.fontSize.toDp().value }
-    val captionSize = with(density) { caption.fontSize.toDp().value }
+    val mediumBodySize = with(density) { mediumBody.fontSize.toDp().value }
+    val mediumBodyLineHeight = with(density) { mediumBody.lineHeight.toDp().value }
     val direction = LocalLayoutDirection.current
     val htmlInsets = if (documentViewAppliesContentPadding) PaddingValues(0.dp) else contentPadding
     val topPadding = (htmlInsets.calculateTopPadding() + 4.dp).value
@@ -88,7 +140,7 @@ internal fun DocumentWebView(
         main { padding: ${topPadding}px ${rightPadding}px ${bottomPadding}px ${leftPadding}px; box-sizing: border-box; }
         .pom-heading { margin: 8px 0 16px; }
         .pom-heading h1 { font-size: ${headingSize}px; line-height: 1.3; margin: 0 0 4px; }
-        .pom-heading time { font-size: ${captionSize}px; color: ${colors.onSurfaceVariant.css()}; }
+        .pom-heading time { font-size: ${mediumBodySize}px; color: ${colors.onSurfaceVariant.css()}; }
         main :is(h1, h2, h3, h4, h5, h6) { line-height: 1.3; }
         main h1 { font-size: ${headingSize}px; }
         main :is(h2, h3, h4, h5, h6) { font-size: ${subheadingSize}px; }
@@ -100,6 +152,14 @@ internal fun DocumentWebView(
         table :is(td, th) { border: 1px solid ${colors.outlineVariant.css()}; padding: 4px 6px; }
         ${if (darkSurface != null) "table, table :is(td, th) { border-color: ${colors.outline.css()} !important; }" else ""}
         .pom-table { max-width: 100%; overflow-x: auto; }
+        .pom-fit-label { background: ${colors.secondaryContainer.css()}; color: ${colors.onSecondaryContainer.css()}; font-size: ${mediumBodySize}px; }
+        $TableFitEnabled .pom-fit-label { background: ${colors.primaryContainer.css()}; color: ${colors.onPrimaryContainer.css()}; }
+        .pom-academic-program .pom-table { font-size: ${mediumBodySize}px; line-height: ${mediumBodyLineHeight}px; }
+        .pom-academic-program .pom-table * { font-size: inherit !important; line-height: inherit !important; }
+        $AcademicTableHeader:not(.pom-highlight, .pom-alert-text) {
+            background: ${colors.primaryContainer.css()} !important; color: ${colors.onPrimaryContainer.css()} !important;
+        }
+        $AcademicTableHeader :is(span, font, strong, b, em, i):not(.pom-highlight, .pom-alert-text) { color: inherit !important; }
         br + br:not(table br) { display: none; }
         .pom-notice { overflow-x: clip; }
         .pom-notice article * { font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; letter-spacing: normal !important; }
@@ -116,14 +176,25 @@ internal fun DocumentWebView(
         }
     """.trimIndent()
     val previewImages = onPreviewImage != null
+    val tableFitLabels = if (useAcademicProgramLayout) {
+        ReaderTableFitLabels(
+            fit = stringResource(Res.string.academic_program_fit_table),
+            restore = stringResource(Res.string.academic_program_restore_table),
+        )
+    } else null
     val document by produceState<ReaderDocument?>(
-        null, html, baseUrl, title, subtitle, style, useNoticeTypography, darkSurface, previewImages,
+        null, html, baseUrl, title, subtitle, style, useNoticeTypography, useAcademicProgramLayout, darkSurface,
+        previewImages, tableFitLabels,
     ) {
         value = withContext(Dispatchers.Default) {
-            readerHtml(html, baseUrl, title, subtitle, style, useNoticeTypography, darkSurface, previewImages)
+            readerHtml(
+                html, baseUrl, title, subtitle, style, useNoticeTypography, darkSurface, previewImages,
+                useAcademicProgramLayout, tableFitLabels,
+            )
         }
     }
     val reader = document
+    val scrollPosition = rememberSaveable(html, baseUrl, saver = ReaderScrollPositionSaver) { ReaderScrollPosition() }
     if (reader == null) {
         LoadingContent(modifier, contentPadding = contentPadding)
     } else {
@@ -142,6 +213,8 @@ internal fun DocumentWebView(
             backgroundColor = colors.surface,
             showBackToTop = showBackToTop,
             coveredByImagePreview = coveredByImagePreview,
+            scrollPosition = scrollPosition,
+            onScroll = onScroll,
         )
     }
 }
@@ -155,6 +228,8 @@ internal fun readerHtml(
     useNoticeTypography: Boolean = false,
     darkSurface: Color? = null,
     previewImages: Boolean = false,
+    useAcademicProgramLayout: Boolean = false,
+    tableFitLabels: ReaderTableFitLabels? = null,
 ): ReaderDocument {
     val document = Ksoup.parse(html, baseUri = baseUrl)
     document.outputSettings().prettyPrint(false)
@@ -163,6 +238,9 @@ internal fun readerHtml(
     document.select("[ping], [download], [target], [srcset], [action], [autofocus]").forEach {
         it.removeAttr("ping").removeAttr("download").removeAttr("target")
             .removeAttr("srcset").removeAttr("action").removeAttr("autofocus")
+    }
+    if (useAcademicProgramLayout && reflowAcademicProgram(body)) {
+        document.head().select("link[rel=stylesheet][href*='/jsxsd/framework/images/']").remove()
     }
     normalizeDocumentColors(body, darkSurface)
     document.select("a[href], img[src], link[href]").forEach { element ->
@@ -194,15 +272,30 @@ internal fun readerHtml(
             }
         }
     }
+    var hasWideTables = false
     body.select("table").filter { it.parents().none { parent -> parent.normalName() == "table" } }
-        .forEach { it.wrap("<div class=\"pom-table\"></div>") }
+        .forEach { table ->
+            val fitWidth = tableFitLabels?.let { table.previewWidth() }
+            table.wrap("<div class=\"pom-table\"></div>")
+            if (fitWidth != null) {
+                hasWideTables = true
+                val scroller = checkNotNull(table.parent())
+                scroller.wrap("<div class=\"pom-fit-table\"></div>")
+                val section = checkNotNull(scroller.parent())
+                section.attr("style", "--pom-fit-width:${fitWidth}px")
+                val label = section.prependElement("label").addClass("pom-fit-label").attr("for", TableFitSwitchId)
+                label.appendElement("span").addClass("pom-fit-action").text(tableFitLabels.fit)
+                label.appendElement("span").addClass("pom-fit-restore").text(tableFitLabels.restore)
+            }
+        }
     val images = if (previewImages) addImagePreviewLinks(body) else emptyList()
 
     val heading = Element("header").addClass("pom-heading")
     if (title.isNotBlank()) heading.appendElement("h1").text(title)
     if (subtitle.isNotBlank()) heading.appendElement("time").text(subtitle)
     val head = document.head()
-    head.appendElement("style").appendText(style)
+    head.appendElement("style").appendChild(DataNode(style))
+    if (hasWideTables) head.appendElement("style").appendChild(DataNode(TableFitStyle))
     head.prependElement("meta").attr("name", "viewport").attr("content", "width=device-width, initial-scale=1")
     head.prependElement("meta").attr("http-equiv", "Content-Security-Policy").attr(
         "content",
@@ -212,10 +305,64 @@ internal fun readerHtml(
     head.prependElement("meta").attr("charset", "utf-8")
     val main = Element("main")
     if (useNoticeTypography) main.addClass("pom-notice")
+    if (useAcademicProgramLayout) main.addClass("pom-academic-program")
     if (heading.childrenSize() > 0) main.appendChild(heading)
-    if (useNoticeTypography) main.appendElement("article").html(body.html()) else main.append(body.html())
+    if (hasWideTables && tableFitLabels != null) {
+        main.appendElement("input").addClass("pom-fit-switch").attr("type", "checkbox")
+            .attr("id", TableFitSwitchId).attr("aria-label", tableFitLabels.fit)
+        main.appendElement("article").addClass("pom-program-content").html(body.html())
+    } else if (useNoticeTypography) {
+        main.appendElement("article").html(body.html())
+    } else {
+        main.append(body.html())
+    }
     body.empty().appendChild(main)
     return ReaderDocument("<!doctype html>${document.selectFirst("html")!!.outerHtml()}", images)
+}
+
+private fun Element.previewWidth(): Int? {
+    val columns = select("tr").asSequence().filter { it.closest("table") == this }.maxOfOrNull { row ->
+        row.children().filter { it.normalName() in setOf("td", "th") }.sumOf { cell ->
+            cell.attr("colspan").toIntOrNull()?.coerceIn(1, 24) ?: 1
+        }
+    } ?: return null
+    val fixedStyle = FixedTableWidth.find(attr("style"))?.destructured?.let { (value, unit) ->
+        value.toFloatOrNull()?.let { it * if (unit.equals("pt", ignoreCase = true)) 4f / 3f else 1f }
+    }
+    val declaredWidth = fixedStyle ?: attr("width").removeSuffix("px").toFloatOrNull() ?: 0f
+    if (columns < 5 && declaredWidth < 360f) return null
+    return maxOf(columns * 72, declaredWidth.toInt()).coerceIn(560, 1440)
+}
+
+/** The teaching system uses two single-column tables to lay out the document and its introduction. */
+private fun reflowAcademicProgram(body: Element): Boolean {
+    val document = body.selectFirst("#mxhDiv > table") ?: return false
+    val introduction = document.selectFirst("table#nr") ?: return false
+    val documentRows = document.singleCellRows() ?: return false
+    val introductionRows = introduction.singleCellRows() ?: return false
+
+    introduction.replaceWith(flowAcademicProgramRows(introductionRows))
+    val content = flowAcademicProgramRows(documentRows)
+    body.empty().appendChild(content)
+    return true
+}
+
+private fun Element.singleCellRows(): List<Element>? {
+    val rows = select("tr").filter { it.closest("table") == this }
+    return rows.takeIf { it.isNotEmpty() && it.all { row ->
+        row.childrenSize() == 1 && row.child(0).normalName() == "td" &&
+            row.child(0).attr("colspan") in setOf("", "1") && row.child(0).attr("rowspan") in setOf("", "1")
+    } }
+}
+
+private fun flowAcademicProgramRows(rows: List<Element>): Element = Element("div").apply {
+    for (row in rows) {
+        val cell = row.child(0)
+        val block = appendElement("div")
+        val alignment = cell.attr("align").ifBlank { row.attr("align") }.lowercase()
+        if (alignment in setOf("left", "center", "right", "justify")) block.attr("style", "text-align:$alignment")
+        cell.childNodes().toList().forEach(block::appendChild)
+    }
 }
 
 private fun reflowPositionedNoticeImages(body: Element) {

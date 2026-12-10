@@ -72,6 +72,15 @@ internal class RoutedAcademicAffairs(private val backend: suspend (String) -> Ac
         override suspend fun getAcademicProgram(): AcademicProgram =
             backend("academic.getAcademicProgram").academic.getAcademicProgram()
 
+        override suspend fun getAcademicProgramSearchOptions(): AcademicProgramSearchOptions =
+            backend("academic.getAcademicProgramSearchOptions").academic.getAcademicProgramSearchOptions()
+
+        override suspend fun getAcademicProgramMajors(grade: String, college: String): List<AcademicProgramOption> =
+            backend("academic.getAcademicProgramMajors").academic.getAcademicProgramMajors(grade, college)
+
+        override suspend fun searchAcademicProgram(params: AcademicProgramSearchParams): AcademicProgram =
+            backend("academic.searchAcademicProgram").academic.searchAcademicProgram(params)
+
         override suspend fun getGraduationAudit(isPrimary: Boolean): GraduationAudit =
             backend("academic.getGraduationAudit").academic.getGraduationAudit(isPrimary)
 

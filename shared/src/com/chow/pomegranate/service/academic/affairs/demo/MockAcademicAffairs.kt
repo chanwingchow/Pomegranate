@@ -417,25 +417,15 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             return AcademicAlert(USER_ID, pageIndex, 3, items.drop((pageIndex - 1) * 10).take(10))
         }
 
-        override suspend fun getAcademicProgram() = AcademicProgram(
-            USER_ID, """
-            <html><body><h1>计算机科学与技术专业培养方案（演示）</h1>
-            <p>本页面内容为虚构数据，仅用于演示。</p><h2>培养目标</h2>
-            <p>掌握计算机科学基础知识，具备软件设计、开发与实践能力。</p>
-            <h2>学制与学分</h2><p>学制四年，毕业应修 160 学分。</p>
-            <table border="1"><tr><th>课程模块</th><th>应修学分</th></tr>
-            <tr><td>通识教育</td><td>40</td></tr><tr><td>专业课程</td><td>90</td></tr>
-            <tr><td>实践教学</td><td>30</td></tr></table>
-            ${
-                demoCourseNames.chunked(5).mapIndexed { index, names ->
-                    "<h2>第 ${index + 1} 组课程与学习要求</h2><p>课程：${
-                        names.joinToString("、")
-                    }。</p><p>学生应完成理论学习、课堂讨论及实践任务，并通过课程考核。具体教学与毕业要求以正式培养方案为准。</p>"
-                }.joinToString("\n")
-            }
-            </body></html>
-        """.trimIndent()
-        )
+        private val programs = DemoAcademicPrograms(semester.year)
+
+        override suspend fun getAcademicProgram() = programs.own()
+
+        override suspend fun getAcademicProgramSearchOptions() = programs.options
+
+        override suspend fun getAcademicProgramMajors(grade: String, college: String) = programs.majors(grade, college)
+
+        override suspend fun searchAcademicProgram(params: AcademicProgramSearchParams) = programs.search(params)
 
         override suspend fun getGraduationAudit(isPrimary: Boolean) = GraduationAudit(
             USER_ID, listOf(

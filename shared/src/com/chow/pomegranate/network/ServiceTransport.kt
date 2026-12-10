@@ -30,6 +30,7 @@ internal fun isCourseMutation(url: Url) =
 
 private val courseSearchPaths =
     CourseSelectCategory.entries.map { "/jsxsd/xsxkkc/xsxk${it.searchRoute}xk" }.toSet()
+private val programSearchPaths = setOf("/jsxsd/jspyfa/pyfa_find", "/jsxsd/jspyfa/zypyfa_query")
 
 class WebVpnLoginRequiredException :
     IllegalStateException("WebVPN 未连接或已过期，请重新连接后再登录。")
@@ -107,6 +108,7 @@ internal fun HttpClientConfig<*>.installServiceTransport(
                     ) ||
                             request.method == HttpMethod.Post && (
                                 logical.encodedPath in courseSearchPaths ||
+                                    logical.host == "jwxt.gdufe.edu.cn" && logical.encodedPath in programSearchPaths ||
                                     logical.host == LIBRARY_HOST && logical.encodedPath == LIBRARY_SEARCH_PATH
                                 )
                 val certificateFailure =

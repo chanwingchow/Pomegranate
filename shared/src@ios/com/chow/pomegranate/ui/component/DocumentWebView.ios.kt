@@ -8,9 +8,9 @@ import platform.CoreGraphics.CGPointMake
 import platform.UIKit.UIScrollViewContentInsetAdjustmentBehavior.UIScrollViewContentInsetAdjustmentNever
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual fun NativeWebView.scrollDocumentToTop() {
+internal actual fun NativeWebView.scrollDocumentTo(offset: Int) {
     val x = scrollView.contentOffset.useContents { x }
-    scrollView.setContentOffset(CGPointMake(x, 0.0), animated = true)
+    scrollView.setContentOffset(CGPointMake(x, offset.toDouble()), animated = offset == 0)
 }
 
 internal actual fun NativeWebView.configureDocumentViewport() {

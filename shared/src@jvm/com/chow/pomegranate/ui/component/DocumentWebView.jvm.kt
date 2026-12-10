@@ -61,6 +61,8 @@ internal actual fun PlatformDocumentWebView(
     backgroundColor: Color,
     showBackToTop: Boolean,
     coveredByImagePreview: Boolean,
+    scrollPosition: ReaderScrollPosition,
+    onScroll: ((Int) -> Unit)?,
 ) {
     key(html) {
         var webView by remember { mutableStateOf<WebViewComponent?>(null) }
@@ -83,7 +85,22 @@ internal actual fun PlatformDocumentWebView(
                 }
                 true
             }
-            if (loaded != true) nativeLoadFailed = true
+            if (loaded != true) {
+                nativeLoadFailed = true
+            } else {
+                view.evalAsync("""
+                    window.scrollTo(0, ${scrollPosition.offset});
+                    let pending = false;
+                    window.addEventListener('scroll', () => {
+                        if (pending) return;
+                        pending = true;
+                        setTimeout(() => {
+                            pending = false;
+                            window.pomegranateReaderScroll(Math.round(window.scrollY));
+                        }, 100);
+                    }, { passive: true });
+                """.trimIndent())
+            }
         }
         val document by produceState<Result<Path>?>(null) {
             var createdFile: Path? = null
@@ -115,6 +132,7 @@ internal actual fun PlatformDocumentWebView(
             path == null || nativeLoadFailed -> FallbackDocument(html, onOpenLink, modifier, contentPadding)
             else -> {
                 val openLink by rememberUpdatedState(onOpenLink)
+                val scrollCallback by rememberUpdatedState(onScroll)
                 val scope = rememberCoroutineScope()
                 val panelSize = if (coveredByImagePreview) {
                     // Keep the loaded page while removing the SwingPanel's cutout from the preview.
@@ -140,6 +158,13 @@ internal actual fun PlatformDocumentWebView(
                             setPopupHandler(BlockDocumentPopups)
                             setPermissionHandler { it.deny() }
                             setDefaultContextMenuEnabled(false)
+                            addJavascriptCallback("pomegranateReaderScroll") { argument ->
+                                val offset = argument.trim(' ', '[', ']', '"').toIntOrNull()?.coerceAtLeast(0)
+                                if (offset != null) scope.launch {
+                                    scrollPosition.offset = offset
+                                    scrollCallback?.invoke(offset)
+                                }
+                            }
                             setUrl(path.toUri().toASCIIString())
                         }
                     },

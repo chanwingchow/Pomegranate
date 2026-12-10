@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 import com.chow.pomegranate.network.*
 
 /** 教务系统地址。 */
-private const val ACADEMIC_AFFAIRS_URL = "http://jwxt.gdufe.edu.cn"
+internal const val ACADEMIC_AFFAIRS_URL = "http://jwxt.gdufe.edu.cn"
 
 /**
  * 教务系统 Http 客户端的公共配置。

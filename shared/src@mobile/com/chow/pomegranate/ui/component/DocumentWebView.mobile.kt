@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -28,7 +29,7 @@ import kotlinx.coroutines.launch
 
 internal actual val documentViewAppliesContentPadding: Boolean = false
 
-internal expect fun NativeWebView.scrollDocumentToTop()
+internal expect fun NativeWebView.scrollDocumentTo(offset: Int)
 
 internal expect fun NativeWebView.configureDocumentViewport()
 
@@ -45,9 +46,14 @@ internal actual fun PlatformDocumentWebView(
     backgroundColor: Color,
     showBackToTop: Boolean,
     coveredByImagePreview: Boolean,
-) {
+    scrollPosition: ReaderScrollPosition,
+    onScroll: ((Int) -> Unit)?,
+) = key(html) {
     Box(modifier) {
         val state = rememberWebViewStateWithHTMLData(html, baseUrl = DocumentUrl, historyUrl = DocumentUrl)
+        var restored by remember(scrollPosition) { mutableStateOf(scrollPosition.offset == 0) }
+        val pageLoading = state.isLoading || !restored
+        val showNativeView = !coveredByImagePreview && !pageLoading
         state.webSettings.backgroundColor = backgroundColor
         state.webSettings.apply {
             isJavaScriptEnabled = false
@@ -75,14 +81,26 @@ internal actual fun PlatformDocumentWebView(
             }
         }
         val navigator = rememberWebViewNavigator(requestInterceptor = interceptor)
+        val scrollCallback by rememberUpdatedState(onScroll)
         var nativeView by remember { mutableStateOf<NativeWebView?>(null) }
-        SideEffect { nativeView?.setDocumentViewVisible(!coveredByImagePreview) }
-        var previousOffset by remember(html) { mutableStateOf(0) }
-        var showTopButton by remember(html) { mutableStateOf(false) }
-        LaunchedEffect(nativeView, html, showBackToTop) {
-            if (showBackToTop) nativeView?.observeDocumentScroll { offset ->
-                showTopButton = offset > 0 && offset < previousOffset
+        SideEffect { nativeView?.setDocumentViewVisible(showNativeView) }
+        var showTopButton by remember { mutableStateOf(false) }
+        LaunchedEffect(nativeView, state.isLoading, scrollPosition) {
+            val view = nativeView ?: return@LaunchedEffect
+            if (!restored && !state.isLoading) {
+                view.scrollDocumentTo(scrollPosition.offset)
+                scrollCallback?.invoke(scrollPosition.offset)
+                restored = true
+            }
+        }
+        LaunchedEffect(nativeView, restored, showBackToTop, scrollPosition) {
+            if (!restored) return@LaunchedEffect
+            var previousOffset = scrollPosition.offset
+            nativeView?.observeDocumentScroll { offset ->
+                if (showBackToTop) showTopButton = offset > 0 && offset < previousOffset
                 previousOffset = offset
+                scrollPosition.offset = offset.coerceAtLeast(0)
+                scrollCallback?.invoke(offset)
             }
         }
         WebView(
@@ -92,13 +110,16 @@ internal actual fun PlatformDocumentWebView(
             navigator = navigator,
             onCreated = { view ->
                 view.configureDocumentViewport()
+                view.setDocumentViewVisible(showNativeView)
                 nativeView = view
             },
             onDispose = { _: NativeWebView -> nativeView = null },
         )
-        if (showBackToTop) {
+        if (pageLoading) {
+            LoadingContent(Modifier.matchParentSize(), contentPadding = contentPadding)
+        } else if (showBackToTop) {
             Box(Modifier.align(Alignment.BottomEnd).padding(contentPadding).padding(16.dp)) {
-                BackToTopButton(showTopButton) { nativeView?.scrollDocumentToTop() }
+                BackToTopButton(showTopButton) { nativeView?.scrollDocumentTo(0) }
             }
         }
     }

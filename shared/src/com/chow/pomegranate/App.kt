@@ -104,6 +104,7 @@ import com.chow.pomegranate.ui.screen.exam.examEntry
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicPlanRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgramRoute
+import com.chow.pomegranate.ui.screen.feature.AcademicProgramSearchRoute
 import com.chow.pomegranate.ui.screen.feature.AcademicProgressRoute
 import com.chow.pomegranate.ui.screen.feature.CampusCalendarRoute
 import com.chow.pomegranate.ui.screen.feature.CourseBasketRoute
@@ -259,6 +260,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(CampusCalendarRoute::class)
             subclass(NationalHolidayDetailRoute::class)
             subclass(AcademicProgramRoute::class)
+            subclass(AcademicProgramSearchRoute::class)
             subclass(StudyDetailRoute::class)
             subclass(AdaptiveStudyDetailRoute::class)
             subclass(FeatureDetailRoute::class)
@@ -353,7 +355,7 @@ fun App(
             // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
                 val allowsOffline = when (backStack.lastOrNull()) {
-                    MainRoute, ExamRoute, TranscriptRoute, AcademicProgramRoute, CampusCalendarRoute,
+                    MainRoute, ExamRoute, TranscriptRoute, AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
                     GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,

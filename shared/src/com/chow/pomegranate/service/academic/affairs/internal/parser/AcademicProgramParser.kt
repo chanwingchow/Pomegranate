@@ -2,6 +2,8 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
 import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.nodes.Element
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,7 +25,11 @@ internal object AcademicProgramParser {
     ): AcademicProgram = withContext(Dispatchers.Default) {
         val document = Ksoup.parse(html, baseUri = baseUrl)
         val program = checkNotNull(document.selectFirst("form"))
-        if (program.html().isBlank()) return@withContext AcademicProgram(userId, "")
+        toProgram(document, program, userId)
+    }
+
+    internal fun toProgram(document: Document, program: Element, userId: String): AcademicProgram {
+        if (program.html().isBlank()) return AcademicProgram(userId, "")
 
         // Keep the document styles with the cached fragment and resolve relative resources now.
         program.select("a[href], img[src], link[href]").forEach { element ->
@@ -37,9 +43,10 @@ internal object AcademicProgramParser {
             style.outerHtml()
         }
 
-        return@withContext AcademicProgram(
+        val content = if (program == document.body()) program.html() else program.outerHtml()
+        return AcademicProgram(
             userId = userId,
-            html = "<html><head>$styles</head><body>${program.outerHtml()}</body></html>",
+            html = "<html><head>$styles</head><body>$content</body></html>",
         )
     }
 }

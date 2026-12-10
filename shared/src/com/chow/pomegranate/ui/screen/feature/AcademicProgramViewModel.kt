@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import com.chow.pomegranate.session.SessionManager
@@ -54,7 +54,7 @@ class AcademicProgramViewModel(
     private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val refreshFailures = mutableRefreshFailures.asSharedFlow()
 
-    private val refreshRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    private val refreshRequests = MutableStateFlow(0L)
 
     init {
         viewModelScope.launch {
@@ -64,7 +64,9 @@ class AcademicProgramViewModel(
                     return@collectLatest
                 }
                 uiState.value = AcademicProgramUiState.Loading
-                refreshRequests.onStart { emit(false) }.collectLatest { manual ->
+                val initialRequest = refreshRequests.value
+                refreshRequests.collectLatest { request ->
+                    val manual = request != initialRequest
                     isRefreshing.value = manual
                     try {
                         snapshots.loadLocalFirst(sessionManager, account, "academic_program", AcademicProgram.serializer()) {
@@ -93,6 +95,6 @@ class AcademicProgramViewModel(
 
     /** 刷新培养方案。 */
     fun refresh() {
-        refreshRequests.tryEmit(true)
+        refreshRequests.update { it + 1 }
     }
 }

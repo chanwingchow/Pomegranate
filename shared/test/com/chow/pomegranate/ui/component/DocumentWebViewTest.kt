@@ -10,6 +10,65 @@ import kotlin.test.assertNull
 
 class DocumentWebViewTest {
     @Test
+    fun academicProgramFitButtonsShareOneSwitchForAllWideTables() {
+        val row = "<tr>" + "<td>课程</td>".repeat(8) + "</tr>"
+        val html = """
+            <table id="first-wide">$row</table>
+            <table id="small"><tr><td>小表</td></tr></table>
+            <table id="second-wide">$row</table>
+        """.trimIndent()
+        val output = readerHtml(
+            html, "", "", "", "",
+            useAcademicProgramLayout = true,
+            tableFitLabels = ReaderTableFitLabels("适宽", "恢复原宽"),
+        )
+        val body = Ksoup.parse(output.html).body()
+        assertNotNull(body.selectFirst("main.pom-academic-program"))
+        val switch = body.select("main > input.pom-fit-switch[type=checkbox]").single()
+        val controls = body.select(".pom-program-content .pom-fit-table > label.pom-fit-label")
+        assertEquals(listOf(switch.id(), switch.id()), controls.map { it.attr("for") })
+        assertEquals(listOf("适宽", "适宽"), controls.map { it.selectFirst(".pom-fit-action")?.text() })
+        assertEquals(listOf("恢复原宽", "恢复原宽"), controls.map { it.selectFirst(".pom-fit-restore")?.text() })
+        assertContains(output.html, ".pom-fit-switch:checked ~ .pom-program-content .pom-fit-table > .pom-table > table")
+        assertEquals(16, body.select(".pom-fit-table > .pom-table > table td").size)
+        assertNull(body.getElementById("small")?.closest(".pom-fit-table"))
+    }
+
+    @Test
+    fun academicProgramReflowsItsProseAndWrapsEachDataTableSeparately() {
+        val html = """
+            <link rel="stylesheet" href="https://school.example/jsxsd/framework/images/common.css">
+            <form>
+              <table id="tab1"><tr><td><input type="button" value="返回"></td></tr></table>
+              <textarea id="test"></textarea>
+              <div id="mxhDiv" style="height:500px"><table width="78%"><tbody>
+                <tr><td><table id="nr"><tbody>
+                  <tr align="center"><td><p>专业本科教学计划</p></td></tr>
+                  <tr align="left"><td>
+                    <p id="goals">培养目标</p>
+                    <div style="overflow-x:auto"><table id="matrix" style="width:493.9pt">
+                      <tr><td rowspan="2">毕业要求</td><td>培养目标</td></tr><tr><td>M</td></tr>
+                    </table></div>
+                    <p id="requirements">修读要求</p>
+                  </td></tr>
+                </tbody></table></td></tr>
+                <tr><td><table id="mxh"><tr><th colspan="2">课程名称</th></tr></table></td></tr>
+              </tbody></table></div>
+            </form>
+        """.trimIndent()
+        val document = Ksoup.parse(readerHtml(html, "", "", "", "", useAcademicProgramLayout = true).html)
+
+        assertNull(document.selectFirst("#mxhDiv, #nr, #tab1, textarea"))
+        assertNull(document.selectFirst("link[href*='/jsxsd/framework/images/']"))
+        assertNotNull(document.selectFirst("div[style='text-align:center'] > p"))
+        assertNull(document.getElementById("goals")?.closest("table"))
+        assertNull(document.getElementById("requirements")?.closest("table"))
+        assertNotNull(document.selectFirst(".pom-table > #matrix td[rowspan=2]"))
+        assertNotNull(document.selectFirst(".pom-table > #mxh th[colspan=2]"))
+        assertEquals(2, document.select(".pom-table").size)
+    }
+
+    @Test
     fun removesEmptyBodyParagraphsAndPreservesTableStructure() {
         val document = Ksoup.parse(readerHtml(
             html = """

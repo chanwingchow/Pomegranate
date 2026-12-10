@@ -2,6 +2,9 @@ package com.chow.pomegranate.service.academic.affairs.demo
 
 import com.chow.pomegranate.service.academic.affairs.model.*
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.ui.component.ReaderTableFitLabels
+import com.chow.pomegranate.ui.component.readerHtml
+import com.fleeksoft.ksoup.Ksoup
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -211,5 +214,29 @@ class MockAcademicAffairsTest {
         assertTrue(
             api.academic.getGraduationAuditReport(report).decodeToString().startsWith("%PDF-1.4")
         )
+    }
+
+    @Test
+    fun academicProgramsDemonstrateWideTablesAfterReflow() = runTest {
+        val academic = MockAcademicAffairs(0).academic
+        val options = academic.getAcademicProgramSearchOptions()
+        val grade = options.grades.first()
+        val college = options.colleges.first { it.label == "信息学院" }
+        val major = academic.getAcademicProgramMajors(grade.value, college.value).first { it.label == "软件工程" }
+        val other = academic.searchAcademicProgram(AcademicProgramSearchParams(grade.value, college.value, major.value))
+        assertContains(other.html, "软件工程专业培养方案（演示）")
+
+        for (program in listOf(academic.getAcademicProgram(), other)) {
+            assertContains(program.html, "本方案为虚构数据")
+            val reader = readerHtml(
+                program.html, "", "", "", "",
+                useAcademicProgramLayout = true,
+                tableFitLabels = ReaderTableFitLabels("适宽", "恢复原宽"),
+            )
+            val document = Ksoup.parse(reader.html)
+            assertNull(document.selectFirst("#mxhDiv, #nr"))
+            assertEquals(2, document.select("label.pom-fit-label").size)
+            assertEquals(1, document.select("input.pom-fit-switch").size)
+        }
     }
 }

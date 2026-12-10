@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
 import com.chow.pomegranate.service.academic.affairs.model.AcademicPlan
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
+import com.chow.pomegranate.service.academic.affairs.model.AcademicProgramOption
+import com.chow.pomegranate.service.academic.affairs.model.AcademicProgramSearchOptions
+import com.chow.pomegranate.service.academic.affairs.model.AcademicProgramSearchParams
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgress
 import com.chow.pomegranate.service.academic.affairs.model.CampusCalendar
 import com.chow.pomegranate.service.academic.affairs.model.CourseDropLog
@@ -175,6 +178,15 @@ interface AcademicAffairs {
          * 返回培养方案。
          */
         suspend fun getAcademicProgram(): AcademicProgram
+
+        /** 返回跨专业培养方案查询的筛选项。 */
+        suspend fun getAcademicProgramSearchOptions(): AcademicProgramSearchOptions
+
+        /** 返回选定年级和学院的专业选项。 */
+        suspend fun getAcademicProgramMajors(grade: String, college: String): List<AcademicProgramOption>
+
+        /** 返回指定专业和年级的培养方案文档。 */
+        suspend fun searchAcademicProgram(params: AcademicProgramSearchParams): AcademicProgram
 
         /**
          * 返回毕业审核。
