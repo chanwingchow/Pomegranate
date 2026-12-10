@@ -918,7 +918,7 @@ internal fun SelectableCourse.record(
             listOf(
                 StudySection(
                     "上课安排", fields(
-                        "上课时间" to schedule, "教室" to classroom,
+                        "上课时间" to schedule, "教室" to classroom?.takeUnless { it == "&nbsp;" },
                         "校区" to when (campus) {
                             Campus.Canton -> "广州校区"
                             Campus.Foshan -> "佛山校区"
@@ -931,7 +931,7 @@ internal fun SelectableCourse.record(
                         "课程编号" to courseId,
                         "课程分类" to category.rawLabel,
                         "开课学院" to department,
-                        "总学时" to totalHours.toString(),
+                        "总学时" to totalHours?.toString(),
                         "备注" to note
                     )
                 )

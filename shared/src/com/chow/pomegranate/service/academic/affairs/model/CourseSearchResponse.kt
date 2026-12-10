@@ -92,41 +92,41 @@ data class SelectableCourse(
     @SerialName("xf")
     val credits: Double,
     @SerialName("zxs")
-    val totalHours: Int,
+    val totalHours: Int? = null,
     @SerialName("skls")
     val teacher: String,
     @SerialName("jg0101id")
-    val teacherIds: String,
+    val teacherIds: String? = null,
     @SerialName("sksj")
     val schedule: String,
     @SerialName("skdd")
-    val classroom: String,
+    val classroom: String? = null,
     @SerialName("xqid")
     val campusId: String,
     @SerialName("kkapList")
-    val schedules: List<ClassSchedule> = emptyList(),
+    val schedules: List<ClassSchedule>? = null,
     @SerialName("xxrs")
     val capacity: Int,
     @SerialName("syrs")
     val remaining: Int,
     @SerialName("xkrs")
-    val enrolled: Int,
+    val enrolled: Int? = null,
     @SerialName("czrs")
-    val preselected: Int,
+    val preselected: Int? = null,
     @SerialName("pkrs")
-    val scheduledCapacity: Int,
+    val scheduledCapacity: Int? = null,
     @SerialName("szkcflmc")
-    val selectionCategory: String?,
+    val selectionCategory: String? = null,
     @SerialName("szkcfl")
-    val selectionCategoryCode: String?,
+    val selectionCategoryCode: String? = null,
     @SerialName("kcsx")
-    val attributeCode: String,
+    val attributeCode: String? = null,
     @SerialName("dwmc")
     val department: String,
     @SerialName("kkdw")
-    val offeringUnitCode: String,
+    val offeringUnitCode: String? = null,
     @SerialName("ctsm")
-    val conflictDescription: String,
+    val conflictDescription: String? = null,
     @SerialName("bj")
     val note: String? = null,
     @Serializable(IntBooleanSerializer::class)
@@ -137,15 +137,15 @@ data class SelectableCourse(
     val isSelected: Boolean,
     @Serializable(IntBooleanSerializer::class)
     @SerialName("isdel")
-    val isDeleted: Boolean,
+    val isDeleted: Boolean = false,
     @SerialName("xnxq01id")
-    val semesterId: String,
+    val semesterId: String? = null,
     @SerialName("jx02id")
-    val courseMasterId: String,
+    val courseMasterId: String? = null,
     @SerialName("xxcode")
-    val offeringCode: String?,
+    val offeringCode: String? = null,
     @SerialName("kcxzm")
-    val courseNatureCode: String,
+    val courseNatureCode: String? = null,
     @SerialName("kcdldm")
     val courseCategoryCode: String? = null,
     @SerialName("szkclb")
@@ -157,7 +157,7 @@ data class SelectableCourse(
     @SerialName("kxh")
     val courseSequence: String? = null,
     @SerialName("tzdlb")
-    val adjustmentCategory: String,
+    val adjustmentCategory: String? = null,
     @SerialName("xbyq")
     val genderRequirementCode: String? = null,
     @SerialName("xbyqmc")
@@ -199,7 +199,7 @@ data class SelectableCourse(
     @Serializable
     data class ClassSchedule(
         @SerialName("skzcList")
-        val weeks: List<String>,
+        val weeks: List<String> = emptyList(),
         @SerialName("kkzc")
         val weekRange: String,
         @SerialName("xq")

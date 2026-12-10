@@ -164,7 +164,7 @@ class MockAcademicAffairsTest {
         assertTrue(api.academic.getAcademicPlan().courses.groupBy { it.semester }.values.all { it.size >= 20 })
         val all = api.courseSystem.searchCourses(CourseSearchParam.General(pageSize = 100)).items
         assertTrue(all.any { it.isFull })
-        assertTrue(all.any { it.conflictDescription.isNotBlank() })
+        assertTrue(all.any { !it.conflictDescription.isNullOrBlank() })
         assertTrue(all.any { !it.isOpenForSelection })
         val filtered = api.courseSystem.searchCourses(
             CourseSearchParam.General(
@@ -173,7 +173,7 @@ class MockAcademicAffairsTest {
                 pageSize = 100
             )
         )
-        assertTrue(filtered.items.all { !it.isFull && it.conflictDescription.isBlank() })
+        assertTrue(filtered.items.all { !it.isFull && it.conflictDescription.isNullOrBlank() })
         val foshan = api.courseSystem.searchCourses(
             CourseSearchParam.General(
                 campus = com.chow.pomegranate.service.foundation.Campus.Foshan,

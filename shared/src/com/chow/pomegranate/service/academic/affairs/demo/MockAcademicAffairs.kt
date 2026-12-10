@@ -505,7 +505,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                     department = demoDepartments[index % demoDepartments.size],
                     remaining = if (full) 0 else 2 + index % 22,
                     enrolled = if (full) 40 else 38 - index % 22,
-                    conflictDescription = if (index % 11 == 7) "与已选课程的上课时间冲突" else "",
+                    conflictDescription = "与已选课程的上课时间冲突".takeIf { index % 11 == 7 },
                     isOpenForSelection = index % 17 != 12,
                     note = if (index % 9 == 0) "包含课堂展示与小组实践，请留意课程安排。" else null,
                 )
@@ -522,7 +522,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 }
                 it.id.startsWith("demo-${category.name}-") && (it.id.substringAfterLast('-')
                     .toIntOrNull() ?: -1) >= first &&
-                        it.remaining > 0 && it.isOpenForSelection && it.conflictDescription.isBlank()
+                        it.remaining > 0 && it.isOpenForSelection && it.conflictDescription.isNullOrBlank()
             }.take(count).map { it.id }
         }).toMutableSet()
         private val dropLogs = (0 until 30).map { index ->
@@ -644,7 +644,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             SelectedCourseTimetable((1..12 step 2).map { start ->
                 SelectedCourseTimetable.Row("$start-${start + 1}", (1..7).map { day ->
                     catalog.filter { it.id in selectedIds }.filter { course ->
-                        course.schedules.any { it.dayOfWeek == day && Regex("\\d+").find(it.sections)?.value?.toIntOrNull() == start }
+                        course.schedules.orEmpty().any { it.dayOfWeek == day && Regex("\\d+").find(it.sections)?.value?.toIntOrNull() == start }
                     }
                         .joinToString("\n\n") { "${it.name}\n${it.teacher}\n${it.classroom.orEmpty()}\n1-16周" }
                 })
@@ -667,7 +667,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 val selected = it.id in selectedIds
                 it.copy(
                     isSelected = selected, remaining = it.remaining - if (selected) 1 else 0,
-                    enrolled = it.enrolled + if (selected) 1 else 0
+                    enrolled = if (selected) it.enrolled?.plus(1) else it.enrolled
                 )
             }
             val extra = params as? CourseSearchParam.CourseSearchExtraParam
@@ -675,14 +675,14 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 extra == null || (
                         (extra.query.trim() in course.name || extra.query.trim() in course.teacher) &&
                                 (extra.teacher.trim() in course.teacher || extra.teacher.trim() in course.name) &&
-                                (extra.dayOfWeek == null || course.schedules.any {
+                                (extra.dayOfWeek == null || course.schedules.orEmpty().any {
                                     it.dayOfWeek == extra.dayOfWeek?.ordinal?.plus(
                                         1
                                     )
                                 }) &&
-                                (extra.section == null || course.schedules.any { it.sections == extra.section.toString() }) &&
+                                (extra.section == null || course.schedules.orEmpty().any { it.sections == extra.section.toString() }) &&
                                 (!extra.filterFull || !course.isFull) &&
-                                (!extra.filterConflicts || course.conflictDescription.isBlank()) &&
+                                (!extra.filterConflicts || course.conflictDescription.isNullOrBlank()) &&
                                 (params !is CourseSearchParam.General || params.campus == null || course.campus == params.campus)
                         )
             }
@@ -704,7 +704,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                 false,
                 "课程未开放或名额已满。"
             )
-            if (course.conflictDescription.isNotBlank()) return@withLock CourseOperateResult(
+            if (!course.conflictDescription.isNullOrBlank()) return@withLock CourseOperateResult(
                 false,
                 course.conflictDescription
             )
@@ -777,7 +777,6 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         attributeCode = "2",
         department = "信息学院",
         offeringUnitCode = "demo",
-        conflictDescription = "",
         isOpenForSelection = true,
         isSelected = false,
         isDeleted = false,

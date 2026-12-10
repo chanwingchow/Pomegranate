@@ -10,6 +10,28 @@ import kotlin.test.*
 
 class CourseDetailActionsTest {
     @Test
+    fun courseDetailsOnlyShowAvailableHoursAndConflictInformation() = runTest {
+        val course = MockAcademicAffairs(0, 0).courseSystem.searchCourses(CourseSearchParam.General()).items.first()
+
+        fun details(course: SelectableCourse) = course.record(CourseSelectCategory.General)
+            .detail.sections.flatMap { it.fields }.associate { it.label to it.value }
+
+        val missing = details(course.copy(totalHours = null, conflictDescription = null, classroom = null))
+        assertFalse(missing.containsKey("总学时"))
+        assertFalse(missing.containsKey("冲突说明"))
+        assertFalse(missing.containsKey("教室"))
+
+        val empty = details(course.copy(conflictDescription = "", classroom = "&nbsp;"))
+        assertFalse(empty.containsKey("冲突说明"))
+        assertFalse(empty.containsKey("教室"))
+
+        val present = details(course.copy(totalHours = 32, conflictDescription = "与已选课程冲突"))
+        assertEquals("32", present["总学时"])
+        assertEquals("与已选课程冲突", present["冲突说明"])
+        assertEquals(course.classroom, present["教室"])
+    }
+
+    @Test
     fun courseDetailsUseTheSameCampusCodesAsCourseSearch() = runTest {
         val api = MockAcademicAffairs(0, 0)
         val course = api.courseSystem.searchCourses(CourseSearchParam.General()).items.first()
