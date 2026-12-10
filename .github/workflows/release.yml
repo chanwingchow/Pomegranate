@@ -125,14 +125,17 @@ jobs:
 
   apple:
     needs: prepare
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 150
-    env:
+    continue-on-error: true
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    env: &apple_env
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       PACKAGE_VERSION: ${{ needs.prepare.outputs.package-version }}
       PACKAGE_EXTENSION: dmg
       PACKAGE_PLATFORM: macos-arm64
-    steps:
+    steps: &apple_steps
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain-setup
       - name: Apply release version
@@ -142,6 +145,7 @@ jobs:
       - name: Collect macOS installer
         run: python .github/scripts/collect_installer.py
       - name: Upload macOS installer
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: package-macos-arm64
@@ -149,8 +153,20 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  apple_fallback:
+    needs: [prepare, apple]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.apple.outputs.artifact-id == '' }}
+    runs-on: macos-15
+    timeout-minutes: 150
+    env: *apple_env
+    steps: *apple_steps
+
   publish:
-    needs: [prepare, android, desktop, apple]
+    needs: [prepare, android, desktop, apple, apple_fallback]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' && needs.android.result == 'success' &&
+          needs.desktop.result == 'success' &&
+          (needs.apple.outputs.artifact-id != '' || needs.apple_fallback.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
