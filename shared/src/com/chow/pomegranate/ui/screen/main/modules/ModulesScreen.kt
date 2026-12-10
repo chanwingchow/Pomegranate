@@ -98,6 +98,10 @@ import org.koin.compose.koinInject
 data object ModulesRoute : NavKey
 
 private val ModuleLabelHorizontalPadding = 4.dp
+private val CompactModuleMinHeight = 72.dp
+private val CompactModuleBadgeSize = 34.dp
+private val CompactModuleContentSpacing = 4.dp
+private val CompactModuleVerticalPadding = 6.dp
 
 private class ModuleSection(val title: StringResource, val groups: List<List<Module>>) {
     val modules = groups.flatten()
@@ -175,8 +179,8 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                 .coerceIn(1, 4)
             val labelWidth = (contentWidth - gap * (compactColumns - 1)) / compactColumns -
                 2 * with(density) { ModuleLabelHorizontalPadding.roundToPx() }
-            val labelHeights = if (compact && compactColumns > 1) {
-                moduleSections.map { compactLabelHeight(it.modules, labelWidth) }
+            val cardHeights = if (compact && compactColumns > 1) {
+                moduleSections.map { compactCardHeight(it.modules, labelWidth) }
             } else {
                 emptyList()
             }
@@ -200,9 +204,9 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                         )
                     }
                     if (compact) {
-                        val labelHeight = labelHeights.getOrElse(index) { 0.dp }
+                        val cardHeight = cardHeights.getOrElse(index) { CompactModuleMinHeight }
                         items(section.modules.chunked(compactColumns), key = { it.first().name }) { row ->
-                            CompactModuleRow(row, compactColumns, spacing, labelHeight, open)
+                            CompactModuleRow(row, compactColumns, spacing, cardHeight, open)
                         }
                     } else {
                         items(
@@ -228,15 +232,19 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
 }
 
 @Composable
-private fun compactLabelHeight(modules: List<Module>, labelWidth: Int): Dp {
+private fun compactCardHeight(modules: List<Module>, labelWidth: Int): Dp {
     val labels = modules.map { stringResource(it.label) }
     val style = MaterialTheme.typography.labelMedium
     val textMeasurer = rememberTextMeasurer(cacheSize = 0)
-    val height = remember(labels, style, textMeasurer, labelWidth) {
+    val labelHeight = remember(labels, style, textMeasurer, labelWidth) {
         val constraints = Constraints(maxWidth = labelWidth.coerceAtLeast(1))
         labels.maxOf { textMeasurer.measure(it, style = style, constraints = constraints).size.height }
     }
-    return with(LocalDensity.current) { height.toDp() }
+    return with(LocalDensity.current) {
+        val contentHeight = labelHeight + CompactModuleBadgeSize.roundToPx() +
+            CompactModuleContentSpacing.roundToPx() + 2 * CompactModuleVerticalPadding.roundToPx()
+        maxOf(CompactModuleMinHeight, contentHeight.toDp())
+    }
 }
 
 @Composable
@@ -244,7 +252,7 @@ private fun CompactModuleRow(
     modules: List<Module>,
     columns: Int,
     spacing: Dp,
-    labelHeight: Dp,
+    cardHeight: Dp,
     onOpen: (Module) -> Unit,
 ) {
     Row(
@@ -258,7 +266,7 @@ private fun CompactModuleRow(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 compact = true,
                 wide = columns == 1,
-                minLabelHeight = labelHeight,
+                compactCardHeight = cardHeight,
             )
         }
         repeat(columns - modules.size) { Spacer(Modifier.weight(1f)) }
@@ -311,7 +319,7 @@ private fun ModuleItem(
     connection: ModuleConnection = ModuleConnection.Single,
     compact: Boolean = false,
     wide: Boolean = false,
-    minLabelHeight: Dp = 0.dp,
+    compactCardHeight: Dp = CompactModuleMinHeight,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -338,7 +346,7 @@ private fun ModuleItem(
             module.icon,
             module.ordinal,
             pressed,
-            Modifier.size(if (compact) 34.dp else 44.dp),
+            Modifier.size(if (compact) CompactModuleBadgeSize else 44.dp),
             iconSize = if (compact) 20.dp else 24.dp,
         )
     }
@@ -350,7 +358,6 @@ private fun ModuleItem(
     val label: @Composable () -> Unit = {
         Text(
             text = stringResource(module.label),
-            modifier = Modifier.heightIn(min = minLabelHeight),
             style = labelStyle,
             textAlign = if (wide) TextAlign.Start else TextAlign.Center,
         )
@@ -370,12 +377,12 @@ private fun ModuleItem(
         val minHeight = when {
             !compact -> 90.dp
             wide -> 56.dp
-            else -> 72.dp
+            else -> compactCardHeight
         }
         val fillCardHeight = if (compact) Modifier.fillMaxHeight() else Modifier
         Box(
             modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).then(fillCardHeight),
-            contentAlignment = if (compact && !wide) Alignment.TopCenter else Alignment.Center,
+            contentAlignment = Alignment.Center,
         ) {
             val horizontalPadding = when {
                 compact && wide -> 10.dp
@@ -384,7 +391,7 @@ private fun ModuleItem(
             }
             val contentModifier = Modifier.fillMaxWidth().padding(
                 horizontal = horizontalPadding,
-                vertical = if (compact) 6.dp else 10.dp,
+                vertical = if (compact) CompactModuleVerticalPadding else 10.dp,
             )
             if (wide) {
                 Row(
@@ -398,7 +405,7 @@ private fun ModuleItem(
                 Column(
                     contentModifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) CompactModuleContentSpacing else 6.dp),
                 ) {
                     iconBadge()
                     label()
