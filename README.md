@@ -18,19 +18,6 @@
 > 
 > 感谢 **suelingquan（斋藤酱）** 的反馈和开源项目 [gdufe-transfer-assistant](https://github.com/suelingquan/gdufe-transfer-assistant)，v1.2.4 修复了第二课堂活动、宿舍水电、培养方案等的展示问题。v1.3.0 修复了第二课堂、培养方案等等一系列功能问题。Windows 在 v1.3.0 才能正常使用。
 
-### 最近更新（v1.3.0）
-
-- 优化手机端底部导航栏的液态玻璃效果
-- 优化模块页分类和小屏布局
-- 移除校园地图上的过时地点
-- 修复宿舍水电和 WebVPN 登录可能提交过期验证码的问题
-- 修复第二课堂活动因缺少主办方而无法加载的问题
-- 执行计划支持按学期或全部学期浏览和搜索，并优化手机端课程详情弹窗
-- 修复选课列表因课程信息缺失而无法加载的问题
-- 修复学业进度因已获学分留空而无法加载的问题
-- 培养方案支持本地查看、查询其他专业和左右对照，优化表格配色、适宽缩放及切换主题后的阅读位置恢复
-- 修复 Windows 正式包加载验证码识别组件失败、教务登录手填验证码失效的问题
-
 <table>
   <tr><th colspan="3">桌面端 · 亮色演示</th></tr>
   <tr><th width="33%">模块</th><th width="33%">课表</th><th width="33%">我</th></tr>
@@ -69,6 +56,14 @@
 - <code>Pomegranate-x.x.x-<strong>windows</strong>-x64-portable.zip</code>：Windows 免安装包。
 - <code>Pomegranate-x.x.x-<strong>macos</strong>-arm64.dmg</code>：Apple Silicon Mac 安装包。
 - <code>Pomegranate-x.x.x-<strong>linux</strong>-x64.deb</code>：Linux 安装包。
+
+### iOS（正在准备中）
+
+小石榴 iOS 版已经准备就绪，在不久的将来将在 TestFlight 中发布，你可以在 [issues](https://github.com/chanwingchow/Pomegranate/issues) 中反馈，这将推进这一进程。
+
+<p align="center">
+  <img src="readme/ios-iphone-18-pro-max.png" alt="Device Hub 完整窗口，显示 iPhone 18 Pro Max（iOS 27.0）上的小石榴演示" width="550" />
+</p>
 
 ## 许可证
 
