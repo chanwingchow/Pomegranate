@@ -116,7 +116,7 @@ fun packageDesktop(
     if (mac) command += listOf("--mac-package-identifier", "com.chow.pomegranate")
     if (!mac && !windows && format == "deb") command += listOf(
         "--linux-package-name", "com.chow.pomegranate",
-        "--linux-package-deps", "libwebkit2gtk-4.1",
+        "--linux-package-deps", "libwebkit2gtk-4.1, libtesseract5",
     )
     val process = ProcessBuilder(command).inheritIO().start()
     check(process.waitFor() == 0) { "jpackage failed for $format" }

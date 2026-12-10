@@ -37,7 +37,11 @@ private class JvmCaptchaOcrEngine : OcrEngine {
                 // 限定识别字符集
                 setVariable("tessedit_char_whitelist", OCR_CHAR_WHITE_LIST)
 
-                doOCR(bufferedImage).orEmpty()
+                try {
+                    doOCR(bufferedImage).orEmpty()
+                } catch (failure: LinkageError) {
+                    throw OcrUnavailableException(failure)
+                }
             }
         }
     }

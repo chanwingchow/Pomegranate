@@ -989,7 +989,7 @@
     <string name="view_release_page">檢視釋出頁</string>
     <string name="view_update">檢視更新</string>
     <string name="login_captcha_invalid">驗證碼錯誤，請重試。</string>
-    <string name="login_captcha_manual_entry_required">此平台無法自動辨識驗證碼，請手動輸入。</string>
+    <string name="login_captcha_manual_entry_required">驗證碼自動辨識未成功，請手動輸入圖片中的驗證碼。</string>
     <string name="second_classroom_sign_in_partial">教務已登入，第二課堂登入失敗</string>
     <string name="retry_second_classroom_sign_in">重試第二課堂登入</string>
     <string name="second_classroom_login_missing_session">第二課堂登入未傳回工作階段 ID，請稍後重試。</string>

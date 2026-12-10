@@ -2,8 +2,10 @@ package com.chow.pomegranate.session
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.chow.pomegranate.Res
 import com.chow.pomegranate.data.local.AppDatabase
 import com.chow.pomegranate.data.local.UserEntity
+import com.chow.pomegranate.login_captcha_manual_entry_required
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.GatewayFixture
 import com.chow.pomegranate.network.MemoryVpnPersistence
@@ -21,8 +23,11 @@ import com.chow.pomegranate.service.extracurricular.model.MyEvent
 import com.chow.pomegranate.service.extracurricular.model.Transcript
 import com.chow.pomegranate.service.extracurricular.model.TranscriptLogs
 import com.chow.pomegranate.tool.ocr.OcrEngine
+import com.chow.pomegranate.tool.ocr.OcrUnavailableException
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.http.Cookie
+import io.ktor.http.Url
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -449,6 +454,45 @@ class SessionManagerTest {
         }
     }
 
+    @Test
+    fun manualCaptchaUsesTheSessionThatIssuedTheImage() = runBlocking {
+        val database = createDatabase()
+        try {
+            val loginCookies = CookieStorage()
+            val captchaCookies = CookieStorage()
+            val url = Url("$ACADEMIC_AFFAIRS_URL/jsxsd/verifycode.servlet")
+            loginCookies.addCookie(url, Cookie("JSESSIONID", "previous-session", path = "/jsxsd"))
+            val auth = object : AcademicAffairs.Auth {
+                override suspend fun getCaptcha(): ByteArray = error("Expected a manual captcha")
+
+                override suspend fun login(param: LoginParam): LoginResult {
+                    assertEquals("abcd", param.captcha)
+                    assertEquals(listOf("captcha-session"), loginCookies.get(url).map { it.value })
+                    return LoginResult.Success
+                }
+
+                override suspend fun logout() = Unit
+            }
+            val captchaSession = AcademicCaptchaSession(captchaCookies) {
+                assertTrue(captchaCookies.get(url).isEmpty())
+                captchaCookies.addCookie(url, Cookie("JSESSIONID", "captcha-session", path = "/jsxsd"))
+                byteArrayOf(1)
+            }
+            val manager = createManager(database, auth, cookieStorage = loginCookies, captchaSession = captchaSession)
+
+            manager.getCaptcha()
+            assertEquals(listOf("previous-session"), loginCookies.get(url).map { it.value })
+            assertEquals(
+                SignInResult.Complete,
+                manager.signIn(LoginRequest("student", "password", captcha = "abcd", target = LoginTarget.Academic)),
+            )
+            assertTrue(captchaCookies.get(url).isEmpty())
+        } finally {
+            closeManager()
+            database.close()
+        }
+    }
+
     /** 验证码错误时重新识别并重试。 */
     @Test
     fun retryOnceWhenCaptchaIsWrong() = runBlocking<Unit> {
@@ -487,9 +531,59 @@ class SessionManagerTest {
             )
             val manager = createManager(database, auth)
 
-            assertFailsWith<LoginException> {
+            val failure = assertFailsWith<LoginException> {
                 manager.login("202400000003", "password", "")
             }
+            assertEquals(Res.string.login_captcha_manual_entry_required, failure.messageResource)
+        } finally {
+            closeManager()
+            database.close()
+        }
+    }
+
+    @Test
+    fun missingOcrLibraryPromptsManualEntryWithoutSubmittingLogin() = runBlocking {
+        val database = createDatabase()
+        try {
+            val auth = FakeAuth()
+            val unavailable = OcrUnavailableException(UnsatisfiedLinkError("Missing OCR library"))
+            val ocr = object : OcrEngine {
+                override suspend fun recognize(image: ByteArray): String = throw unavailable
+
+                override fun isAvailable() = true
+            }
+            val manager = createManager(database, auth, ocrEngine = ocr)
+            val request = LoginRequest("student", "password", target = LoginTarget.Academic)
+
+            val error = assertFailsWith<LoginException> { manager.signIn(request) }
+            assertEquals(Res.string.login_captcha_manual_entry_required, error.messageResource)
+            assertEquals(unavailable, error.cause)
+            assertEquals(0, auth.loginCount)
+            assertEquals(SignInResult.Complete, manager.signIn(request.copy(captcha = "abcd")))
+        } finally {
+            closeManager()
+            database.close()
+        }
+    }
+
+    @Test
+    fun failedAutomaticRefreshStopsLaterRefreshesUntilSignIn() = runBlocking {
+        val database = createDatabase()
+        try {
+            val auth = FakeAuth(
+                mutableListOf(LoginResult.Success, LoginResult.Fail.CaptchaError, LoginResult.Fail.CaptchaError),
+            )
+            val manager = createManager(database, auth)
+            val request = LoginRequest("student", "password", captcha = "abcd", target = LoginTarget.Academic)
+            manager.signIn(request)
+
+            assertFailsWith<SessionExpiredException> { manager.refresh() }
+            assertEquals(SessionState.Expired, manager.state.value)
+            assertFailsWith<SessionExpiredException> { manager.refresh() }
+            assertEquals(3, auth.loginCount)
+
+            assertEquals(SignInResult.Complete, manager.signIn(request))
+            assertEquals(SessionState.Active, manager.state.value)
         } finally {
             closeManager()
             database.close()
@@ -547,14 +641,18 @@ class SessionManagerTest {
         secureStore: SecureStore = FakeSecureStore(),
         extra: FakeExtracurricularActivity = FakeExtracurricularActivity(),
         webVpn: WebVpnSession? = null,
+        cookieStorage: CookieStorage = CookieStorage(),
+        captchaSession: AcademicCaptchaSession = AcademicCaptchaSession(CookieStorage(), auth::getCaptcha),
+        ocrEngine: OcrEngine = FakeOcrEngine(),
     ): SessionManager = SessionManagerImpl(
         auth = auth,
         extracurricularActivity = extra,
         sessionApiClient = SessionApiClient(HttpClient(OkHttp).also(clients::add)),
-        cookieStorage = CookieStorage(),
+        cookieStorage = cookieStorage,
+        captchaSession = captchaSession,
         userDao = database.userDao(),
         extracurricularSessionDao = database.extracurricularSessionDao(),
-        ocrEngine = FakeOcrEngine(),
+        ocrEngine = ocrEngine,
         secureStore = secureStore,
         webVpn = webVpn,
     ).also { manager ->

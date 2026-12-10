@@ -15,6 +15,8 @@ internal const val TRAINED_DATA_NAME = "eng.traineddata"
 /** 训练数据目录名。 */
 internal const val TESSDATA_DIRECTORY = "tessdata"
 
+internal class OcrUnavailableException(cause: Throwable) : IllegalStateException(cause)
+
 /**
  * 验证码识别引擎。
  *

@@ -1032,7 +1032,7 @@
     <string name="view_release_page">查看发布页</string>
     <string name="view_update">查看更新</string>
     <string name="login_captcha_invalid">验证码错误，请重试。</string>
-    <string name="login_captcha_manual_entry_required">当前平台无法自动识别验证码，请手动输入。</string>
+    <string name="login_captcha_manual_entry_required">验证码自动识别未成功，请手动输入图片中的验证码。</string>
     <string name="second_classroom_sign_in_partial">教务已登录，第二课堂登录失败</string>
     <string name="retry_second_classroom_sign_in">重试第二课堂登录</string>
     <string name="second_classroom_login_missing_session">第二课堂登录未返回会话 ID，请稍后重试。</string>

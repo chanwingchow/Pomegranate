@@ -18,10 +18,11 @@ class SessionExpiredException : IllegalStateException("登录状态已过期，�
 class LoginException private constructor(
     message: String?,
     internal val messageResource: StringResource?,
-) : IllegalStateException(message) {
-    constructor(message: String) : this(message, null)
+    cause: Throwable?,
+) : IllegalStateException(message, cause) {
+    constructor(message: String) : this(message, null, null)
 
-    internal constructor(messageResource: StringResource) : this(null, messageResource)
+    internal constructor(messageResource: StringResource, cause: Throwable? = null) : this(null, messageResource, cause)
 }
 
 internal class LoginInputException(val messageResource: StringResource) : IllegalArgumentException()

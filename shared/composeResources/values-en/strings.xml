@@ -989,7 +989,7 @@
     <string name="view_release_page">View release page</string>
     <string name="view_update">View update</string>
     <string name="login_captcha_invalid">The verification code is incorrect. Try again.</string>
-    <string name="login_captcha_manual_entry_required">Automatic verification code recognition is unavailable. Enter the code manually.</string>
+    <string name="login_captcha_manual_entry_required">The verification code could not be recognized automatically. Enter the code shown in the image.</string>
     <string name="second_classroom_sign_in_partial">Academic Affairs signed in. Second Classroom sign-in failed.</string>
     <string name="retry_second_classroom_sign_in">Retry Second Classroom sign-in</string>
     <string name="second_classroom_login_missing_session">Second Classroom did not return a session ID. Try again later.</string>

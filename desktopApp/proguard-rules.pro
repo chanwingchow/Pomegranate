@@ -1,6 +1,13 @@
 # Native entry points and JNA structures used by desktop OCR.
+# Tess4J enumerates this directory to extract Tesseract and Leptonica together.
+-keepdirectories win32-x86-64
 -keep class com.sun.jna.** { *; }
 -keep class net.sourceforge.tess4j.** { *; }
+# JNA reads Leptonica structure fields and constructors through reflection.
+-keep class net.sourceforge.lept4j.** extends com.sun.jna.Structure {
+    public <fields>;
+    public <init>(...);
+}
 -keep class kotlinx.coroutines.swing.SwingDispatcherFactory
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;

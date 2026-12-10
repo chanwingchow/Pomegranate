@@ -23,6 +23,7 @@ import com.chow.pomegranate.service.extracurricular.internal.SwitchingExtracurri
 import com.chow.pomegranate.service.library.LibraryCatalog
 import com.chow.pomegranate.service.library.libraryCatalog
 import com.chow.pomegranate.service.wallpaper.Wallpaper
+import com.chow.pomegranate.session.AcademicCaptchaSession
 import com.chow.pomegranate.session.CookieStorage
 import com.chow.pomegranate.session.SecureStore
 import com.chow.pomegranate.session.SessionApiClient
@@ -78,6 +79,13 @@ class AppModule {
     @Singleton
     fun sessionApiClient(cookieStorage: CookieStorage, webVpn: WebVpnSession): SessionApiClient =
         SessionApiClient(baseAcademicAffairsHttpClient(cookieStorage, webVpn))
+
+    @Singleton
+    fun academicCaptchaSession(webVpn: WebVpnSession): AcademicCaptchaSession {
+        val cookies = CookieStorage()
+        val auth = AuthImpl(baseAcademicAffairsHttpClient(cookies, webVpn))
+        return AcademicCaptchaSession(cookies, auth::getCaptcha)
+    }
 
     /** 业务客户端，登录失效时自动重新登录并重放请求。 */
     @Singleton

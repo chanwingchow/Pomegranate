@@ -20,6 +20,7 @@ import com.chow.pomegranate.service.academic.affairs.model.LoginResult
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.tool.ocr.OcrEngine
+import com.chow.pomegranate.tool.ocr.OcrUnavailableException
 import com.chow.pomegranate.username_required
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -47,6 +48,7 @@ import kotlin.time.Clock
  * @param extracurricularActivity 第二课堂
  * @param sessionApiClient 原始 Http 客户端，绕过会话拦截，用于登出与会话校验，避免递归重登
  * @param cookieStorage Cookie 仓库
+ * @param captchaSession 手填验证码的独立会话
  * @param userDao 用户 DAO
  * @param ocrEngine 验证码识别引擎
  * @param secureStore 平台安全存储
@@ -57,6 +59,7 @@ class SessionManagerImpl(
     private val extracurricularActivity: ExtracurricularActivity,
     private val sessionApiClient: SessionApiClient,
     private val cookieStorage: CookieStorage,
+    private val captchaSession: AcademicCaptchaSession,
     private val userDao: UserDao,
     private val extracurricularSessionDao: ExtracurricularSessionDao,
     private val ocrEngine: OcrEngine,
@@ -91,7 +94,7 @@ class SessionManagerImpl(
         .map { users -> users.map { Account(it.userId, it.isActive, savedTarget(it.userId)) } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    override suspend fun getCaptcha(): ByteArray = auth.getCaptcha()
+    override suspend fun getCaptcha(): ByteArray = mutex.withLock { captchaSession.getCaptcha() }
 
     override suspend fun login(
         userId: String,
@@ -244,6 +247,8 @@ class SessionManagerImpl(
 
     override suspend fun refresh() {
         mutex.withLock {
+            // 其他请求等到锁时，前一次自动重登可能已经失败。
+            if (state.value == SessionState.Expired) throw SessionExpiredException()
             val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) }
             ?: throw SessionExpiredException()
             if (!credentials.target.academic || credentials.password.isBlank()) throw SessionExpiredException()
@@ -279,6 +284,7 @@ class SessionManagerImpl(
         if (state.value == SessionState.Active) runCatching { auth.logout() }
 
         cookieStorage.clear()
+        captchaSession.clear()
         if (requireCookieRemoval) allowSavedAccount.value = false
         userId.value = null
         state.value = SessionState.Inactive
@@ -357,9 +363,10 @@ class SessionManagerImpl(
             userDao.setActive(userId)
             return SignInResult.Complete
         }
-        // 恢复 Cookie
+        // 手填验证码必须提交给取图时的直连会话。WebVPN 的 Cookie 由网关单独管理。
         if (!sameUser) state.value = SessionState.Inactive
-        cookieStorage.restore(decodeCookies(savedCookies))
+        val captchaCookies = if (captcha.isBlank()) emptyList() else captchaSession.takeCookies()
+        cookieStorage.restore(captchaCookies.ifEmpty { decodeCookies(savedCookies) })
 
         // 用户手填的验证码不重试，自动识别的允许重试一次
         attemptLogin(
@@ -414,7 +421,10 @@ class SessionManagerImpl(
                 if (retryOnCaptchaError) {
                     attemptLogin(userId, password, retryOnCaptchaError = false)
                 } else {
-                    throw LoginException(Res.string.login_captcha_invalid)
+                    val message = if (captcha.isBlank()) {
+                        Res.string.login_captcha_manual_entry_required
+                    } else Res.string.login_captcha_invalid
+                    throw LoginException(message)
                 }
             }
 
@@ -441,9 +451,14 @@ class SessionManagerImpl(
         if (!ocrEngine.isAvailable()) throw LoginException(Res.string.login_captcha_manual_entry_required)
 
         val image = auth.getCaptcha()
+        val recognized = try {
+            ocrEngine.recognize(image)
+        } catch (failure: OcrUnavailableException) {
+            throw LoginException(Res.string.login_captcha_manual_entry_required, failure)
+        }
 
         // 验证码只包含数字与字母，过滤掉识别噪声
-        return ocrEngine.recognize(image).filter { it.isLetterOrDigit() }
+        return recognized.filter { it.isLetterOrDigit() }
     }
 
     /** 持久化账号信息。 */
