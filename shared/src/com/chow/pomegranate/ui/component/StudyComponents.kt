@@ -194,7 +194,8 @@ fun StudyRecordCard(
         StudyAchievementCard(record, icon, index, onClick.takeIf { interactive })
         return
     }
-    val selected = LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.detail.id
+    val selected = isStudyTwoPane() &&
+        LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.detail.id
     ExpressiveActionCard(onClick = onClick, selected = selected) { pressed ->
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(

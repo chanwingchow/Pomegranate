@@ -26,6 +26,7 @@ import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.all_instructors_shown
+import com.chow.pomegranate.all_semesters
 import com.chow.pomegranate.all_timetable_sessions
 import com.chow.pomegranate.class_group
 import com.chow.pomegranate.class_session_index
@@ -262,12 +263,14 @@ private fun StudyCatalogScreen(
         } else null
     }
     val groups = (schoolCatalog ?: state.catalog)?.groups.orEmpty()
+    val hasAllPlanSemesters = feature == AcademicFeature.AcademicPlan && groups.size > 1
     val labels = if (feature == AcademicFeature.Extracurricular) listOf(
         stringResource(Res.string.score),
         stringResource(Res.string.events),
         stringResource(Res.string.records),
         stringResource(Res.string.my_events)
-    ) else groups.map { it.title }
+    ) else if (hasAllPlanSemesters) listOf(stringResource(Res.string.all_semesters)) + groups.map { it.title }
+    else groups.map { it.title }
     val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
     val session = koinInject<SessionManager>()
     val account by remember(session) { session.localAccount }.collectAsState(initial = null)
@@ -335,8 +338,8 @@ private fun StudyCatalogScreen(
     }
     LaunchedEffect(groups.map { it.title }) {
         if (feature == AcademicFeature.AcademicPlan && !initialTermSelected && groups.isNotEmpty()) {
-            pager.scrollToPage(groups.indexOfFirst { it.title == state.semester.toString() }
-                .coerceAtLeast(0))
+            val currentTermPage = labels.indexOf(state.semester.toString()).coerceAtLeast(0)
+            pager.scrollToPage(currentTermPage)
             initialTermSelected = true
         }
     }
@@ -382,11 +385,13 @@ private fun StudyCatalogScreen(
                 }
                 if (showSearch) {
                     StudySearch(
-                        query, {
-                            query = it
+                        query, { newQuery ->
+                            query = newQuery
                             if (feature == AcademicFeature.CourseTimetable) {
-                                viewModel.setLocalQuery(it)
+                                viewModel.setLocalQuery(newQuery)
                                 gridStates[0]?.requestScrollToItem(0)
+                            } else if (feature == AcademicFeature.AcademicPlan) {
+                                gridState?.requestScrollToItem(0)
                             }
                         }, when (feature) {
                             AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
@@ -510,28 +515,19 @@ private fun StudyCatalogScreen(
                         }
 
                         else -> {
-                            val records =
-                                (if (feature == AcademicFeature.Extracurricular) pageGroups.firstOrNull() else pageGroups.getOrNull(
-                                    page
-                                ))?.records.orEmpty()
-                                    .filter { record ->
-                                        remoteSearch || feature == AcademicFeature.CourseTimetable || query.isBlank() || sequenceOf(
-                                            record.title,
-                                            record.subtitle,
-                                            record.supporting
-                                        )
-                                            .plus(record.detail.sections.flatMap { it.fields }
-                                                .asSequence().flatMap { field ->
-                                                    if (field.label in classroomFieldLabels) sequenceOf(
-                                                        field.value,
-                                                        classroomRules.format(field.value)
-                                                    ) else sequenceOf(field.value)
-                                                }).any { it.contains(query.trim(), true) } ||
-                                                feature == AcademicFeature.AcademicPlan && courseNames.matches(
-                                            record.title,
-                                            query.trim()
-                                        )
-                                    }
+                            val records = remember(pageGroups, page, feature, query, classroomRules, courseNames) {
+                                val pageRecords = when (feature) {
+                                    AcademicFeature.AcademicPlan -> pageGroups.academicPlanRecords(page)
+                                    AcademicFeature.Extracurricular -> pageGroups.firstOrNull()?.records.orEmpty()
+                                    else -> pageGroups.getOrNull(page)?.records.orEmpty()
+                                }
+                                val keyword = query.trim()
+                                if (remoteSearch || feature == AcademicFeature.CourseTimetable || keyword.isEmpty()) pageRecords
+                                else pageRecords.filter { record ->
+                                    record.matchesStudyKeyword(keyword, classroomRules) ||
+                                        feature == AcademicFeature.AcademicPlan && courseNames.matches(record.title, keyword)
+                                }
+                            }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (records.isEmpty() && pageState.error == null) EmptyContent(
                                     message = if (feature == AcademicFeature.CourseTimetable && (schoolFilters.isActive || query.isNotBlank())) stringResource(

@@ -7,6 +7,8 @@ import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.StudyDetailRoute
 import com.chow.pomegranate.ui.component.openStudyDetail
+import com.chow.pomegranate.ui.screen.feature.academicPlanRecords
+import com.chow.pomegranate.ui.screen.feature.matchesStudyKeyword
 import com.chow.pomegranate.ui.screen.feature.secondClassroomCategoryIcon
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.test.runTest
@@ -63,6 +65,23 @@ class StudyCatalogRepositoryTest {
         val detail = progress.groups.first().records.first().detail
         assertEquals(24, detail.academicProgress!!.courses.size)
         assertEquals(detail, Json.decodeFromString<StudyDetailRoute>(Json.encodeToString(detail)))
+    }
+
+    @Test
+    fun allSemestersShowAndSearchCoursesOutsideTheCurrentTab() = runTest {
+        val groups = repository.load(AcademicFeature.AcademicPlan, Semester.now()).groups
+        val allRecords = groups.academicPlanRecords(page = 0)
+        val otherTerm = groups.last()
+        val course = otherTerm.records.last()
+        val code = course.detail.sections.single().fields.first { it.label == "课程编号" }.value
+        val classroomRules = ClassroomReplacements()
+
+        assertEquals(groups.flatMap { it.records }.map { it.detail }, allRecords.map { it.detail })
+        assertTrue(allRecords.all { it.supporting.startsWith(it.detail.summary) })
+        assertTrue(allRecords.any { it.id == course.id && it.matchesStudyKeyword(code, classroomRules) })
+        assertEquals(groups.first().records, groups.academicPlanRecords(page = 1))
+        assertTrue(groups.academicPlanRecords(page = 1).none { it.matchesStudyKeyword(code, classroomRules) })
+        assertEquals(otherTerm.records, listOf(otherTerm).academicPlanRecords(page = 0))
     }
 
     @Test

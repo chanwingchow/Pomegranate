@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.close_named_item
@@ -33,8 +35,10 @@ internal fun AdaptiveStudyDetailScreen(
     viewModel: StudyDetailViewModel = koinViewModel()
 ) {
     val detail = route.detail
+    val isAcademicPlan = detail.id.startsWith("plan:")
     val secondClassroomLog = remember(detail) { detail.secondClassroomLogDetails() }
     val backStack = LocalBackStack.current
+    val twoPane = isStudyTwoPane()
     val state by viewModel.state.collectAsState()
     val dynamic = detail.teacherId != null || detail.eventId != null
     val sections = if (dynamic) state.takeIf { it.route == detail }?.sections else detail.sections
@@ -53,6 +57,10 @@ internal fun AdaptiveStudyDetailScreen(
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            if (isAcademicPlan) {
+                item { AcademicPlanDetailContent(detail) }
+                return@LazyColumn
+            }
             if (secondClassroomLog != null) {
                 item { SecondClassroomLogContent(studyTitleText(detail), detail.summary, secondClassroomLog) }
                 return@LazyColumn
@@ -110,7 +118,7 @@ internal fun AdaptiveStudyDetailScreen(
                 PaddingValues(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
             )
         }
-    } else if (isStudyTwoPane()) Scaffold(topBar = {
+    } else if (twoPane) Scaffold(topBar = {
         PomTopAppBar(title = { Text(detailLabel) }, actions = {
             IconButton(onClick = { backStack.removeLastOrNull() }) {
                 Icon(
@@ -160,6 +168,81 @@ internal fun AdaptiveStudyDetailScreen(
                     detail,
                     Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AcademicPlanDetailContent(detail: StudyDetailRoute) {
+    val (metrics, fields) = remember(detail.sections) {
+        detail.sections.flatMap { it.fields }.filter { it.value.isNotBlank() }
+            .partition { it.label == "学分" || it.label == "总学时" }
+    }
+
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                studyTitleText(detail),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            if (detail.summary.isNotBlank()) Text(
+                detail.summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (metrics.isNotEmpty()) Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            metrics.forEach { metric ->
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        studyLabel(metric.label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        metric.value,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+
+        if (fields.isNotEmpty()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stackFields = maxWidth < 220.dp || LocalDensity.current.fontScale > 1.3f
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    fields.forEach { field ->
+                        val label: @Composable (Modifier) -> Unit = { modifier ->
+                            Text(
+                                studyLabel(field.label), modifier,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (stackFields) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            label(Modifier)
+                            StudyFieldValue(field)
+                        } else Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            label(Modifier.weight(1f))
+                            StudyFieldValue(field, Modifier.weight(1.6f))
+                        }
+                    }
+                }
             }
         }
     }
