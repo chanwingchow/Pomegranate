@@ -208,7 +208,7 @@ class StudyCatalogRepository(
             imageUrl = imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
                 com.chow.pomegranate.service.utils.resolveUrl(url) { io.ktor.http.Url("http://2ketang.gdufe.edu.cn/") }
             },
-            detail = StudyDetailRoute(recordId, name, organizer, eventId = id),
+            detail = StudyDetailRoute(recordId, name, organizer.orEmpty(), eventId = id),
         )
     }
 

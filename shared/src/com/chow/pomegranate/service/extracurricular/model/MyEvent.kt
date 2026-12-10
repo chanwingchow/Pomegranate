@@ -33,7 +33,7 @@ data class MyEvent(
     override val startTime: Long,
     @Serializable(SecondClassroomTimestampSerializer::class)
     override val endTime: Long,
-    @SerialName("orgName") override val organizer: String,
+    @SerialName("orgName") override val organizer: String? = null,
     @SerialName("logo") override val imageUrl: String? = null,
     @SerialName("typeName") override val eventType: String,
     @Serializable(IntBooleanSerializer::class)

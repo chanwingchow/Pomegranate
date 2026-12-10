@@ -21,7 +21,7 @@ interface IBasicEvent {
     val score: Double
     val startTime: Long
     val endTime: Long
-    val organizer: String
+    val organizer: String?
     val imageUrl: String?
     val eventType: String
     val isOnline: Boolean

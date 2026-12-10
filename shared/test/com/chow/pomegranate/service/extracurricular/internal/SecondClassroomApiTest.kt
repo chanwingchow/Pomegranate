@@ -176,6 +176,31 @@ class SecondClassroomApiTest {
     }
 
     @Test
+    fun activityListsAcceptNullAndMissingOrganizers() = runTest {
+        val eventWithNullOrganizer = event.replace("\"orgName\":\"Test group\"", "\"orgName\":null")
+        val eventWithoutOrganizer = event
+            .replace("\"id\":7", "\"id\":8")
+            .replace("\"orgName\":\"Test group\",", "")
+        val eventWithOrganizer = event.replace("\"id\":7", "\"id\":9")
+        withApi({ request ->
+            when (request.url.encodedPath) {
+                "/apps/common/login" -> reply("""{"id":"session-id"}""", token = "test-token")
+                "/apps/activityImpl/list/getActivityByUser",
+                "/apps/activityImpl/getmyjoinactivitylist" ->
+                    reply("""{"records":[$eventWithNullOrganizer,$eventWithoutOrganizer,$eventWithOrganizer]}""")
+                else -> error("Unexpected request ${request.url.encodedPath}")
+            }
+        }) { api ->
+            api.auth.login("student", "test-password")
+            val activityLists = listOf(api.activity.getEvents(), api.activity.getMyEvents(EventState.Enrolled))
+            for (events in activityLists) {
+                assertEquals(listOf(7, 8, 9), events.map { it.id })
+                assertEquals(listOf(null, null, "Test group"), events.map { it.organizer })
+            }
+        }
+    }
+
+    @Test
     fun loginRequiresBothSessionIdAndTokenBeforeSendingProtectedRequests() = runTest {
         var loginCount = 0
         withApi({ request ->

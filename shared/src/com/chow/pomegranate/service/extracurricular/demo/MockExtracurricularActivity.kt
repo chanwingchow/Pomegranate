@@ -241,7 +241,7 @@ class MockExtracurricularActivity(
                     else -> "学生活动中心（演示）"
                 },
                 coverUrl = "",
-                organizer = event.organizer,
+                organizer = event.organizer.orEmpty(),
                 admin = "演示管理员",
                 phoneNumber = "",
                 teacher = "演示指导老师",
