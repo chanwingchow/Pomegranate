@@ -5,18 +5,22 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.FloatingToolbarColors
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -38,11 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -85,6 +91,7 @@ import com.chow.pomegranate.ui.screen.main.timetable.TimetableScreen
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import com.chow.pomegranate.ui.theme.PomegranateExpressiveTheme
+import io.github.fletchmckee.liquid.LiquidState
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.liquid
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -209,9 +216,15 @@ private fun MainContent(
     val isWideNavigation = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    // 液态玻璃效果
-    val liquidState = rememberLiquidState()
-    val liquidTint = MaterialTheme.colorScheme.surface.copy(0.5f)
+    // Android 11 使用半透明底色，避免在没有背景模糊时录制整页。
+    val supportsBackdropBlur = remember { BlurEffect(1f, 1f).isSupported() }
+    val liquidState = if (!isWideNavigation && supportsBackdropBlur) rememberLiquidState() else null
+    val backdrop = if (liquidState != null) {
+        // 页面切换时连同 Scaffold 的底色一起采样，淡入淡出期间也能保持玻璃底色。
+        Modifier.liquefiable(liquidState).background(MaterialTheme.colorScheme.background)
+    } else {
+        Modifier
+    }
 
     Scaffold(
         modifier = modifier,
@@ -235,30 +248,6 @@ private fun MainContent(
                     .weight(1f)
                     .fillMaxSize(),
             ) {
-                if (!isWideNavigation) {
-                    FloatingToolbar(
-                        expanded = floatingToolbarExpanded,
-                        onExpandedChange = { floatingToolbarExpanded = it },
-                        currentRoute = backStack.last(),
-                        onNavigate = onNavigate,
-                        gender = gender,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = -FloatingToolbarDefaults.ScreenOffset)
-                            .zIndex(1f)
-                            .clip(CircleShape)
-                            .liquid(liquidState) { tint = liquidTint }
-                            .border(
-                                width = 0.2.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                shape = CircleShape,
-                            ),
-                        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                            toolbarContainerColor = Color.Transparent,
-                        ),
-                    )
-                }
-
                 NavDisplay(
                     // 同级页面依次淡出、淡入，避免两页内容叠在一起。
                     transitionSpec = {
@@ -267,10 +256,7 @@ private fun MainContent(
                     },
                     backStack = backStack,
                     onBack = { backStack.popDestination() },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // 宽屏使用导航轨，无玻璃工具栏，无需把整页录制到离屏图层。
-                        .then(if (isWideNavigation) Modifier else Modifier.liquefiable(liquidState)),
+                    modifier = Modifier.fillMaxSize().then(backdrop),
                     // 将 ViewModel 范围限定为 NavEntry
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator(),
@@ -298,6 +284,21 @@ private fun MainContent(
                         }
                     },
                 )
+
+                if (!isWideNavigation) {
+                    FloatingToolbar(
+                        expanded = floatingToolbarExpanded,
+                        onExpandedChange = { floatingToolbarExpanded = it },
+                        currentRoute = backStack.last(),
+                        onNavigate = onNavigate,
+                        gender = gender,
+                        liquidState = liquidState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                            .offset(y = -FloatingToolbarDefaults.ScreenOffset),
+                    )
+                }
             }
         }
     }
@@ -335,6 +336,7 @@ private fun MainNavigationRail(
  * @param onExpandedChange 首位内容展开状态变化
  * @param currentRoute 当前路由
  * @param onNavigate 导航事件
+ * @param liquidState 用于采样导航栏后方的页面内容
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -344,13 +346,42 @@ private fun FloatingToolbar(
     currentRoute: NavKey,
     onNavigate: (NavKey) -> Unit,
     gender: Gender,
+    liquidState: LiquidState?,
     modifier: Modifier = Modifier,
-    colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
 ) {
+    val colors = MaterialTheme.colorScheme
+    val darkSurface = colors.surface.luminance() < 0.5f
+    val glass = if (liquidState != null) {
+        Modifier.liquid(liquidState) {
+            shape = CircleShape
+            tint = colors.surface.copy(alpha = if (darkSurface) 0.50f else 0.32f)
+            frost = 4.dp
+            refraction = 0.22f
+            // 减小边缘向内的采样偏移，让刚滑过边缘的内容也能透出来。
+            curve = 0.10f
+            dispersion = 0.04f
+            saturation = 1.12f
+        }
+    } else {
+        Modifier.background(
+            brush = Brush.verticalGradient(
+                listOf(colors.surfaceContainerHigh.copy(alpha = 0.92f), colors.surface.copy(alpha = 0.96f)),
+            ),
+            shape = CircleShape,
+        )
+    }
     HorizontalFloatingToolbar(
         expanded = expanded,
-        modifier = modifier,
-        colors = colors,
+        modifier = modifier
+            .clip(CircleShape)
+            .then(glass)
+            .border(
+                width = 0.2.dp,
+                color = colors.outlineVariant,
+                shape = CircleShape,
+            ),
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = Color.Transparent),
+        shape = CircleShape,
         leadingContent = {
             // 模块
             val section = MainSection.Modules
