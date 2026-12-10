@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +27,13 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -38,9 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +58,8 @@ import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.experimental_badge
-import com.chow.pomegranate.modules_academic
+import com.chow.pomegranate.modules_academic_management
+import com.chow.pomegranate.modules_daily_academic
 import com.chow.pomegranate.modules_tools
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.save_failed
@@ -79,11 +90,47 @@ import com.chow.pomegranate.ui.screen.campuscard.CampusCardRoute
 import com.chow.pomegranate.ui.screen.websites.WebsitesRoute
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Serializable
 data object ModulesRoute : NavKey
+
+private val ModuleLabelHorizontalPadding = 4.dp
+
+private class ModuleSection(val title: StringResource, val groups: List<List<Module>>) {
+    val modules = groups.flatten()
+}
+
+private val moduleSections = listOf(
+    ModuleSection(
+        Res.string.modules_tools,
+        listOf(
+            Module.OTP, Module.EmergencyContact, Module.Teachers, Module.UsefulWebsites,
+            Module.CampusMap, Module.CampusCard, Module.Library, Module.CareerTalks,
+        ).map { listOf(it) },
+    ),
+    ModuleSection(
+        Res.string.modules_daily_academic,
+        listOf(
+            listOf(Module.CourseSelection),
+            listOf(Module.CourseTimetable, Module.CampusCalendar),
+            listOf(Module.ExamSchedule, Module.CET),
+            listOf(Module.Transcript, Module.Exemption),
+            listOf(Module.AcademicNotice),
+        ),
+    ),
+    ModuleSection(
+        Res.string.modules_academic_management,
+        listOf(
+            listOf(Module.AcademicProgram, Module.AcademicPlan),
+            listOf(Module.AcademicProgress, Module.AcademicAlert),
+            listOf(Module.Extracurricular),
+            listOf(Module.GraduationAudit),
+        ),
+    ),
+)
 
 @Composable
 fun ModulesScreen() {
@@ -103,83 +150,129 @@ fun ModulesScreen() {
 @Composable
 private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val backStack = LocalBackStack.current
-    val minTileWidth = 76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val tools = listOf(
-        Module.OTP, Module.EmergencyContact, Module.UsefulWebsites, Module.CampusMap, Module.CampusCard,
-        Module.Library, Module.CareerTalks,
-    )
-    val academic = listOf(
-        listOf(Module.ExamSchedule, Module.CET),
-        listOf(Module.CourseSelection),
-        listOf(Module.CourseTimetable, Module.CampusCalendar),
-        listOf(Module.Transcript, Module.Exemption),
-        listOf(Module.AcademicNotice),
-        listOf(Module.Teachers),
-        listOf(Module.Extracurricular),
-        listOf(Module.AcademicPlan),
-        listOf(
-            Module.AcademicProgress,
-            Module.AcademicProgram,
-            Module.AcademicAlert,
-            Module.GraduationAudit
-        ),
-    )
+    val density = LocalDensity.current
+    val fontScale = density.fontScale.coerceAtLeast(1f)
+    val layoutDirection = LocalLayoutDirection.current
     val open: (Module) -> Unit = { module -> onModuleOpened(module); backStack.add(module.route()) }
     Scaffold { innerPadding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val compact = maxWidth < 600.dp
+            val minTileWidth = 76.dp * fontScale
+            val spacing = if (compact) 6.dp else 8.dp
+            val sidePadding = if (compact) 12.dp else 16.dp
+            val contentPadding = innerPadding + PaddingValues(
+                start = sidePadding,
+                top = 16.dp,
+                end = sidePadding,
+                bottom = 104.dp,
+            )
+            val contentWidth = with(density) {
+                constraints.maxWidth - contentPadding.calculateStartPadding(layoutDirection).roundToPx() -
+                    contentPadding.calculateEndPadding(layoutDirection).roundToPx()
+            }
+            val gap = with(density) { spacing.roundToPx() }
+            val compactColumns = ((contentWidth + gap) / (with(density) { minTileWidth.roundToPx() } + gap))
+                .coerceIn(1, 4)
+            val labelWidth = (contentWidth - gap * (compactColumns - 1)) / compactColumns -
+                2 * with(density) { ModuleLabelHorizontalPadding.roundToPx() }
+            val labelHeights = if (compact && compactColumns > 1) {
+                moduleSections.map { compactLabelHeight(it.modules, labelWidth) }
+            } else {
+                emptyList()
+            }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minTileWidth),
+                columns = if (compact) GridCells.Fixed(1) else GridCells.Adaptive(minTileWidth),
                 modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
-                contentPadding = innerPadding + PaddingValues(
-                    start = 16.dp,
-                    top = 16.dp,
-                    end = 16.dp,
-                    bottom = 104.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        stringResource(Res.string.modules_tools),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                    )
-                }
-                items(tools, key = { it.name }) { module ->
-                    ModuleItem(module, onClick = { open(module) })
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        stringResource(Res.string.modules_academic),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
-                    )
-                }
-                items(academic, key = { group -> group.joinToString { it.name } }, span = { group ->
-                    GridItemSpan(
-                        when {
-                            group.size >= 3 -> group.size.coerceAtMost(maxLineSpan)
-                            group.singleOrNull() == Module.CourseSelection -> 2.coerceAtMost(
-                                maxLineSpan
-                            )
-
-                            else -> group.size.coerceAtMost(maxLineSpan)
+                moduleSections.forEachIndexed { index, section ->
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            stringResource(section.title),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(
+                                start = 4.dp,
+                                top = if (index == 0) 0.dp else 16.dp,
+                                bottom = 4.dp,
+                            ),
+                        )
+                    }
+                    if (compact) {
+                        val labelHeight = labelHeights.getOrElse(index) { 0.dp }
+                        items(section.modules.chunked(compactColumns), key = { it.first().name }) { row ->
+                            CompactModuleRow(row, compactColumns, spacing, labelHeight, open)
                         }
-                    )
-                }) { group ->
-                    if (group.size == 1) ModuleItem(
-                        group.single(), onClick = { open(group.single()) },
-                        wide = group.single() == Module.CourseSelection
-                    )
-                    else ConnectedModules(group, minTileWidth, open)
+                    } else {
+                        items(
+                            section.groups,
+                            key = { group -> group.joinToString { it.name } },
+                            span = { group ->
+                                val span = if (group.singleOrNull() == Module.CourseSelection) 2 else group.size
+                                GridItemSpan(span.coerceAtMost(maxLineSpan))
+                            },
+                        ) { group ->
+                            if (group.size == 1) {
+                                val module = group.single()
+                                ModuleItem(module, onClick = { open(module) }, wide = module == Module.CourseSelection)
+                            } else {
+                                ConnectedModules(group, minTileWidth, open)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+@Composable
+private fun compactLabelHeight(modules: List<Module>, labelWidth: Int): Dp {
+    val labels = modules.map { stringResource(it.label) }
+    val style = MaterialTheme.typography.labelMedium
+    val textMeasurer = rememberTextMeasurer(cacheSize = 0)
+    val height = remember(labels, style, textMeasurer, labelWidth) {
+        val constraints = Constraints(maxWidth = labelWidth.coerceAtLeast(1))
+        labels.maxOf { textMeasurer.measure(it, style = style, constraints = constraints).size.height }
+    }
+    return with(LocalDensity.current) { height.toDp() }
+}
+
+@Composable
+private fun CompactModuleRow(
+    modules: List<Module>,
+    columns: Int,
+    spacing: Dp,
+    labelHeight: Dp,
+    onOpen: (Module) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        modules.forEach { module ->
+            ModuleItem(
+                module,
+                onClick = { onOpen(module) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                compact = true,
+                wide = columns == 1,
+                minLabelHeight = labelHeight,
+            )
+        }
+        repeat(columns - modules.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
 private enum class ModuleConnection { Single, Leading, Middle, Trailing }
+
+private fun moduleConnection(hasPrevious: Boolean, hasNext: Boolean): ModuleConnection = when {
+    hasPrevious && hasNext -> ModuleConnection.Middle
+    hasPrevious -> ModuleConnection.Trailing
+    hasNext -> ModuleConnection.Leading
+    else -> ModuleConnection.Single
+}
 
 /** 使用 Material3 连接式按钮组的形状与间距 token，外侧圆角、内侧连接。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -199,12 +292,7 @@ private fun ConnectedModules(modules: List<Module>, minTileWidth: Dp, onOpen: (M
                             module = module,
                             onClick = { onOpen(module) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
-                            connection = when {
-                                row.size == 1 -> ModuleConnection.Single
-                                index == 0 -> ModuleConnection.Leading
-                                index == row.lastIndex -> ModuleConnection.Trailing
-                                else -> ModuleConnection.Middle
-                            },
+                            connection = moduleConnection(index > 0, index < row.lastIndex),
                         )
                     }
                 }
@@ -221,7 +309,9 @@ private fun ModuleItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     connection: ModuleConnection = ModuleConnection.Single,
+    compact: Boolean = false,
     wide: Boolean = false,
+    minLabelHeight: Dp = 0.dp,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -248,15 +338,27 @@ private fun ModuleItem(
             module.icon,
             module.ordinal,
             pressed,
-            Modifier.size(44.dp),
-            iconSize = 24.dp
+            Modifier.size(if (compact) 34.dp else 44.dp),
+            iconSize = if (compact) 20.dp else 24.dp,
         )
     }
-    val horizontalPadding = if (wide) 12.dp else 4.dp
+    val labelStyle = if (compact && !wide) {
+        MaterialTheme.typography.labelMedium
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val label: @Composable () -> Unit = {
+        Text(
+            text = stringResource(module.label),
+            modifier = Modifier.heightIn(min = minLabelHeight),
+            style = labelStyle,
+            textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+        )
+    }
     FilledTonalButton(
         onClick = onClick,
         interactionSource = interactions,
-        shapes = ButtonDefaults.shapes(connectedShape, connectedShape),
+        shapes = ButtonDefaults.shapes(connectedShape, if (compact) MaterialTheme.shapes.medium else connectedShape),
         modifier = modifier.fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale },
         contentPadding = PaddingValues(0.dp),
@@ -265,48 +367,84 @@ private fun ModuleItem(
             contentColor = colors.onSurface,
         ),
     ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 90.dp), contentAlignment = Alignment.Center) {
-            val contentModifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 10.dp)
+        val minHeight = when {
+            !compact -> 90.dp
+            wide -> 56.dp
+            else -> 72.dp
+        }
+        val fillCardHeight = if (compact) Modifier.fillMaxHeight() else Modifier
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).then(fillCardHeight),
+            contentAlignment = if (compact && !wide) Alignment.TopCenter else Alignment.Center,
+        ) {
+            val horizontalPadding = when {
+                compact && wide -> 10.dp
+                wide -> 12.dp
+                else -> ModuleLabelHorizontalPadding
+            }
+            val contentModifier = Modifier.fillMaxWidth().padding(
+                horizontal = horizontalPadding,
+                vertical = if (compact) 6.dp else 10.dp,
+            )
             if (wide) {
                 Row(
                     contentModifier, verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
                 ) {
                     iconBadge()
-                    Text(stringResource(module.label), style = MaterialTheme.typography.labelLarge)
+                    Box(Modifier.weight(1f)) { label() }
                 }
             } else {
                 Column(
                     contentModifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
                 ) {
                     iconBadge()
-                    Text(
-                        stringResource(module.label), style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center
-                    )
+                    label()
                 }
             }
             if (module.experimental) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    shape = inner.copy(
-                        topStart = ZeroCornerSize,
-                        topEnd = connectedShape.topEnd,
-                        bottomEnd = ZeroCornerSize,
-                    ),
-                    color = colors.tertiaryContainer,
-                    contentColor = colors.onTertiaryContainer,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.experimental_badge),
-                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 1.dp, bottom = 1.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                        maxLines = 1,
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+                    ExperimentalModuleBadge(
+                        shape = inner.copy(
+                            topStart = ZeroCornerSize,
+                            topEnd = connectedShape.topEnd,
+                            bottomEnd = ZeroCornerSize,
+                        ),
+                        compact = compact,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExperimentalModuleBadge(
+    shape: Shape,
+    compact: Boolean,
+) {
+    val label = stringResource(Res.string.experimental_badge)
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        if (compact) {
+            Icon(
+                imageVector = Icons.Rounded.Science,
+                contentDescription = label,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp).size(12.dp),
+            )
+        } else {
+            Text(
+                text = label,
+                modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 1.dp, bottom = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
         }
     }
 }

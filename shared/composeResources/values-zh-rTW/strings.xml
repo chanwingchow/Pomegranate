@@ -202,7 +202,8 @@
     <string name="otp_secret_hint">填寫服務提供的 Base32 金鑰</string>
     <string name="otp_defaults">%1$s 位 · %2$s 秒</string>
     <string name="modules_tools">校園工具</string>
-    <string name="modules_academic">教務服務</string>
+    <string name="modules_daily_academic">日常教務</string>
+    <string name="modules_academic_management">學業管理</string>
     <string name="experimental_badge">實驗</string>
     <string name="contact_dial">開啟%1$s的撥號介面</string>
     <string name="contact_dial_failed">無法開啟撥號介面。</string>

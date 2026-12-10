@@ -222,7 +222,8 @@
     <string name="otp_secret_hint">填写服务提供的 Base32 密钥</string>
     <string name="otp_defaults">%1$s 位 · %2$s 秒</string>
     <string name="modules_tools">校园工具</string>
-    <string name="modules_academic">教务服务</string>
+    <string name="modules_daily_academic">日常教务</string>
+    <string name="modules_academic_management">学业管理</string>
     <string name="experimental_badge">实验</string>
 
     <string name="contact_dial">打开%1$s的拨号界面</string>

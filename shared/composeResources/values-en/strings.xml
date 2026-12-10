@@ -202,7 +202,8 @@
     <string name="otp_secret_hint">Enter the Base32 secret from the service</string>
     <string name="otp_defaults">%1$s digits · %2$s seconds</string>
     <string name="modules_tools">Campus tools</string>
-    <string name="modules_academic">Academic services</string>
+    <string name="modules_daily_academic">Academic services</string>
+    <string name="modules_academic_management">Academic planning</string>
     <string name="experimental_badge">Experimental</string>
     <string name="contact_dial">Dial %1$s</string>
     <string name="contact_dial_failed">Couldn’t open the dialer.</string>
