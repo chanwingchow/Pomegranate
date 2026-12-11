@@ -28,8 +28,10 @@ class CourseSelectionRepositoryTest {
             }
         }
         val repository = CourseSelectionRepository(service)
+        repository.searchPage("")
+        assertEquals(false, (received as CourseSearchParam.General).filterConflicts)
         val filters =
-            CourseSearchFilters(" 张老师 ", 3, Section.Second, Campus.Foshan, false, false)
+            CourseSearchFilters(" 张老师 ", 3, Section.Second, Campus.Foshan, false, true)
         CourseSelectCategory.entries.forEach { category ->
             repository.searchPage(" 课程 ", category, page = 2, filters = filters)
             val param = received!!
@@ -41,7 +43,7 @@ class CourseSelectionRepositoryTest {
                 assertEquals(DayOfWeek.WEDNESDAY, param.dayOfWeek)
                 assertEquals(Section.Second, param.section)
                 assertEquals(false, param.filterFull)
-                assertEquals(false, param.filterConflicts)
+                assertEquals(true, param.filterConflicts)
             }
             if (param is CourseSearchParam.General) assertEquals(Campus.Foshan, param.campus)
         }

@@ -200,9 +200,15 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
         )
     }
     entry<AdaptiveStudyDetailRoute>(metadata = { route ->
-        if (route.detail.eventId != null) BottomSheetSceneStrategy.bottomSheet()
-        else ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()
-    }) { AdaptiveStudyDetailScreen(it) }
+        when {
+            route.detail.eventId != null -> BottomSheetSceneStrategy.bottomSheet()
+            route.detail.isSelectionCourse -> ListDetailSceneStrategy.detailPane() + BottomSheetSceneStrategy.adaptiveDetail()
+            else -> ListDetailSceneStrategy.detailPane() + DialogListDetailSceneStrategy.metadata()
+        }
+    }) { route ->
+        if (route.detail.isSelectionCourse) CourseSelectionDetail(route)
+        else AdaptiveStudyDetailScreen(route)
+    }
     entry<StudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) { StudyDetailScreen(it) }
     entry<FeatureDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         StudyDetailScreen(

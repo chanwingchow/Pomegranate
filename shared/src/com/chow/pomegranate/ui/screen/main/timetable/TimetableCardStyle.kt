@@ -38,10 +38,13 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class TimetableCardStyle {
     Primary, Theme, Colorful, Neutral;
 
-    fun courseColors(courses: List<TimetableCourse>, colors: ColorScheme): Map<String, Color> = when (this) {
+    fun courseColors(courses: List<TimetableCourse>, colors: ColorScheme): Map<String, Color> =
+        colorsForNames(courses.map { it.name }, colors)
+
+    fun colorsForNames(names: List<String>, colors: ColorScheme): Map<String, Color> = when (this) {
         Theme, Neutral -> emptyMap()
-        Primary -> courses.associate { it.name to colors.primaryContainer }
-        Colorful -> courses.map { it.name }.distinct().sorted().mapIndexed { index, name ->
+        Primary -> names.associateWith { colors.primaryContainer }
+        Colorful -> names.distinct().sorted().mapIndexed { index, name ->
             name to colors.colorfulCourseColor(index)
         }.toMap()
     }

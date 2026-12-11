@@ -1,31 +1,45 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_result_line
+import com.chow.pomegranate.i18n.academicError
+import com.chow.pomegranate.quota_remaining
 import com.chow.pomegranate.confirm_drop_course
 import com.chow.pomegranate.confirm_drop_multiple_courses
 import com.chow.pomegranate.course_count
@@ -42,8 +56,6 @@ import com.chow.pomegranate.drop_courses_warning
 import com.chow.pomegranate.drop_selected_courses
 import com.chow.pomegranate.dropping_courses
 import com.chow.pomegranate.elective_courses
-import com.chow.pomegranate.favorite_course
-import com.chow.pomegranate.favorite_failed
 import com.chow.pomegranate.favorite_history
 import com.chow.pomegranate.favorites
 import com.chow.pomegranate.filter_courses
@@ -64,7 +76,6 @@ import com.chow.pomegranate.no_registered_courses
 import com.chow.pomegranate.otp_deselect_all
 import com.chow.pomegranate.otp_save_failed
 import com.chow.pomegranate.otp_select_all
-import com.chow.pomegranate.processing
 import com.chow.pomegranate.rank_course_preferences
 import com.chow.pomegranate.refresh
 import com.chow.pomegranate.register_selected_courses
@@ -78,6 +89,7 @@ import com.chow.pomegranate.retry
 import com.chow.pomegranate.search_course_or_instructor
 import com.chow.pomegranate.search_favorite_courses
 import com.chow.pomegranate.search_registered_courses
+import com.chow.pomegranate.search_name_or_instructor
 import com.chow.pomegranate.select_course
 import com.chow.pomegranate.select_courses_to_drop
 import com.chow.pomegranate.select_courses_to_register
@@ -153,24 +165,35 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
     val pager =
         rememberPagerState(initialPage = CourseSelectionTab.Select.ordinal) { CourseSelectionTab.entries.size }
     var favoriteQuery by rememberSaveable { mutableStateOf("") }
-    var dropQuery by rememberSaveable { mutableStateOf("") }
+    var selectedQuery by rememberSaveable { mutableStateOf("") }
+    var logQuery by rememberSaveable { mutableStateOf("") }
     var isSelecting by rememberSaveable { mutableStateOf(false) }
-    val favoriteGridState = rememberLazyGridState()
+    val favoriteGridState = rememberLazyStaggeredGridState()
     val tab = CourseSelectionTab.entries[pager.currentPage]
     var query by rememberSaveable { mutableStateOf("") }
-    val searchGridState = rememberLazyGridState()
-    val selectedGridState = rememberLazyGridState()
+    val current = state as? CourseSelectionUiState.Success
+    val categoryPager = rememberPagerState(
+        initialPage = (current?.category ?: CourseSelectCategory.General).ordinal,
+    ) { CourseSelectCategory.entries.size }
+    // 分页会释放屏幕外的内容。列表位置跟随分类和有效查询，不能放在分页内容里。
+    val categoryGrids = CourseSelectCategory.entries.map { category ->
+        key(work.key, category, query, current?.filtersFor(category)) { rememberLazyStaggeredGridState() }
+    }
+    val tabAlpha = remember { Animatable(1f) }
+    val categoryAlpha = remember { Animatable(1f) }
+    fun selectPage(state: PagerState, index: Int, alpha: Animatable<Float, *>) {
+        if (index == state.currentPage && !state.isScrollInProgress) return
+        state.requestScrollToPage(index)
+        fallbackScope.launch {
+            alpha.snapTo(.55f)
+            alpha.animateTo(1f, tween(180))
+        }
+    }
+
+    val searchGridState = categoryGrids[categoryPager.currentPage]
+    val selectedGridState = rememberLazyStaggeredGridState()
     val infoState = rememberLazyGridState()
     val logState = rememberLazyGridState()
-    val gridState = when (tab) {
-        CourseSelectionTab.Favorites -> favoriteGridState
-        CourseSelectionTab.Select -> searchGridState
-        CourseSelectionTab.Selected -> selectedGridState
-        CourseSelectionTab.Credits -> infoState
-        CourseSelectionTab.DropLogs -> logState
-        CourseSelectionTab.Timetable -> selectedGridState
-    }
-    val current = state as? CourseSelectionUiState.Success
     val drop = tab == CourseSelectionTab.Selected
     val batchEnabled = tab == CourseSelectionTab.Favorites || drop
     val pending = if (drop) work.pendingDrop else work.pendingSelect
@@ -190,7 +213,7 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
             }.filter { it.action?.drop == false }.mapNotNull { it.cartItem() }
 
         CourseSelectionTab.Selected -> current?.overview?.selectedCourses.orEmpty()
-            .filter { it.matches(dropQuery) }
+            .filter { it.matches(selectedQuery) }
             .mapNotNull {
                 it.record().detail.let { detail ->
                     detail.copy(
@@ -239,10 +262,16 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
     }
     ResultEffect<CourseFilterSelection> { selection ->
         val previous = viewModel.uiState.value as? CourseSelectionUiState.Success
-        if (previous != null && (previous.category != selection.category || previous.filters != selection.filters)) {
+        if (previous?.category == selection.category && previous.filters != selection.filters) {
             viewModel.search(query, selection.category, selection.filters)
-            searchGridState.requestScrollToItem(0)
             if (backStack.lastOrNull().studyDetailRoute() != null) backStack.removeLastOrNull()
+        }
+    }
+    LaunchedEffect(categoryPager.settledPage, current != null, refreshing) {
+        val category = CourseSelectCategory.entries[categoryPager.settledPage]
+        if (current != null && !refreshing && category != current.category) {
+            if (backStack.lastOrNull().studyDetailRoute() != null) backStack.removeLastOrNull()
+            viewModel.search(query, category)
         }
     }
     LaunchedEffect(operationNotice, backStack.lastOrNull(), refreshing) {
@@ -266,36 +295,18 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
             filters = value.filters.copy(filterFull = false)
         )
     }
-    LaunchedEffect(query) {
+    LaunchedEffect(query, current?.query, refreshing) {
+        if (current == null || current.query == query || refreshing) return@LaunchedEffect
         delay(400)
-        val success = state as? CourseSelectionUiState.Success
-        if (success != null && success.query != query) viewModel.search(query)
+        viewModel.search(query)
     }
     LaunchedEffect(
-        pager.settledPage,
-        current?.searchResults?.size,
-        current?.hasMore,
-        current?.isSearching,
-        current?.appendError,
-        refreshing
+        query, current?.query, pager.settledPage, current?.searchResults?.size, current?.hasMore,
+        searchGridState, categoryPager.isScrollInProgress, current?.category,
+        current?.isSearching, current?.appendError, refreshing,
     ) {
-        if (pager.settledPage != CourseSelectionTab.Select.ordinal) return@LaunchedEffect
-        // 基础课/选修课接口不接受关键词，当前页没有匹配项时继续取下一页。
-        if (current != null && current.category in listOf(
-                CourseSelectCategory.Basic,
-                CourseSelectCategory.Optional
-            ) &&
-            query.isNotBlank() && current.searchResults.none {
-                it.name.contains(
-                    query.trim(),
-                    true
-                ) || it.teacher.contains(query.trim(), true)
-            } &&
-            current.hasMore && !current.isSearching && !current.appendError && !refreshing
-        ) {
-            viewModel.search(query, append = true)
-            return@LaunchedEffect
-        }
+        if (pager.settledPage != CourseSelectionTab.Select.ordinal || current?.query != query) return@LaunchedEffect
+        if (categoryPager.isScrollInProgress || categoryPager.currentPage != current.category.ordinal) return@LaunchedEffect
         snapshotFlow {
             searchGridState.layoutInfo.let {
                 (it.visibleItemsInfo.lastOrNull()?.index ?: -1) to it.totalItemsCount
@@ -384,7 +395,8 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                     workspace,
                                     pending,
                                     feedbackScope,
-                                    snackbar
+                                    snackbar,
+                                    language,
                                 )
                             }) {
                             Icon(
@@ -442,46 +454,79 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                 },
                 footer = {
                     if (current != null) {
-                        StudyTabs(
-                            CourseSelectionTab.entries.map { stringResource(it.label) },
-                            pager.currentPage,
-                            scrollable = true,
-                            showDivider = tab == CourseSelectionTab.Select || tab == CourseSelectionTab.Favorites ||
-                                tab == CourseSelectionTab.Selected,
-                        ) { index -> fallbackScope.launch { pager.animateScrollToPage(index) } }
+                        CourseTabStrip(
+                            count = CourseSelectionTab.entries.size,
+                            selected = pager.currentPage,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp),
+                        ) { index, active ->
+                            Box(contentAlignment = Alignment.BottomCenter) {
+                                Tab(
+                                    selected = active,
+                                    onClick = { selectPage(pager, index, tabAlpha) },
+                                    modifier = Modifier.widthIn(min = 90.dp),
+                                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = {
+                                        Text(
+                                            stringResource(CourseSelectionTab.entries[index].label),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                                if (active) TabRowDefaults.PrimaryIndicator()
+                            }
+                        }
+                        if (tab != CourseSelectionTab.Timetable && tab != CourseSelectionTab.Credits) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                         if (tab == CourseSelectionTab.Select) {
                             Column(
-                                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                Modifier.padding(top = 10.dp)
                             ) {
                                 Row(
+                                    Modifier.padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     StudySearch(
                                         query,
-                                        { query = it; searchGridState.requestScrollToItem(0) },
+                                        { query = it },
                                         stringResource(Res.string.search_course_or_instructor),
                                         Modifier.weight(1f)
                                     )
-                                    FilledTonalIconButton(onClick = {
-                                        backStack.add(
-                                            CourseFiltersRoute(current.category, current.filters)
-                                        )
-                                    }) {
-                                        Icon(
-                                            Icons.Rounded.Tune,
-                                            stringResource(Res.string.filter_courses)
-                                        )
+                                    if (current.category.supportsCourseFilters) {
+                                        FilledTonalIconButton(
+                                            enabled = !refreshing && !categoryPager.isScrollInProgress,
+                                            onClick = {
+                                                backStack.add(CourseFiltersRoute(current.category, current.filters, work.preferenceMode))
+                                            },
+                                        ) {
+                                            Icon(Icons.Rounded.Tune, stringResource(Res.string.filter_courses))
+                                        }
                                     }
                                 }
-                                Text(
-                                    "${stringResource(current.category.label)} · ${
-                                        current.filters.summary(
-                                            current.category
-                                        )
-                                    }", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                CourseTabStrip(
+                                    count = CourseSelectCategory.entries.size,
+                                    selected = categoryPager.currentPage,
+                                    spacing = 8.dp,
+                                ) { index, active ->
+                                    FilterChip(
+                                        selected = active,
+                                        onClick = { selectPage(categoryPager, index, categoryAlpha) },
+                                        label = { Text(stringResource(CourseSelectCategory.entries[index].label)) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                    )
+                                }
+                                val active = current.filters
+                                if (active != CourseSearchFilters()) Text(
+                                    active.summary(current.category),
+                                    Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -492,16 +537,36 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                             Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
                         )
                         if (tab == CourseSelectionTab.Selected) StudySearch(
-                            dropQuery,
-                            { dropQuery = it; selectedGridState.requestScrollToItem(0) },
+                            selectedQuery,
+                            { selectedQuery = it; selectedGridState.requestScrollToItem(0) },
                             stringResource(Res.string.search_registered_courses),
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+                        )
+                        if (tab == CourseSelectionTab.DropLogs) StudySearch(
+                            logQuery,
+                            { text ->
+                                logQuery = text
+                                logState.requestScrollToItem(0)
+                                val detail = backStack.lastOrNull().studyDetailRoute()
+                                if (detail?.id?.startsWith("course-drop:") == true) backStack.removeLastOrNull()
+                            },
+                            stringResource(Res.string.search_name_or_instructor),
                             Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
                         )
                     }
                 },
             )
         },
-        floatingActionButton = { if (tab != CourseSelectionTab.Timetable) BackToTopButton(gridState) }) { padding ->
+        floatingActionButton = {
+            when (tab) {
+                CourseSelectionTab.Favorites -> BackToTopButton(favoriteGridState)
+                CourseSelectionTab.Select -> BackToTopButton(searchGridState)
+                CourseSelectionTab.Selected -> BackToTopButton(selectedGridState)
+                CourseSelectionTab.Credits -> BackToTopButton(infoState)
+                CourseSelectionTab.DropLogs -> BackToTopButton(logState)
+                CourseSelectionTab.Timetable -> Unit
+            }
+        }) { padding ->
         PomPullToRefreshBox(
             refreshing && state is CourseSelectionUiState.Success,
             viewModel::refresh,
@@ -528,14 +593,10 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
 
                 is CourseSelectionUiState.Success -> HorizontalPager(
                     pager,
-                    Modifier.fillMaxSize().padding(padding.withoutBottom()),
-                    userScrollEnabled = pager.settledPage != CourseSelectionTab.Timetable.ordinal,
+                    Modifier.fillMaxSize().padding(padding.withoutBottom()).graphicsLayer { alpha = tabAlpha.value },
                     verticalAlignment = Alignment.Top
                 ) { page ->
                     val tab = CourseSelectionTab.entries[page]
-                    val gridState = when (tab) {
-                        CourseSelectionTab.Select -> searchGridState; CourseSelectionTab.Selected -> selectedGridState; else -> favoriteGridState
-                    }
                     Column(Modifier.fillMaxSize()) {
                         if (tab == CourseSelectionTab.Timetable) {
                             CourseSelectionTimetableContent(
@@ -551,153 +612,199 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                 value,
                                 logState,
                                 padding.calculateBottomPadding(),
+                                query = logQuery,
                                 onRetry = viewModel::loadLogs
                             )
                         } else {
-                            val candidates =
-                                if (tab == CourseSelectionTab.Favorites) work.favorites.filter {
-                                    it.matches(favoriteQuery)
-                                }.map { it.course to CourseSelectCategory.valueOf(it.category) }
-                                else value.searchResults.filter {
-                                    value.category !in listOf(
-                                        CourseSelectCategory.Basic,
-                                        CourseSelectCategory.Optional
-                                    ) || query.isBlank() ||
-                                            it.name.contains(
-                                                query.trim(),
-                                                true
-                                            ) || it.teacher.contains(query.trim(), true)
-                                }.map { it to value.category }
-                            val records =
-                                (if (tab == CourseSelectionTab.Selected) value.overview.selectedCourses.filter {
-                                    it.matches(dropQuery)
-                                }.map { it.record() } else candidates.map { (course, category) ->
-                                    course.copy(
-                                        isSelected = work.selectionOverrides[course.id]
-                                            ?: (course.isSelected || course.id in work.selectedIds || work.submittedPreferences.containsKey(
-                                                "${course.courseId}:${course.id}"
-                                            ))
-                                    ).record(category, work.preferenceMode)
-                                }).map { record ->
-                                    record.copy(
-                                        detail = record.detail.copy(
-                                            action = if (work.expired) null else record.detail.action?.copy(
-                                                ownerKey = work.key
+                            val courseList: @Composable (CourseSelectionUiState.Success, LazyStaggeredGridState) -> Unit = { pageValue, gridState ->
+                                val candidates =
+                                    if (tab == CourseSelectionTab.Favorites) work.favorites.filter {
+                                        it.matches(favoriteQuery)
+                                    }.map { it.course to CourseSelectCategory.valueOf(it.category) }
+                                    else pageValue.searchResults.map { it to pageValue.category }
+                                val selectedCourses = if (tab == CourseSelectionTab.Selected) {
+                                    pageValue.overview.selectedCourses.filter { it.matches(selectedQuery) }
+                                } else null
+                                val records =
+                                    (selectedCourses?.map { it.record() } ?: candidates.map { (course, category) ->
+                                        course.copy(
+                                            isSelected = work.selectionOverrides[course.id]
+                                                ?: (course.isSelected || course.id in work.selectedIds || work.submittedPreferences.containsKey(
+                                                    "${course.courseId}:${course.id}"
+                                                ))
+                                        ).record(category, work.preferenceMode)
+                                    }).map { record ->
+                                        record.copy(
+                                            detail = record.detail.copy(
+                                                action = if (work.expired) null else record.detail.action?.copy(
+                                                    ownerKey = work.key
+                                                )
                                             )
                                         )
+                                    }
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                    if (tab == CourseSelectionTab.Select && (pageValue.query != query || records.isEmpty() && pageValue.isSearching)) LoadingContent()
+                                    else if (tab == CourseSelectionTab.Select && records.isEmpty() && pageValue.appendError) {
+                                        TextButton(onClick = { viewModel.search(query) }, modifier = Modifier.align(Alignment.Center)) {
+                                            Text(stringResource(Res.string.load_again))
+                                        }
+                                    }
+                                    else if (records.isEmpty() && !(tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty())) EmptyContent(
+                                        message = when {
+                                            tab == CourseSelectionTab.Selected -> if (selectedQuery.isBlank()) stringResource(
+                                                Res.string.no_registered_courses
+                                            ) else stringResource(Res.string.no_matching_registered_courses)
+
+                                            tab == CourseSelectionTab.Favorites -> if (favoriteQuery.isBlank()) stringResource(
+                                                Res.string.no_favorite_courses
+                                            ) else stringResource(Res.string.no_matching_favorite_courses)
+
+                                            else -> stringResource(Res.string.no_matching_courses)
+                                        }
                                     )
-                                }
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                if (records.isEmpty() && value.isSearching && tab == CourseSelectionTab.Select) LoadingContent()
-                                else if (records.isEmpty() && !(tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty())) EmptyContent(
-                                    message = when {
-                                        tab == CourseSelectionTab.Selected -> if (dropQuery.isBlank()) stringResource(
-                                            Res.string.no_registered_courses
-                                        ) else stringResource(Res.string.no_matching_registered_courses)
-
-                                        tab == CourseSelectionTab.Favorites -> if (favoriteQuery.isBlank()) stringResource(
-                                            Res.string.no_favorite_courses
-                                        ) else stringResource(Res.string.no_matching_favorite_courses)
-
-                                        else -> stringResource(Res.string.no_matching_courses)
-                                    }
-                                )
-                                else LazyVerticalGrid(
-                                    GridCells.Adaptive(
-                                        300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                                            1f
-                                        )
-                                    ),
-                                    Modifier.widthIn(max = 1100.dp).fillMaxSize(),
-                                    state = gridState,
-                                    contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = ToolbarContentSpacing,
-                                        bottom = 16.dp + padding.calculateBottomPadding()
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    if (tab == CourseSelectionTab.Favorites) item(span = {
-                                        GridItemSpan(
-                                            maxLineSpan
-                                        )
-                                    }) { FavoriteScopeHeader(workspace) }
-                                    itemsIndexed(
-                                        records,
-                                        key = { _, record -> record.id }) { index, record ->
-                                        val source =
-                                            if (tab == CourseSelectionTab.Selected) null else candidates[index]
-                                        SelectionCourseCard(
-                                            record,
-                                            index,
-                                            workspace,
-                                            enabled = !refreshing && !work.running,
-                                            favoriteSource = source,
-                                            selecting = isSelecting && batchEnabled,
-                                            canSelect = tab == CourseSelectionTab.Favorites && record.detail.action?.drop == false || tab == CourseSelectionTab.Selected && record.detail.action != null,
-                                            onStartSelection = {
-                                                record.detail.cartItem()?.let { beginSelection(it) }
-                                            },
-                                            onToggleSelection = {
-                                                record.detail.cartItem()
-                                                    ?.let { workspace.togglePending(it, drop) }
-                                            },
-                                            onDetail = { backStack.openAdaptiveStudyDetail(record.detail) },
-                                            onAction = {
-                                                performCourseAction(
-                                                    record.detail,
-                                                    workspace,
-                                                    backStack,
-                                                    feedbackScope,
-                                                    snackbar
-                                                )
-                                            })
-                                    }
-                                    if (tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty()) {
-                                        item(span = { GridItemSpan(maxLineSpan) }) {
-                                            Text(
-                                                stringResource(Res.string.favorite_history),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                    else LazyVerticalStaggeredGrid(
+                                        StaggeredGridCells.Adaptive(332.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                                        modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                                        state = gridState,
+                                        contentPadding = PaddingValues(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            top = ToolbarContentSpacing,
+                                            bottom = 16.dp + padding.calculateBottomPadding()
+                                        ),
+                                        verticalItemSpacing = 8.dp,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (tab == CourseSelectionTab.Favorites) item(span = StaggeredGridItemSpan.FullLine) { FavoriteScopeHeader(workspace) }
+                                        itemsIndexed(
+                                            records,
+                                            key = { _, record -> record.id }) { index, record ->
+                                            val source =
+                                                if (tab == CourseSelectionTab.Selected) null else candidates[index]
+                                            SelectionCourseCard(
+                                                record,
+                                                workspace,
+                                                enabled = !refreshing && !work.running,
+                                                course = source?.first,
+                                                selectedCourse = selectedCourses?.get(index),
+                                                selecting = isSelecting && batchEnabled,
+                                                canSelect = tab == CourseSelectionTab.Favorites && record.detail.action?.drop == false || tab == CourseSelectionTab.Selected && record.detail.action != null,
+                                                onStartSelection = {
+                                                    record.detail.cartItem()?.let { beginSelection(it) }
+                                                },
+                                                onToggleSelection = {
+                                                    record.detail.cartItem()
+                                                        ?.let { workspace.togglePending(it, drop) }
+                                                },
+                                                onDetail = {
+                                                    val favorite = source ?: work.favorites.firstOrNull {
+                                                        it.course.id == selectedCourses?.get(index)?.id
+                                                    }?.let { it.course to CourseSelectCategory.valueOf(it.category) }
+                                                    val target = favorite?.takeUnless { work.expired }?.let { (course, category) ->
+                                                        CourseFavoriteTarget(work.key, course, category)
+                                                    }
+                                                    backStack.openAdaptiveStudyDetail(record.detail, favoriteTarget = target)
+                                                },
+                                                onAction = {
+                                                    performCourseAction(
+                                                        record.detail,
+                                                        workspace,
+                                                        backStack,
+                                                        feedbackScope,
+                                                        snackbar,
+                                                        language,
+                                                    )
+                                                })
                                         }
-                                        items(
-                                            work.archived,
-                                            key = { "${it.scope.key}:${it.favorite.course.id}" }) {
-                                            ArchivedFavoriteCard(
-                                                it
-                                            )
-                                        }
-                                    }
-                                    if (tab == CourseSelectionTab.Select && value.hasMore) item(span = {
-                                        GridItemSpan(
-                                            maxLineSpan
-                                        )
-                                    }) {
-                                        if (value.appendError) TextButton(
-                                            onClick = {
-                                                viewModel.search(
-                                                    query,
-                                                    append = true
+                                        if (tab == CourseSelectionTab.Favorites && work.archived.isNotEmpty()) {
+                                            item(span = StaggeredGridItemSpan.FullLine) {
+                                                Text(
+                                                    stringResource(Res.string.favorite_history),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                            },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text(stringResource(Res.string.load_again)) }
-                                        else if (value.isSearching) Box(
-                                            Modifier.fillMaxWidth().padding(12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) { PomLoadingIndicator(size = InlineLoadingIndicatorSize) }
-                                        else Spacer(Modifier.height(1.dp))
+                                            }
+                                            items(
+                                                work.archived,
+                                                key = { "${it.scope.key}:${it.favorite.course.id}" }) {
+                                                ArchivedFavoriteCard(
+                                                    it
+                                                )
+                                            }
+                                        }
+                                        if (tab == CourseSelectionTab.Select && pageValue.hasMore) item(span = StaggeredGridItemSpan.FullLine) {
+                                            if (pageValue.appendError) TextButton(
+                                                onClick = {
+                                                    viewModel.search(
+                                                        query,
+                                                        append = true
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text(stringResource(Res.string.load_again)) }
+                                            else if (pageValue.isSearching) Box(
+                                                Modifier.fillMaxWidth().padding(12.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) { PomLoadingIndicator(size = InlineLoadingIndicatorSize) }
+                                            else Spacer(Modifier.height(1.dp))
+                                        }
                                     }
                                 }
+                            }
+                            if (tab == CourseSelectionTab.Select) {
+                                HorizontalPager(
+                                    state = categoryPager,
+                                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = categoryAlpha.value },
+                                    key = { CourseSelectCategory.entries[it].name },
+                                    verticalAlignment = Alignment.Top,
+                                ) { index ->
+                                    val category = CourseSelectCategory.entries[index]
+                                    val pageValue = viewModel.categoryPage(value, category)
+                                    if (pageValue == null) LoadingContent()
+                                    else courseList(pageValue, categoryGrids[index])
+                                }
+                            } else {
+                                courseList(value, if (tab == CourseSelectionTab.Selected) selectedGridState else favoriteGridState)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** 标签栏只补齐被裁掉的部分。自动居中的滚动动画会拦截连续点击的第二次按下。 */
+@Composable
+private fun CourseTabStrip(
+    count: Int,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 0.dp,
+    content: @Composable (Int, Boolean) -> Unit,
+) {
+    val state = rememberLazyListState()
+    val width by remember { derivedStateOf { state.layoutInfo.viewportSize.width } }
+    LaunchedEffect(selected, width) {
+        if (width == 0) return@LaunchedEffect
+        val layout = state.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == selected }
+        if (item == null) {
+            state.scrollToItem(selected)
+        } else {
+            val start = item.offset - layout.viewportStartOffset
+            val end = item.offset + item.size - layout.viewportEndOffset
+            if (start < 0) state.scrollBy(start.toFloat())
+            else if (end > 0) state.scrollBy(end.toFloat())
+        }
+    }
+    LazyRow(
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+        state = state,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+    ) {
+        items(count) { index -> content(index, selected == index) }
     }
 }
 
@@ -745,7 +852,7 @@ internal fun CourseInstructionsSheet(route: CourseInstructionsRoute) {
                             throw cancelled
                         } catch (failure: Exception) {
                             workspace.showError(
-                                failure.message ?: language.text(Res.string.otp_save_failed)
+                                language.academicError(failure, Res.string.otp_save_failed)
                             )
                         }
                     }
@@ -764,12 +871,17 @@ internal fun CourseInstructionsSheet(route: CourseInstructionsRoute) {
 }
 
 @Composable
+internal fun courseStatusText(status: String): String =
+    if (status.startsWith("余 ")) stringResource(Res.string.quota_remaining, status.removePrefix("余 "))
+    else studyLabel(status)
+
+@Composable
 private fun SelectionCourseCard(
     record: StudyRecord,
-    index: Int,
     workspace: CourseSelectionWorkspace,
     enabled: Boolean,
-    favoriteSource: Pair<SelectableCourse, CourseSelectCategory>?,
+    course: SelectableCourse?,
+    selectedCourse: SelectedCourse?,
     selecting: Boolean,
     canSelect: Boolean,
     onStartSelection: () -> Unit,
@@ -777,12 +889,10 @@ private fun SelectionCourseCard(
     onDetail: () -> Unit,
     onAction: () -> Unit
 ) {
-    val language = LocalAppLanguage.current
     val action = record.detail.action
-    val selected = LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.id
+    val selected = isStudyTwoPane() &&
+        LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.id
     val work by workspace.state.collectAsState()
-    val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
-    val snackbar = LocalSnackbarHostState.current
     val item = record.detail.cartItem()
     val queued =
         item?.let { c -> (if (action?.drop == true) work.pendingDrop else work.pendingSelect).any { it.id == c.id } } == true
@@ -797,98 +907,105 @@ private fun SelectionCourseCard(
         } else null,
         modifier = Modifier.semantics { if (selecting) this.selected = queued },
         selected = if (selecting) queued else selected
-    ) { pressed ->
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ExpressiveIconBadge(Icons.Rounded.School, index, pressed)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(courseNameText(record.title), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        record.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    ) { _ ->
+        val palette = MaterialTheme.colorScheme
+        val favorite = work.favorites.any { it.course.id == (course?.id ?: selectedCourse?.id) }
+        val classroom = course?.classroom ?: selectedCourse?.classroom
+        val room = classroom?.takeUnless { it.isBlank() || it == "&nbsp;" }?.let { classroomText(it) }
+        val status = record.value.takeIf { it.isNotBlank() }?.let { courseStatusText(it) }
+        val credits = course?.credits ?: selectedCourse?.credits
+        val teacher = course?.teacher ?: selectedCourse?.teacher.orEmpty()
+        val actions: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selecting) Checkbox(
                     checked = queued, onCheckedChange = if (canSelect) {
                         { onToggleSelection() }
                     } else null, enabled = canSelect && enabled)
-                else if (action != null && LocalDensity.current.fontScale <= 1.3f) {
-                    FilledTonalButton(
-                        onClick = onAction,
-                        enabled = enabled,
-                        colors = courseActionColors(action.drop),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            if (action.drop) stringResource(Res.string.drop_course) else if (work.preferenceMode) stringResource(
-                                Res.string.submit_preferences
-                            ) else stringResource(Res.string.select_course)
-                        )
-                    }
+                if (!selecting && action != null) FilledTonalButton(
+                    onClick = onAction,
+                    enabled = enabled,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                    colors = if (action.drop) ButtonDefaults.filledTonalButtonColors(
+                        containerColor = palette.errorContainer,
+                        contentColor = palette.onErrorContainer,
+                    ) else ButtonDefaults.filledTonalButtonColors(),
+                ) {
+                    Text(stringResource(when {
+                        action.drop -> Res.string.drop_course
+                        work.preferenceMode -> Res.string.submit_preferences
+                        else -> Res.string.select_course
+                    }))
                 }
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (record.supporting.isNotBlank()) Text(
-                        record.supporting,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (record.value.isNotBlank()) Text(
-                        record.value,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                if (!selecting) favoriteSource?.let { (course, category) ->
-                    IconToggleButton(
-                        checked = work.favorites.any { it.course.id == course.id },
-                        enabled = enabled,
-                        colors = IconButtonDefaults.iconToggleButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            checkedContentColor = MaterialTheme.colorScheme.tertiary
-                        ),
-                        onCheckedChange = {
-                            scope.launch {
-                                try {
-                                    workspace.toggleFavorite(course, category.name)
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    snackbar.showSnackbar(
-                                        failure.message ?: language.text(Res.string.favorite_failed)
-                                    )
-                                }
-                            }
-                        }) {
-                        Icon(
-                            if (work.favorites.any { it.course.id == course.id }) Icons.Rounded.Star else Icons.Outlined.StarBorder,
-                            stringResource(Res.string.favorite_course, course.name)
-                        )
+        }
+        val badges: @Composable () -> Unit = {
+            if (credits != null) CourseCreditBadge(credit(credits))
+            if (status != null) Text(
+                status, style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    action?.drop == true -> palette.tertiary
+                    action != null -> palette.primary
+                    else -> palette.onSurfaceVariant
+                },
+            )
+        }
+        val title = courseNameText(record.title)
+        val titleStyle = MaterialTheme.typography.titleMedium
+        val measurer = rememberTextMeasurer(cacheSize = 1)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            val scale = density.fontScale.coerceAtLeast(1f)
+            // 标题在按钮旁放不下时让它使用整行，底部让学分和操作并排。
+            val inset = if (favorite) 23.dp else 14.dp
+            val available = maxWidth - inset - 14.dp - 64.dp * scale
+            val wrapActions = !selecting && (maxWidth < 280.dp * scale ||
+                measurer.measure(title, titleStyle, softWrap = false).size.width > with(density) { available.roundToPx() })
+            if (favorite) Icon(
+                Icons.Rounded.Star, stringResource(Res.string.favorites),
+                Modifier.align(Alignment.TopStart)
+                    .background(palette.tertiary, RoundedCornerShape(bottomEnd = 10.dp))
+                    .padding(start = 5.dp, top = 4.dp, end = 3.dp, bottom = 2.dp)
+                    .size(12.dp),
+                tint = palette.onTertiary,
+            )
+            Column(Modifier.padding(start = inset, end = 10.dp, top = 6.dp, bottom = 6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(title, style = titleStyle)
+                            if (!wrapActions) badges()
+                        }
+                        val time = record.supporting
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val metadata = MaterialTheme.typography.bodyMedium
+                            if (teacher.isNotBlank()) Text(teacher, style = metadata, color = palette.onSurfaceVariant)
+                            if (time.isNotBlank()) Text(time, style = metadata, color = palette.onSurfaceVariant)
+                            if (room != null) Text(room, style = metadata, color = palette.onSurfaceVariant)
+                        }
                     }
+                    if (!wrapActions) actions()
                 }
-            }
-            if (!selecting && action != null && LocalDensity.current.fontScale > 1.3f) FilledTonalButton(
-                onClick = onAction,
-                enabled = enabled,
-                colors = courseActionColors(action.drop)
-            ) {
-                Text(
-                    if (action.drop) stringResource(Res.string.drop_course) else if (work.preferenceMode) stringResource(
-                        Res.string.submit_preferences
-                    ) else stringResource(Res.string.select_course)
-                )
+                course?.conflictDescription?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error)
+                }
+                if (wrapActions) Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) { badges() }
+                    actions()
+                }
             }
         }
     }
@@ -909,11 +1026,15 @@ internal fun SelectableCourse.record(
 ): StudyRecord {
     val key = "select:$id"
     val status = when {
-        isSelected -> if (preferenceMode) "已提交志愿" else "已选"; !isOpenForSelection -> "暂未开放"; remaining <= 0 -> "名额已满"; else -> "余 $remaining / $capacity"
+        isSelected -> if (preferenceMode) "已提交志愿" else "已选"
+        isDeleted -> "暂未开放"
+        remaining <= 0 -> "名额已满"
+        else -> "余 $remaining / $capacity"
     }
     return StudyRecord(
         key, name, "$teacher · ${credit(credits)} 学分", schedule,
-        value = status, detail = StudyDetailRoute(
+        value = if (isSelected && !preferenceMode) "" else status,
+        detail = StudyDetailRoute(
             key, name, "$teacher · ${credit(credits)} 学分",
             listOf(
                 StudySection(
@@ -928,6 +1049,7 @@ internal fun SelectableCourse.record(
                     )
                 ), StudySection(
                     "课程信息", fields(
+                        "教师" to teacher, "学分" to credit(credits),
                         "课程编号" to courseId,
                         "课程分类" to category.rawLabel,
                         "开课学院" to department,
@@ -936,7 +1058,8 @@ internal fun SelectableCourse.record(
                     )
                 )
             ),
-            action = if (isSelected || (isOpenForSelection && !isDeleted && (preferenceMode || remaining > 0))) StudyAction(
+            // sfkfxk 的含义随轮次可能不同。它和余量都不作为提交条件，最终以教务系统响应为准。
+            action = if (isSelected || !isDeleted) StudyAction(
                 id,
                 name,
                 category.name,
@@ -962,9 +1085,10 @@ internal fun SelectedCourse.record(): StudyRecord {
                 StudySection(
                     "已选课程",
                     fields(
+                        "教师" to teacher, "学分" to credit(credits),
                         "课程编号" to courseId,
                         "上课时间" to timeString,
-                        "教室" to classroom,
+                        "教室" to classroom?.takeUnless { it == "&nbsp;" },
                         "课程属性" to attribute
                     )
                 )
@@ -1005,96 +1129,51 @@ internal fun CourseOperationDialog(route: CourseOperationRoute) {
             )
         )
     }
-    AlertDialog(
-        onDismissRequest = { if (!work.running) backStack.removeLastOrNull() },
-        properties = DialogProperties(
-            dismissOnBackPress = !work.running,
-            dismissOnClickOutside = !work.running
-        ),
-        title = {
-            Text(
-                if (items.size > 1) stringResource(
-                    Res.string.confirm_drop_multiple_courses,
-                    items.size
-                ) else stringResource(Res.string.confirm_drop_course)
+    CourseRemovalDialog(
+        title = if (items.size > 1) stringResource(Res.string.confirm_drop_multiple_courses, items.size)
+            else stringResource(Res.string.confirm_drop_course),
+        message = stringResource(Res.string.drop_courses_warning),
+        confirmLabel = if (work.running) stringResource(Res.string.dropping_courses, work.completed, work.total)
+            else stringResource(Res.string.confirm_drop_course),
+        dismissLabel = stringResource(Res.string.keep_courses),
+        busy = work.running,
+        enabled = work.key.isNotEmpty(),
+        error = error,
+        onDismiss = { if (backStack.lastOrNull() == route) backStack.removeLastOrNull() },
+        onConfirm = {
+            error = null
+            scope.launch {
+                try {
+                    val report =
+                        workspace.submit(items, true, route.ownerKey.ifEmpty { work.key })
+                            ?: return@launch
+                    if (report.successCount > 0) {
+                        backStack.finishCourseOperation()
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.showSnackbar(report.summaryText(language))
+                    } else {
+                        error = report.results.map {
+                            language.text(Res.string.course_result_line, it.item.name, it.resultText(language))
+                        }.joinToString("\n")
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = language.academicError(failure, Res.string.drop_courses_failed)
+                }
+            }
+        },
+    ) {
+        items.forEach { item ->
+            val fields = item.detail.sections.flatMap { it.fields }
+            val room = fields.firstOrNull { it.label == "教室" }?.value?.takeUnless { it == "&nbsp;" }
+            CourseRemovalCard(
+                name = courseNameText(item.name),
+                schedule = fields.firstOrNull { it.label == "上课时间" }?.value,
+                teacher = if (item.detail.action == null) item.detail.summary else item.teacher,
+                room = room?.let { classroomText(it) },
+                credits = item.detail.action?.let { credit(item.credits) },
             )
-        },
-        text = {
-            Column(
-                Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    stringResource(Res.string.drop_courses_warning),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                items.forEach { item ->
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                courseNameText(item.name),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            if (item.detail.summary.isNotBlank()) Text(
-                                item.detail.summary,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (work.running) Text(
-                    stringResource(
-                        Res.string.dropping_courses,
-                        work.completed,
-                        work.total
-                    ), style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                ),
-                enabled = !work.running && work.key.isNotEmpty(), onClick = {
-                    error = null
-                    scope.launch {
-                        try {
-                            val report =
-                                workspace.submit(items, true, route.ownerKey.ifEmpty { work.key })
-                                    ?: return@launch
-                            if (report.successCount > 0) {
-                                backStack.finishCourseOperation()
-                                snackbar.currentSnackbarData?.dismiss()
-                                snackbar.showSnackbar(report.message)
-                            } else error =
-                                report.results.joinToString("\n") { "${it.item.name}：${it.message}" }
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            throw cancelled
-                        } catch (failure: Exception) {
-                            error = failure.message ?: language.text(Res.string.drop_courses_failed)
-                        }
-                    }
-                }) {
-                if (work.running) {
-                    PomLoadingIndicator(size = InlineLoadingIndicatorSize); Spacer(Modifier.width(8.dp))
-                }
-                Text(if (work.running) stringResource(Res.string.processing) else stringResource(Res.string.confirm_drop_course))
-            }
-        }, dismissButton = {
-            TextButton(onClick = { backStack.removeLastOrNull() }, enabled = !work.running) {
-                Text(
-                    stringResource(Res.string.keep_courses)
-                )
-            }
-        })
+        }
+    }
 }

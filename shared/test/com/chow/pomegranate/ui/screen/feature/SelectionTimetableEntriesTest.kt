@@ -1,6 +1,9 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import com.chow.pomegranate.service.academic.affairs.model.SelectedCourse
+import com.chow.pomegranate.ui.component.AdaptiveStudyDetailRoute
+import com.chow.pomegranate.ui.component.StudyDetailRoute
+import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class SelectionTimetableEntriesTest {
@@ -43,5 +46,33 @@ class SelectionTimetableEntriesTest {
             selectionTimetableEntries("程序设计实践（2-18周）\nA301", listOf(short, long)).single()
         assertEquals(long, entry.course)
         assertEquals("程序设计实践", entry.title)
+    }
+
+    @Test
+    fun overlappingClassesShareOneDestinationWithIndependentActions() {
+        val classes = listOf(course("1", "高数"), course("2", "物理"))
+        val entries = selectionTimetableEntries("高数\n物理", classes)
+        val details = entries.mapIndexed { index, entry ->
+            entry.selectionDetail("selected-table:$index", "星期一", "课程安排", "round")
+        }
+        val destination = AdaptiveStudyDetailRoute(details.first(), details.drop(1))
+        val restored = Json.decodeFromString<AdaptiveStudyDetailRoute>(Json.encodeToString(destination))
+        assertEquals(destination, restored)
+        assertEquals("1", restored.detail.action?.id)
+        assertEquals("2", restored.alternatives.single().action?.id)
+        assertEquals("round", restored.alternatives.single().action?.ownerKey)
+        assertTrue(restored.detail.isSelectionCourse)
+        assertNull(entries.first().selectionDetail("fallback", "", "", null).action)
+    }
+
+    @Test
+    fun unknownCoursesRemainReadOnlyAndOtherDetailsKeepTheirPresentation() {
+        val entry = SelectionTimetableEntry("研讨课\nA301", null)
+        val detail = entry.selectionDetail("selected-table:1", "星期一", "课程安排", "round")
+        assertTrue(detail.isSelectionCourse)
+        assertTrue(detail.sections.single().fields.single().classroomSchedule)
+        assertNull(detail.action)
+        assertFalse(StudyDetailRoute("plan:1", "高数").isSelectionCourse)
+        assertFalse(StudyDetailRoute("extracurricular:1", "活动").isSelectionCourse)
     }
 }

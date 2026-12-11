@@ -649,7 +649,7 @@
     <string name="downloading_update">正在下载更新</string>
     <string name="drop_course_count">退课（%1$s）</string>
     <string name="drop_courses_failed">退课失败，请重试。</string>
-    <string name="drop_courses_warning">退课后名额会释放，可能无法重新选回。请确认后再退课。</string>
+    <string name="drop_courses_warning">退课后名额将释放，可能无法重新选回。</string>
     <string name="drop_selected_courses">退选选中课程</string>
     <string name="drop_type">退课类型</string>
     <string name="dropped_at">退课时间</string>
@@ -1092,4 +1092,21 @@
     <string name="exam_days_hours">%1$d天%2$d小时</string>
     <string name="exam_hours_minutes">%1$d小时%2$d分钟</string>
     <string name="academic_alert_invalid_page">教务系统返回的预警页码有误。</string>
+    <string name="course_favorites_reopen">账号已切换，请重新打开收藏。</string>
+    <string name="course_list_reload">请先重新加载选课列表。</string>
+    <string name="course_detail_reopen">账号或轮次已变化，请重新打开课程详情。</string>
+    <string name="course_round_changed">账号或选课轮次已变化，请重新加载。</string>
+    <string name="course_round_ended">本轮选课已结束，不能使用旧教学班继续操作。</string>
+    <string name="course_submission_skipped">账号或轮次已切换，未提交本课程。</string>
+    <string name="course_request_failed">请求失败，请刷新后重试。</string>
+    <string name="course_submission_ok">提交成功</string>
+    <string name="course_submission_failed">提交失败</string>
+    <string name="course_submission_retry">提交失败，请重试。</string>
+    <string name="course_priority_limit">%1$s 最多可填报三个教学班志愿。</string>
+    <string name="course_priority_missing">请为每个教学班设置第一、第二或第三志愿。</string>
+    <string name="course_priority_duplicate">%1$s 的志愿顺序重复，请调整。</string>
+    <string name="course_selection_result">选课成功 %1$d 门，失败 %2$d 门</string>
+    <string name="course_drop_result">退课成功 %1$d 门，失败 %2$d 门</string>
+    <string name="course_preference_result">志愿提交成功 %1$d 门，失败 %2$d 门</string>
+    <string name="course_result_line">%1$s：%2$s</string>
 </resources>

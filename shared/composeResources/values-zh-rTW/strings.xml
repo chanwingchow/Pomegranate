@@ -606,7 +606,7 @@
     <string name="downloading_update">正在下載更新</string>
     <string name="drop_course_count">退課（%1$s）</string>
     <string name="drop_courses_failed">退課失敗，請重試。</string>
-    <string name="drop_courses_warning">退課後名額會釋放，可能無法重新選回。請確認後再退課。</string>
+    <string name="drop_courses_warning">退課後名額將釋出，可能無法重新選回。</string>
     <string name="drop_selected_courses">退選選中課程</string>
     <string name="drop_type">退課型別</string>
     <string name="dropped_at">退課時間</string>
@@ -1049,4 +1049,21 @@
     <string name="exam_days_hours">%1$d天%2$d小時</string>
     <string name="exam_hours_minutes">%1$d小時%2$d分鐘</string>
     <string name="academic_alert_invalid_page">教務系統傳回的預警頁碼有誤。</string>
+    <string name="course_favorites_reopen">帳號已切換，請重新開啟收藏。</string>
+    <string name="course_list_reload">請先重新載入選課清單。</string>
+    <string name="course_detail_reopen">帳號或輪次已變更，請重新開啟課程詳情。</string>
+    <string name="course_round_changed">帳號或選課輪次已變更，請重新載入。</string>
+    <string name="course_round_ended">本輪選課已結束，無法繼續操作先前的教學班。</string>
+    <string name="course_submission_skipped">帳號或輪次已切換，未提交此課程。</string>
+    <string name="course_request_failed">請求失敗，請重新整理後再試一次。</string>
+    <string name="course_submission_ok">提交成功</string>
+    <string name="course_submission_failed">提交失敗</string>
+    <string name="course_submission_retry">提交失敗，請再試一次。</string>
+    <string name="course_priority_limit">%1$s 最多可填報三個教學班志願。</string>
+    <string name="course_priority_missing">請為每個教學班設定第一、第二或第三志願。</string>
+    <string name="course_priority_duplicate">%1$s 的志願順序重複，請調整。</string>
+    <string name="course_selection_result">選課成功 %1$d 門，失敗 %2$d 門</string>
+    <string name="course_drop_result">退課成功 %1$d 門，失敗 %2$d 門</string>
+    <string name="course_preference_result">志願提交成功 %1$d 門，失敗 %2$d 門</string>
+    <string name="course_result_line">%1$s：%2$s</string>
 </resources>

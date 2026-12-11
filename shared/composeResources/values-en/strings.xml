@@ -606,7 +606,7 @@
     <string name="downloading_update">Downloading update</string>
     <string name="drop_course_count">Drop (%1$s)</string>
     <string name="drop_courses_failed">Couldn’t drop the courses. Try again.</string>
-    <string name="drop_courses_warning">Dropping these courses releases their seats. You might not be able to register again.</string>
+    <string name="drop_courses_warning">Dropping a course frees your seat. You may not be able to enroll again.</string>
     <string name="drop_selected_courses">Drop selected courses</string>
     <string name="drop_type">Drop type</string>
     <string name="dropped_at">Dropped at</string>
@@ -1049,4 +1049,21 @@
     <string name="exam_days_hours">%1$dd %2$dh</string>
     <string name="exam_hours_minutes">%1$dh %2$d min</string>
     <string name="academic_alert_invalid_page">The academic system returned an invalid page of alerts.</string>
+    <string name="course_favorites_reopen">Your account has changed. Reopen your favorites.</string>
+    <string name="course_list_reload">Reload the course list first.</string>
+    <string name="course_detail_reopen">Your account or registration round has changed. Reopen the course details.</string>
+    <string name="course_round_changed">Your account or registration round has changed. Reload the course list.</string>
+    <string name="course_round_ended">This registration round has ended. You can no longer make changes to these classes.</string>
+    <string name="course_submission_skipped">This course was not submitted because the account or registration round changed.</string>
+    <string name="course_request_failed">The request failed. Refresh and try again.</string>
+    <string name="course_submission_ok">Submitted</string>
+    <string name="course_submission_failed">Submission failed</string>
+    <string name="course_submission_retry">Submission failed. Try again.</string>
+    <string name="course_priority_limit">You can rank up to three classes for %1$s.</string>
+    <string name="course_priority_missing">Rank each class as your first, second or third choice.</string>
+    <string name="course_priority_duplicate">Assign a different rank to each class for %1$s.</string>
+    <string name="course_selection_result">Registration · %1$d succeeded, %2$d failed</string>
+    <string name="course_drop_result">Course drops · %1$d succeeded, %2$d failed</string>
+    <string name="course_preference_result">Preferences · %1$d succeeded, %2$d failed</string>
+    <string name="course_result_line">%1$s — %2$s</string>
 </resources>

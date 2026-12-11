@@ -3,6 +3,7 @@ package com.chow.pomegranate.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.chow.pomegranate.data.local.AppDatabase
+import com.chow.pomegranate.i18n.AppLanguage
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.*
@@ -17,6 +18,27 @@ import kotlin.io.path.deleteIfExists
 import kotlin.test.*
 
 class CourseSelectionWorkspaceTest {
+    @Test
+    fun restoredCourseDetailCannotChangeFavoritesForAnotherAccount() = runBlocking {
+        workspaceFixture { f ->
+            val choice = f.available.first()
+            val category = CourseSelectCategory.General
+            val route = AdaptiveStudyDetailRoute(
+                choice.record(category).detail,
+                favoriteTarget = CourseFavoriteTarget(f.workspace.state.value.key, choice, category),
+            )
+            val restored = Json.decodeFromString<AdaptiveStudyDetailRoute>(Json.encodeToString(route))
+            assertEquals(route, restored)
+            val target = assertNotNull(restored.favoriteTarget)
+            f.session.userId.value = "other"
+            f.workspace.activate(f.overview)
+            assertFailsWith<IllegalStateException> {
+                f.workspace.toggleFavorite(target.course, target.category.name, target.ownerKey)
+            }
+            assertTrue(f.workspace.state.value.favorites.isEmpty())
+        }
+    }
+
     @Test
     fun favoritesPersistAndStayIsolatedByAccountModeAndRound() = runBlocking {
         workspaceFixture { f ->
@@ -59,10 +81,42 @@ class CourseSelectionWorkspaceTest {
             assertEquals(2, f.selectCalls.size)
             assertEquals(listOf(second.id), f.workspace.state.value.pendingSelect.map { it.id })
             assertEquals("名额已满", report.results.last().message)
+            assertEquals("名额已满", report.results.last().resultText(AppLanguage.English))
+            assertEquals("选课成功 1 门，失败 1 门", report.summaryText(AppLanguage.SimplifiedChinese))
+            assertEquals("選課成功 1 門，失敗 1 門", report.summaryText(AppLanguage.TraditionalChinese))
+            assertEquals("Registration · 1 succeeded, 1 failed", report.summaryText(AppLanguage.English))
+            val missingReply = CourseItemResult(first, false)
+            assertEquals("Submission failed", missingReply.resultText(AppLanguage.English))
             fail = false
             f.workspace.submit(f.workspace.state.value.pendingSelect, false)
             assertTrue(f.workspace.state.value.pendingSelect.isEmpty())
             assertEquals(listOf(first.id, second.id, second.id), f.selectCalls.map { it.first })
+        }
+    }
+
+    @Test
+    fun availabilityFlagDoesNotChooseSubmissionModeOrHideServerRejection() = runBlocking {
+        workspaceFixture { f ->
+            val course = f.available.first().copy(isOpenForSelection = false)
+            val category = CourseSelectCategory.General
+            f.select = { _, _, priority -> CourseOperateResult(priority != null, if (priority == null) "本轮不接受选课" else "成功") }
+            val single = assertNotNull(f.workspace.submit(listOf(f.item(course)), drop = false))
+            assertFalse(single.preference)
+            assertEquals(0, single.successCount)
+            assertEquals("本轮不接受选课", single.results.single().message)
+            assertNull(f.selectCalls.single().third)
+            assertFalse(course.id in f.workspace.state.value.selectedIds)
+
+            f.workspace.toggleFavorite(course, category.name)
+            f.workspace.setPreferenceMode(true)
+            val favorite = f.workspace.state.value.favorites.single()
+            f.workspace.togglePending(f.item(favorite.course), drop = false)
+            f.workspace.setPriority(course.id, 2)
+            val batch = assertNotNull(f.workspace.submit(f.workspace.state.value.pendingSelect, drop = false))
+            assertTrue(batch.preference)
+            assertEquals(1, batch.successCount)
+            assertEquals(Triple(course.id, category, CourseSelectPriority.Second), f.selectCalls.last())
+            assertFalse(course.id in f.workspace.state.value.selectedIds)
         }
     }
 

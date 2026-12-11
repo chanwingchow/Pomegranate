@@ -2,43 +2,43 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.all_conditions
-import com.chow.pomegranate.any_period
-import com.chow.pomegranate.any_weekday
 import com.chow.pomegranate.apply_filters
 import com.chow.pomegranate.campus
 import com.chow.pomegranate.campus_canton
 import com.chow.pomegranate.campus_foshan
-import com.chow.pomegranate.class_day
 import com.chow.pomegranate.class_period
-import com.chow.pomegranate.class_period_filter
-import com.chow.pomegranate.course_kind
+import com.chow.pomegranate.clear_search
 import com.chow.pomegranate.course_name_or_instructor_only
 import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.filter_courses
-import com.chow.pomegranate.instructor_or_course
 import com.chow.pomegranate.instructor_or_course_hint
 import com.chow.pomegranate.no_conflict
 import com.chow.pomegranate.no_filter
 import com.chow.pomegranate.only_conflict_free_courses
 import com.chow.pomegranate.only_courses_with_seats
+import com.chow.pomegranate.periods
 import com.chow.pomegranate.repository.CourseSearchFilters
 import com.chow.pomegranate.reset
 import com.chow.pomegranate.search_name_or_instructor
@@ -48,6 +48,7 @@ import com.chow.pomegranate.service.academic.affairs.model.Section
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.PomTextField
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.weekday
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -55,8 +56,12 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable
 data class CourseFiltersRoute(
     val category: CourseSelectCategory,
-    val filters: CourseSearchFilters
+    val filters: CourseSearchFilters,
+    val preferenceMode: Boolean = false,
 ) : NavKey
+
+internal val CourseSelectCategory.supportsCourseFilters: Boolean
+    get() = this != CourseSelectCategory.Basic && this != CourseSelectCategory.Optional
 
 data class CourseFilterSelection(
     val category: CourseSelectCategory,
@@ -66,7 +71,7 @@ data class CourseFilterSelection(
 @Composable
 internal fun CourseSearchFilters.summary(category: CourseSelectCategory): String {
     val weekdayLabels = stringArrayResource(Res.array.days_of_week)
-    if (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional) return stringResource(
+    if (!category.supportsCourseFilters) return stringResource(
         Res.string.search_name_or_instructor
     )
     return buildList {
@@ -83,145 +88,159 @@ internal fun CourseSearchFilters.summary(category: CourseSelectCategory): String
 internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
     val backStack = LocalBackStack.current
     val results = LocalResultEventBus.current
-    var categoryName by rememberSaveable { mutableStateOf(route.category.name) }
+    if (!route.category.supportsCourseFilters) {
+        Text(
+            stringResource(Res.string.course_name_or_instructor_only),
+            Modifier.padding(24.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
     var teacher by rememberSaveable { mutableStateOf(route.filters.teacher) }
     var weekday by rememberSaveable { mutableStateOf(route.filters.weekday) }
     var sectionName by rememberSaveable { mutableStateOf(route.filters.section?.name) }
     var campusName by rememberSaveable { mutableStateOf(route.filters.campus?.name) }
-    var full by rememberSaveable { mutableStateOf(route.filters.filterFull) }
+    var full by rememberSaveable { mutableStateOf(route.filters.filterFull && !route.preferenceMode) }
     var conflicts by rememberSaveable { mutableStateOf(route.filters.filterConflicts) }
-    val category = CourseSelectCategory.valueOf(categoryName)
-    val weekdayLabels = stringArrayResource(Res.array.days_of_week)
-    val extended =
-        category != CourseSelectCategory.Basic && category != CourseSelectCategory.Optional
-    Column(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
-        Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text(
-                stringResource(Res.string.filter_courses),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(Res.string.course_kind),
-                    style = MaterialTheme.typography.labelLarge
+    val days = stringArrayResource(Res.array.days_of_week)
+    val shortDays = stringArrayResource(Res.array.days_of_week_abbr)
+    val periods = Section.entries.map { stringResource(Res.string.class_period, it) }
+    val any = stringResource(Res.string.no_filter)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
+        val inset = if (maxWidth < 360.dp) 16.dp else 24.dp
+        val width = maxWidth - inset * 2
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(horizontal = inset).padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(Res.string.filter_courses), style = MaterialTheme.typography.titleLarge)
+                PomTextField(
+                    teacher, { teacher = it }, Modifier.fillMaxWidth(),
+                    placeholder = stringResource(Res.string.instructor_or_course_hint),
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = if (teacher.isEmpty()) null else ({
+                        IconButton(onClick = { teacher = "" }) {
+                            Icon(Icons.Rounded.Clear, stringResource(Res.string.clear_search))
+                        }
+                    }),
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    CourseSelectCategory.entries.forEach { item ->
-                        FilterChip(
-                            category == item,
-                            onClick = { categoryName = item.name },
-                            label = { Text(stringResource(item.label)) })
+                if (route.category == CourseSelectCategory.General) {
+                    val campuses = listOf(null, Campus.Canton, Campus.Foshan)
+                    CourseFilterOptions(
+                        label = stringResource(Res.string.campus),
+                        options = listOf(any, stringResource(Res.string.campus_canton), stringResource(Res.string.campus_foshan)),
+                        selected = campuses.indexOfFirst { it?.name == campusName },
+                        columns = if (width >= 244.dp * scale) 3 else 1,
+                    ) { campusName = campuses[it]?.name }
+                }
+                CourseFilterOptions(
+                    label = stringResource(Res.string.weekday),
+                    options = shortDays,
+                    descriptions = days,
+                    selected = weekday?.minus(1),
+                    columns = if (width >= 328.dp * scale) 7 else 4,
+                    round = true,
+                ) { index -> weekday = (index + 1).takeUnless { it == weekday } }
+                CourseFilterOptions(
+                    label = stringResource(Res.string.periods),
+                    options = periods,
+                    selected = sectionName?.let { Section.valueOf(it).ordinal },
+                    columns = if (width >= 238.dp * scale) 3 else 2,
+                ) { index -> sectionName = Section.entries[index].name.takeUnless { it == sectionName } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!route.preferenceMode) CourseFilterToggle(stringResource(Res.string.only_courses_with_seats), full) {
+                        full = !full
+                    }
+                    CourseFilterToggle(stringResource(Res.string.only_conflict_free_courses), conflicts) {
+                        conflicts = !conflicts
                     }
                 }
             }
-            if (extended) {
-                PomTextField(
-                    teacher,
-                    { teacher = it },
-                    Modifier.fillMaxWidth(),
-                    label = stringResource(Res.string.instructor_or_course),
-                    placeholder = stringResource(Res.string.instructor_or_course_hint)
-                )
-                // FlowRow 会在大字体和窄屏自动换行，选择器没有固定高度。
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FilterChoice(
-                        stringResource(Res.string.class_day),
-                        weekday?.let { weekdayLabels[it - 1] }
-                            ?: stringResource(Res.string.any_weekday),
-                        listOf(stringResource(Res.string.any_weekday)) + weekdayLabels,
-                        onSelect = { weekday = it.takeIf { it > 0 } })
-                    FilterChoice(
-                        stringResource(Res.string.class_period_filter),
-                        sectionName?.let {
-                            stringResource(
-                                Res.string.class_period,
-                                Section.valueOf(it)
-                            )
-                        } ?: stringResource(Res.string.any_period),
-                        listOf(stringResource(Res.string.any_period)) + Section.entries.map {
-                            stringResource(
-                                Res.string.class_period,
-                                it
-                            )
-                        },
-                        onSelect = { sectionName = Section.entries.getOrNull(it - 1)?.name })
-                }
-                if (category == CourseSelectCategory.General) Column(
-                    verticalArrangement = Arrangement.spacedBy(
-                        8.dp
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(onClick = {
+                    val defaults = CourseSearchFilters()
+                    teacher = defaults.teacher
+                    weekday = null
+                    sectionName = null
+                    campusName = null
+                    full = defaults.filterFull
+                    conflicts = defaults.filterConflicts
+                }) { Text(stringResource(Res.string.reset)) }
+                Button(onClick = {
+                    val filters = CourseSearchFilters(
+                        teacher.trim(), weekday, sectionName?.let(Section::valueOf),
+                        campusName?.let(Campus::valueOf), full, conflicts,
                     )
-                ) {
-                    Text(
-                        stringResource(Res.string.campus),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(null, Campus.Canton, Campus.Foshan).forEach { campus ->
-                            FilterChip(
-                                campusName == campus?.name, onClick = { campusName = campus?.name },
-                                label = {
-                                    Text(
-                                        when (campus) {
-                                            Campus.Canton -> stringResource(Res.string.campus_canton); Campus.Foshan -> stringResource(
-                                            Res.string.campus_foshan
-                                        ); null -> stringResource(Res.string.no_filter)
-                                        }
-                                    )
-                                })
+                    results.sendResult(CourseFilterSelection(route.category, filters))
+                    backStack.removeLastOrNull()
+                }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CourseFilterOptions(
+    label: String,
+    options: List<String>,
+    selected: Int?,
+    columns: Int,
+    descriptions: List<String> = options,
+    round: Boolean = false,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (selected == null) Text(
+                stringResource(Res.string.no_filter),
+                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+            )
+        }
+        options.indices.chunked(columns).forEach { indices ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                indices.forEach { index ->
+                    val active = selected == index
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Surface(
+                            selected = active, onClick = { onSelect(index) },
+                            shape = if (round) CircleShape else MaterialTheme.shapes.medium,
+                            color = if (active) colors.primary else colors.surfaceContainerHigh,
+                            contentColor = if (active) colors.onPrimary else colors.onSurface,
+                            modifier = (if (round) Modifier.widthIn(max = 48.dp) else Modifier.fillMaxWidth())
+                                .semantics { contentDescription = descriptions[index] },
+                        ) {
+                            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                                Text(options[index], style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                            }
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterSwitch(stringResource(Res.string.only_courses_with_seats), full) {
-                        full = !full
-                    }
-                    FilterSwitch(
-                        stringResource(Res.string.only_conflict_free_courses),
-                        conflicts
-                    ) { conflicts = !conflicts }
-                }
-            } else Text(
-                stringResource(Res.string.course_name_or_instructor_only),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = {
-                categoryName = CourseSelectCategory.General.name
-                teacher = ""; weekday = null; sectionName = null; campusName = null; full =
-                true; conflicts = true
-            }) { Text(stringResource(Res.string.reset)) }
-            Button(onClick = {
-                val filters = CourseSearchFilters(
-                    teacher,
-                    weekday,
-                    sectionName?.let(Section::valueOf),
-                    campusName?.let(Campus::valueOf),
-                    full,
-                    conflicts
-                )
-                    .forCategory(category)
-                results.sendResult(CourseFilterSelection(category, filters))
-                backStack.removeLastOrNull()
-            }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
+                if (indices.size < columns) Spacer(Modifier.weight((columns - indices.size).toFloat()))
+            }
         }
     }
+}
+
+@Composable
+private fun CourseFilterToggle(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = if (selected) ({
+            Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize))
+        }) else null,
+    )
 }
 
 @Composable
@@ -245,27 +264,6 @@ internal fun FilterChoice(
                         onClick = { expanded = false; onSelect(index) })
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun FilterSwitch(label: String, checked: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.semantics {
-            role = Role.Switch; toggleableState = ToggleableState(checked)
-        },
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked, onCheckedChange = null)
         }
     }
 }

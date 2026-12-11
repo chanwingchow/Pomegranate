@@ -22,7 +22,10 @@ import com.chow.pomegranate.clear_expired_failed
 import com.chow.pomegranate.course_and_credits
 import com.chow.pomegranate.course_count
 import com.chow.pomegranate.course_count_and_credits
+import com.chow.pomegranate.course_detail_reopen
 import com.chow.pomegranate.course_preference_hint
+import com.chow.pomegranate.course_result_line
+import com.chow.pomegranate.course_submission_retry
 import com.chow.pomegranate.courses_to_drop
 import com.chow.pomegranate.different_registration_round
 import com.chow.pomegranate.drop_course
@@ -30,7 +33,9 @@ import com.chow.pomegranate.drop_course_count
 import com.chow.pomegranate.expired
 import com.chow.pomegranate.expired_favorites_removed
 import com.chow.pomegranate.favorite_history_read_only
+import com.chow.pomegranate.i18n.AppLanguage
 import com.chow.pomegranate.i18n.LocalAppLanguage
+import com.chow.pomegranate.i18n.academicError
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.preference_rank
 import com.chow.pomegranate.read_only_course_summary
@@ -82,13 +87,20 @@ internal fun MutableList<NavKey>.finishCourseOperation() {
     if (lastOrNull().studyDetailRoute() != null) removeAt(lastIndex)
 }
 
+internal suspend fun CourseBatchReport.summaryText(language: AppLanguage) =
+    language.text(summary, successCount, failureCount)
+
+internal suspend fun CourseItemResult.resultText(language: AppLanguage) =
+    message ?: language.text(fallback)
+
 internal fun performCourseAction(
     detail: StudyDetailRoute, workspace: CourseSelectionWorkspace, backStack: MutableList<NavKey>,
-    scope: CoroutineScope, snackbar: SnackbarHostState
+    scope: CoroutineScope, snackbar: SnackbarHostState,
+    language: AppLanguage,
 ) {
     val item = detail.cartItem() ?: return
     if (detail.action?.ownerKey != workspace.state.value.key || workspace.state.value.key.isEmpty()) {
-        scope.launch { snackbar.showSnackbar("账号或轮次已变化，请重新打开课程详情。") }
+        scope.launch { snackbar.showSnackbar(language.text(Res.string.course_detail_reopen)) }
         return
     }
     if (detail.action.drop) backStack.add(
@@ -106,14 +118,16 @@ internal fun performCourseAction(
             if (report.successCount > 0 && backStack.lastOrNull()
                     .studyDetailRoute()?.id == detail.id
             ) backStack.removeLastOrNull()
-            if (report.successCount == 0) workspace.showError(report.results.firstOrNull()?.message)
+            val failure = report.results.singleOrNull()?.takeUnless { it.success }?.resultText(language)
+            if (failure != null) workspace.showError(failure)
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(report.message)
+            snackbar.showSnackbar(failure ?: report.summaryText(language))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            workspace.showError(error.message ?: "提交失败，请重试。")
-            snackbar.showSnackbar(error.message ?: "提交失败，请重试。")
+            val message = language.academicError(error, Res.string.course_submission_retry)
+            workspace.showError(message)
+            snackbar.showSnackbar(message)
         }
     }
 }
@@ -125,6 +139,7 @@ internal fun StudyCourseActionButton(detail: StudyDetailRoute, modifier: Modifie
     val work by workspace.state.collectAsState()
     val stack = LocalBackStack.current
     val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
+    val language = LocalAppLanguage.current
     val snackbar = LocalSnackbarHostState.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!action.drop && work.preferenceMode) detail.cartItem()
@@ -137,7 +152,7 @@ internal fun StudyCourseActionButton(detail: StudyDetailRoute, modifier: Modifie
             )
         }
         Button(
-            onClick = { performCourseAction(detail, workspace, stack, scope, snackbar) },
+            onClick = { performCourseAction(detail, workspace, stack, scope, snackbar, language) },
             modifier = Modifier.fillMaxWidth(),
             enabled = !work.running && !work.expired && work.key.isNotEmpty() && action.ownerKey == work.key,
             colors = if (action.drop) ButtonDefaults.buttonColors(
@@ -190,7 +205,8 @@ internal fun submitCourseBasket(
     workspace: CourseSelectionWorkspace,
     items: List<CourseCartItem>,
     scope: CoroutineScope,
-    snackbar: SnackbarHostState
+    snackbar: SnackbarHostState,
+    language: AppLanguage,
 ) {
     scope.launch {
         try {
@@ -201,13 +217,13 @@ internal fun submitCourseBasket(
                     )
                 ) else it
             }, false)
-            report?.let { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it.message) }
+            report?.let { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it.summaryText(language)) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            workspace.showError(
-                error.message ?: "提交失败，请重试。"
-            ); snackbar.showSnackbar(error.message ?: "提交失败，请重试。")
+            val message = language.academicError(error, Res.string.course_submission_retry)
+            workspace.showError(message)
+            snackbar.showSnackbar(message)
         }
     }
 }
@@ -218,6 +234,7 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
     val work by workspace.state.collectAsState()
     val stack = LocalBackStack.current
     val scope = LocalAppCoroutineScope.current ?: rememberCoroutineScope()
+    val language = LocalAppLanguage.current
     val snackbar = LocalSnackbarHostState.current
     val items = if (route.drop) work.pendingDrop else work.pendingSelect
     val maxHeight =
@@ -289,10 +306,17 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
                 }
             }
             work.report?.let { report ->
-                item { Text(report.message, style = MaterialTheme.typography.titleSmall) }
-                items(report.results) { result ->
+                item {
                     Text(
-                        "${if (result.success) "✓" else stringResource(Res.string.unsuccessful)} ${result.item.name}：${result.message}",
+                        stringResource(report.summary, report.successCount, report.failureCount),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                items(report.results) { result ->
+                    val status = if (result.success) "✓" else stringResource(Res.string.unsuccessful)
+                    val message = result.message ?: stringResource(result.fallback)
+                    Text(
+                        stringResource(Res.string.course_result_line, "$status ${result.item.name}", message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (result.success) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                     )
@@ -332,7 +356,7 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
                             ownerKey = work.key
                         )
                     )
-                    else submitCourseBasket(workspace, items, scope, snackbar)
+                    else submitCourseBasket(workspace, items, scope, snackbar, language)
                 },
                 enabled = items.isNotEmpty() && !work.running && !work.expired,
                 modifier = Modifier.weight(1f),
@@ -388,7 +412,7 @@ internal fun FavoriteScopeHeader(workspace: CourseSelectionWorkspace) {
                     throw cancelled
                 } catch (error: Exception) {
                     snackbar.showSnackbar(
-                        error.message ?: language.text(Res.string.clear_expired_failed)
+                        language.academicError(error, Res.string.clear_expired_failed)
                     )
                 }
             }

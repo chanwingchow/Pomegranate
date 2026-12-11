@@ -2,18 +2,21 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.repository.CourseSearchFilters
 import com.chow.pomegranate.repository.CourseSelectionOverview
 import com.chow.pomegranate.repository.CourseSelectionRepository
-import com.chow.pomegranate.repository.CourseSearchFilters
+import com.chow.pomegranate.repository.NumberedPager
 import com.chow.pomegranate.service.academic.affairs.model.*
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.isLoggedInWithWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -27,7 +30,7 @@ sealed interface CourseSelectionUiState {
         val category: CourseSelectCategory = CourseSelectCategory.General,
         val searchResults: List<SelectableCourse> = emptyList(),
         val hasMore: Boolean = false,
-        val filters: CourseSearchFilters = CourseSearchFilters(),
+        val filtersByCategory: Map<CourseSelectCategory, CourseSearchFilters> = emptyMap(),
         val isSearching: Boolean = false,
         val isOperating: Boolean = false,
         val appendError: Boolean = false,
@@ -38,7 +41,28 @@ sealed interface CourseSelectionUiState {
         val timetable: SelectedCourseTimetable? = null,
         val loadingTimetable: Boolean = false,
         val timetableError: Throwable? = null,
-    ) : CourseSelectionUiState
+    ) : CourseSelectionUiState {
+        val filters: CourseSearchFilters get() = filtersFor(category)
+
+        fun filtersFor(target: CourseSelectCategory): CourseSearchFilters =
+            filtersByCategory[target] ?: CourseSearchFilters()
+
+        /** 与分页结果分开保存，刷新列表时保留同一轮次的筛选。 */
+        fun withFilters(
+            target: CourseSelectCategory,
+            selection: CourseSearchFilters? = null,
+            preferenceMode: Boolean = false,
+        ): Success {
+            val filters = (selection ?: filtersFor(target)).forCategory(target)
+            val effective = if (preferenceMode) filters.copy(filterFull = false) else filters
+            val updated = when {
+                effective == CourseSearchFilters() -> filtersByCategory - target
+                effective == filtersByCategory[target] -> filtersByCategory
+                else -> filtersByCategory + (target to effective)
+            }
+            return copy(category = target, filtersByCategory = updated)
+        }
+    }
 }
 
 enum class CourseSelectionNotice { SearchFailed }
@@ -58,7 +82,24 @@ class CourseSelectionViewModel(
     private var request: Job? = null
     private var logRequest: Job? = null
     private var timetableRequest: Job? = null
-    private var page = 0
+    private val pages = NumberedPager<CourseSearchResponse>(viewModelScope)
+    private val categories = CourseCategoryPages()
+
+    private suspend fun findCourses(
+        current: CourseSelectionUiState.Success,
+        append: Boolean = false,
+    ): CourseMatches {
+        val previous = if (append) categories[current] else null
+        val first = previous?.let { it.lastPage + 1 } ?: 0
+        val filters = current.filters
+        val matches = loadCourseMatches(current.category, current.query, first) { number ->
+            pages.load(number, number == 0, { key, batch -> batch.hasNextPage(key) }) { key ->
+                repository.searchPage(current.query, current.category, key, filters = filters)
+            }.also { workspace.refreshFavorites(it.items) }
+        }
+        currentCoroutineContext().ensureActive()
+        return categories.store(current, matches, previous)
+    }
 
     init {
         refresh()
@@ -81,6 +122,8 @@ class CourseSelectionViewModel(
         isRefreshing.value = true
         val previous = uiState.value as? CourseSelectionUiState.Success
         request?.cancel()
+        pages.reset()
+        categories.clear()
         logRequest?.cancel()
         timetableRequest?.cancel()
         request = viewModelScope.launch {
@@ -102,16 +145,11 @@ class CourseSelectionViewModel(
                     loadingTimetable = false,
                     appendError = false
                 ) ?: CourseSelectionUiState.Success(overview)
-                val effective =
-                    if (workspace.state.value.preferenceMode) current.filters.copy(filterFull = false) else current.filters
-                val results =
-                    repository.searchPage(current.query, current.category, filters = effective)
-                workspace.refreshFavorites(results.items)
-                page = 0
-                uiState.value = current.copy(
-                    filters = effective,
+                val effective = current.withFilters(current.category, preferenceMode = workspace.state.value.preferenceMode)
+                val results = findCourses(effective)
+                uiState.value = effective.copy(
                     searchResults = results.items,
-                    hasMore = results.items.size < results.filteredCount,
+                    hasMore = results.hasMore,
                     isSearching = false
                 )
                 if (previous?.logs != null || previous?.loadingLogs == true) loadLogs()
@@ -126,6 +164,16 @@ class CourseSelectionViewModel(
         }
     }
 
+    /** 滑动经过的相邻页只读缓存，不发起搜索或中断当前页。 */
+    internal fun categoryPage(
+        current: CourseSelectionUiState.Success, category: CourseSelectCategory,
+    ): CourseSelectionUiState.Success? {
+        if (category == current.category) return current
+        val target = current.withFilters(category, preferenceMode = workspace.state.value.preferenceMode)
+        val saved = categories[target] ?: return null
+        return target.copy(searchResults = saved.items, hasMore = saved.hasMore, isSearching = false, appendError = false)
+    }
+
     fun search(
         query: String,
         category: CourseSelectCategory? = null,
@@ -133,37 +181,37 @@ class CourseSelectionViewModel(
         append: Boolean = false
     ) {
         val previous = uiState.value as? CourseSelectionUiState.Success ?: return
-        if (append && (!previous.hasMore || previous.isSearching)) return
+        if (append && (!previous.hasMore || previous.isSearching || previous.query != query || isRefreshing.value)) return
         request?.cancel()
-        val current = previous.copy(
+        val current = previous.withFilters(
+            category ?: previous.category, filters, workspace.state.value.preferenceMode,
+        ).copy(
             query = query,
-            category = category ?: previous.category,
-            filters = (filters ?: previous.filters).forCategory(category ?: previous.category)
-                .let { if (workspace.state.value.preferenceMode) it.copy(filterFull = false) else it },
             searchResults = if (append) previous.searchResults else emptyList(),
+            hasMore = append && previous.hasMore,
             isSearching = true,
             notice = null,
             appendError = false
         )
+        if (!append) {
+            // 相同页码也可能属于不同分类，切换后不能复用旧 PagingSource 的请求闭包。
+            pages.reset()
+            if (previous.category != current.category) categories[current]?.let { saved ->
+                uiState.value = current.copy(
+                    searchResults = saved.items, hasMore = saved.hasMore, isSearching = false,
+                )
+                return
+            }
+        }
         uiState.value = current
         request = viewModelScope.launch {
             try {
-                val nextPage = if (append) page + 1 else 0
-                val result = repository.searchPage(
-                    query,
-                    current.category,
-                    nextPage,
-                    filters = current.filters
-                )
-                workspace.refreshFavorites(result.items)
-                page = nextPage
-                val items =
-                    if (append) (current.searchResults + result.items).distinctBy { it.id } else result.items
+                val result = findCourses(current, append)
                 // 日志请求可能同时完成，保留它更新的状态。
                 val latest = uiState.value as? CourseSelectionUiState.Success ?: current
                 uiState.value = latest.copy(
-                    searchResults = items,
-                    hasMore = (nextPage + 1) * 20 < result.filteredCount,
+                    searchResults = result.items,
+                    hasMore = result.hasMore,
                     isSearching = false
                 )
             } catch (cancelled: CancellationException) {
@@ -173,7 +221,7 @@ class CourseSelectionViewModel(
                 uiState.value = latest.copy(
                     isSearching = false,
                     notice = CourseSelectionNotice.SearchFailed,
-                    appendError = append
+                    appendError = true
                 )
             }
         }
@@ -245,5 +293,53 @@ class CourseOperationViewModel(private val repository: CourseSelectionRepository
             if (result.getOrNull()?.isSuccess == true) repository.notifyOperation(route.operation == CourseOperation.Drop)
             onResult(result)
         }
+    }
+}
+
+internal data class CourseMatches(val items: List<SelectableCourse>, val lastPage: Int, val hasMore: Boolean)
+
+/** 每个分类只保留最后一次成功查询，页码以服务端为准（本地搜索可能跳过多页）。 */
+internal class CourseCategoryPages {
+    private data class Saved(val query: String, val filters: CourseSearchFilters, val matches: CourseMatches)
+    private val saved = mutableMapOf<CourseSelectCategory, Saved>()
+
+    operator fun get(state: CourseSelectionUiState.Success): CourseMatches? =
+        saved[state.category]?.takeIf {
+            it.query == state.query && it.filters == state.filters
+        }?.matches
+
+    fun store(
+        state: CourseSelectionUiState.Success, result: CourseMatches, previous: CourseMatches? = null,
+    ): CourseMatches {
+        val merged = if (previous == null) result else result.copy(
+            items = (previous.items + result.items).distinctBy { it.id },
+        )
+        saved[state.category] = Saved(state.query, state.filters, merged)
+        return merged
+    }
+
+    fun clear() = saved.clear()
+}
+
+private fun CourseSearchResponse.hasNextPage(page: Int) = items.isNotEmpty() && (page + 1) * 20 < filteredCount
+
+/** 基础课和选修课不接受服务端关键词。先在本地找出匹配项，不能用某一页无结果判断全局为空。 */
+internal suspend fun loadCourseMatches(
+    category: CourseSelectCategory,
+    query: String,
+    first: Int,
+    fetch: suspend (Int) -> CourseSearchResponse,
+): CourseMatches {
+    val keyword = query.trim()
+    val local = keyword.isNotEmpty() && (category == CourseSelectCategory.Basic || category == CourseSelectCategory.Optional)
+    var number = first
+    while (true) {
+        val result = fetch(number)
+        val items = if (!local) result.items else result.items.filter {
+            it.name.contains(keyword, true) || it.teacher.contains(keyword, true) || it.courseId.contains(keyword, true)
+        }
+        val more = result.hasNextPage(number)
+        if (items.isNotEmpty() || !more) return CourseMatches(items.distinctBy { it.id }, number, more)
+        number++
     }
 }

@@ -37,6 +37,7 @@ import com.chow.pomegranate.select_item_for_details
 import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.study_schedule_label
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.feature.CourseFavoriteTarget
 import com.chow.pomegranate.ui.screen.feature.TeacherSearchRoute
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +94,11 @@ data class SecondClassroomLogDetails(
 
 /** 手机弹窗、大屏列表详情共用同一份可恢复的资料快照。 */
 @Serializable
-data class AdaptiveStudyDetailRoute(val detail: StudyDetailRoute) : NavKey
+data class AdaptiveStudyDetailRoute(
+    val detail: StudyDetailRoute,
+    val alternatives: List<StudyDetailRoute> = emptyList(),
+    val favoriteTarget: CourseFavoriteTarget? = null,
+) : NavKey
 
 internal fun NavKey?.studyDetailRoute(): StudyDetailRoute? = when (this) {
     is StudyDetailRoute -> this
@@ -148,9 +153,13 @@ fun MutableList<NavKey>.openStudyDetail(route: StudyDetailRoute) {
     add(route)
 }
 
-fun MutableList<NavKey>.openAdaptiveStudyDetail(route: StudyDetailRoute) {
+fun MutableList<NavKey>.openAdaptiveStudyDetail(
+    route: StudyDetailRoute,
+    alternatives: List<StudyDetailRoute> = emptyList(),
+    favoriteTarget: CourseFavoriteTarget? = null,
+) {
     if (lastOrNull().studyDetailRoute() != null) removeAt(lastIndex)
-    add(AdaptiveStudyDetailRoute(route))
+    add(AdaptiveStudyDetailRoute(route, alternatives, favoriteTarget))
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)

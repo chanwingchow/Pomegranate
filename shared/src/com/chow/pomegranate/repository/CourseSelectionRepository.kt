@@ -61,7 +61,7 @@ class CourseSelectionRepository(
 
     suspend fun searchPage(
         query: String, category: CourseSelectCategory = CourseSelectCategory.General,
-        page: Int = 0, filterFull: Boolean = true, filterConflicts: Boolean = true,
+        page: Int = 0, filterFull: Boolean = false, filterConflicts: Boolean = false,
         filters: CourseSearchFilters = CourseSearchFilters(
             filterFull = filterFull,
             filterConflicts = filterConflicts
@@ -152,8 +152,8 @@ data class CourseSearchFilters(
     val weekday: Int? = null,
     val section: Section? = null,
     val campus: Campus? = null,
-    val filterFull: Boolean = true,
-    val filterConflicts: Boolean = true,
+    val filterFull: Boolean = false,
+    val filterConflicts: Boolean = false,
 ) {
     fun forCategory(category: CourseSelectCategory): CourseSearchFilters = when (category) {
         CourseSelectCategory.Basic, CourseSelectCategory.Optional -> CourseSearchFilters()

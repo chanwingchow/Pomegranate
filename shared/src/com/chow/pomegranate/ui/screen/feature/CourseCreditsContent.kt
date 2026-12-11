@@ -3,20 +3,18 @@ package com.chow.pomegranate.ui.screen.feature
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.course_drop_details
-import com.chow.pomegranate.course_drop_history
 import com.chow.pomegranate.course_drop_history_failed
 import com.chow.pomegranate.credit_count
 import com.chow.pomegranate.date_not_provided
@@ -26,7 +24,7 @@ import com.chow.pomegranate.quota_exceeded
 import com.chow.pomegranate.quota_limit
 import com.chow.pomegranate.quota_reached
 import com.chow.pomegranate.quota_remaining
-import com.chow.pomegranate.record_count
+import com.chow.pomegranate.no_matching_records
 import com.chow.pomegranate.registered_credits
 import com.chow.pomegranate.repository.credit
 import com.chow.pomegranate.repository.fields
@@ -77,12 +75,17 @@ internal fun CourseDropLogsContent(
     value: CourseSelectionUiState.Success,
     state: LazyGridState,
     bottomPadding: Dp,
+    query: String,
     onRetry: () -> Unit,
 ) {
+    val matches = remember(value.logs, query) { value.logs.orEmpty().matchingDropLogs(query) }
     val backStack = LocalBackStack.current
+    val selected = if (isStudyTwoPane()) backStack.lastOrNull().studyDetailRoute()?.id else null
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(1), state = state,
+            columns = GridCells.Adaptive(320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -92,32 +95,6 @@ internal fun CourseDropLogsContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "history-heading", span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.History,
-                        null,
-                        Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        stringResource(Res.string.course_drop_history),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    value.logs?.let {
-                        Text(
-                            stringResource(Res.string.record_count, it.size),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
             when {
                 value.loadingLogs -> item(
                     key = "loading-logs",
@@ -138,16 +115,18 @@ internal fun CourseDropLogsContent(
                     }
                 }
 
-                value.logs?.isEmpty() == true -> item(
+                matches.isEmpty() -> item(
                     key = "empty-logs",
                     span = { GridItemSpan(maxLineSpan) }) {
                     EmptyContent(
                         Modifier.height(160.dp),
-                        message = stringResource(Res.string.no_dropped_courses)
+                        message = stringResource(
+                            if (value.logs.isNullOrEmpty()) Res.string.no_dropped_courses else Res.string.no_matching_records
+                        )
                     )
                 }
 
-                else -> value.logs.orEmpty()
+                else -> matches
                     .groupBy { it.dropTime.substringBefore('T').substringBefore(' ') }
                     .forEach { (date, logs) ->
                         item(key = "date:$date", span = { GridItemSpan(maxLineSpan) }) {
@@ -161,8 +140,8 @@ internal fun CourseDropLogsContent(
                         itemsIndexed(
                             logs,
                             key = { index, _ -> "log:$date:$index" },
-                            span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, log ->
-                            CourseDropRow(log) {
+                        ) { _, log ->
+                            CourseDropRow(log, selected = selected == log.detailId) {
                                 backStack.openAdaptiveStudyDetail(log.detailRoute())
                             }
                         }
@@ -236,61 +215,55 @@ private fun CreditQuotaCard(progress: CreditSummary.CreditProgress) {
 }
 
 @Composable
-private fun CourseDropRow(log: CourseDropLog, onClick: () -> Unit) {
-    ExpressiveActionCard(onClick = onClick) { _ ->
-        Row(
-            Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    log.courseName,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    listOf(
-                        log.teacher,
-                        stringResource(Res.string.credit_count, credit(log.credits))
-                    ).filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (log.description.isNotBlank()) Text(
-                    log.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                log.dropTime.replace('T', ' ').substringAfter(' ', "").take(5)
-                    .takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+private fun CourseDropRow(log: CourseDropLog, selected: Boolean, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val detailLabel = stringResource(Res.string.course_drop_details)
+    ExpressiveActionCard(
+        onClick = open,
+        selected = selected,
+        modifier = Modifier.semantics { onClick(label = detailLabel, action = null) },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(courseNameText(log.courseName), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                log.dropTime.replace('T', ' ').substringAfter(' ', "").trim().take(5)
+                    .takeIf(String::isNotBlank)?.let {
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                     }
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowForward,
-                    stringResource(Res.string.course_drop_details),
-                    Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    listOf(log.teacher, stringResource(Res.string.credit_count, credit(log.credits)))
+                        .filter(String::isNotBlank).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                )
+                if (log.dropType.isNotBlank()) Text(
+                    log.dropType, style = MaterialTheme.typography.labelLarge, color = colors.tertiary,
                 )
             }
         }
     }
 }
 
+internal fun List<CourseDropLog>.matchingDropLogs(query: String): List<CourseDropLog> {
+    if (query.isBlank()) return this
+    val terms = query.trim().split(Regex("""\s+"""))
+    return filter { log ->
+        val values = listOf(
+            log.courseName, log.teacher, log.courseId, log.dropTime, log.dropType, log.description,
+            log.operator, log.courseAttribute, log.selectionCategory,
+        ) + log.schedule
+        terms.all { term -> values.any { it.contains(term, ignoreCase = true) } }
+    }
+}
+
+private val CourseDropLog.detailId get() = "course-drop:$courseId:$dropTime"
 
 internal fun CourseDropLog.detailRoute() = StudyDetailRoute(
-    "course-drop:$courseId:$dropTime", courseName,
+    detailId, courseName,
     summary = "$teacher · ${credit(credits)} 学分", sections = listOf(
         StudySection(
             "退课详情", fields(
@@ -298,6 +271,7 @@ internal fun CourseDropLog.detailRoute() = StudyDetailRoute(
                 "退课类型" to dropType,
                 "课程编号" to courseId,
                 "教师" to teacher,
+                "学分" to credit(credits),
                 "课程属性" to courseAttribute,
                 "课程分类" to selectionCategory,
                 "上课安排" to schedule.joinToString("\n"),
