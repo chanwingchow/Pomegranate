@@ -1,6 +1,7 @@
 package com.chow.pomegranate.service.extracurricular.demo
 
 import com.chow.pomegranate.service.extracurricular.model.EventState
+import com.chow.pomegranate.service.extracurricular.api.EVENT_PAGE_SIZE
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceTimeBy
@@ -10,6 +11,14 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MockExtracurricularActivityTest {
+    private suspend fun <T> allPages(load: suspend (Int) -> List<T>): List<T> = buildList {
+        var page = 1
+        do {
+            val batch = load(page++)
+            addAll(batch)
+        } while (batch.size == EVENT_PAGE_SIZE)
+    }
+
     @Test
     fun offlineTranscriptHasBothCompletedAndIncompleteCategories() = runTest {
         val api = MockExtracurricularActivity(0)
@@ -32,7 +41,7 @@ class MockExtracurricularActivityTest {
         val semesterFormat = Regex("""\d{4}～\d{4} 年度第[一二]学期""")
         assertTrue(logs.items.all { it.semester.matches(semesterFormat) })
         assertTrue(logs.items.all { log -> transcript.items.any { it.name == log.category } })
-        val events = api.activity.getEvents()
+        val events = allPages(api.activity::getEvents)
         assertEquals(transcript.items.map { it.name }.toSet(), events.map { it.category }.toSet())
         transcript.items.forEach { grade ->
             val records = logs.items.filter { it.category == grade.name }
@@ -55,7 +64,7 @@ class MockExtracurricularActivityTest {
     @Test
     fun eventsHaveMatchingDetailsAndRespectMyEventState() = runTest {
         val api = MockExtracurricularActivity(0).activity
-        val events = api.getEvents()
+        val events = allPages(api::getEvents)
         assertTrue(events.any { it.isOnline })
         assertTrue(events.any { !it.isOnline })
         events.forEach { basic ->
@@ -66,13 +75,13 @@ class MockExtracurricularActivityTest {
             assertTrue(detail.description.contains("虚构"))
             assertTrue(detail.peopleLimit >= detail.participantCount)
         }
-        val pending = api.getMyEvents(EventState.PendingStart)
-        val ongoing = api.getMyEvents(EventState.Ongoing)
-        val finished = api.getMyEvents(EventState.Finished)
+        val pending = allPages { api.getMyEvents(EventState.PendingStart, it) }
+        val ongoing = allPages { api.getMyEvents(EventState.Ongoing, it) }
+        val finished = allPages { api.getMyEvents(EventState.Finished, it) }
         assertTrue(pending.size >= 20 && ongoing.size >= 20 && finished.size >= 20)
         assertTrue(pending.all { it.startTime > ongoing.maxOf { it.startTime } })
         assertTrue(finished.all { api.getEvent(it.id).isFinished == true })
-        assertTrue(api.getMyEvents(EventState.Enrolled).map { it.id }
+        assertTrue(allPages { api.getMyEvents(EventState.Enrolled, it) }.map { it.id }
             .containsAll(pending.map { it.id }))
         assertFailsWith<IllegalStateException> { api.getEvent(-1) }
     }

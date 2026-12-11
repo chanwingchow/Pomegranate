@@ -26,6 +26,7 @@ data class StudyCatalogState(
     val semester: Semester = Semester.now(),
     val query: String = "",
     val tab: Int = 0,
+    val page: Int = 1,
 )
 
 @KoinViewModel
@@ -49,6 +50,7 @@ class StudyCatalogViewModel(
         publish(state.value.copy(query = query))
     }
 
+    private val pages = NumberedPager<StudyCatalog>(viewModelScope)
     private var request: Job? = null
     private var feature: AcademicFeature? = null
     private var loadedForAccount: LocalAccount? = null
@@ -57,7 +59,6 @@ class StudyCatalogViewModel(
     private fun sessionAccount() = session.userId.value?.let { id ->
         LocalAccount(id, session.accounts.value.any { it.isActive && it.isDemo })
     }
-    private var page = 1
 
     /** 返回列表时复用已有状态；登录成功或切换账号后重新获取对应账号的数据。 */
     fun ensureLoaded(
@@ -114,6 +115,7 @@ class StudyCatalogViewModel(
     ) {
         val sameOwner = this.feature == feature && loadedForAccount == account
         if (!sameOwner) {
+            pages.reset()
             tabStates.value = emptyMap()
             schoolTimetableFilters.value = SchoolTimetableFilters()
         }
@@ -162,10 +164,14 @@ class StudyCatalogViewModel(
                     key != null -> snapshots.sync(session, owner, key, StudyCatalog.serializer(), secondClassroom) {
                         repository.load(feature, semester, query, tab = tab)
                     }
+                    feature == AcademicFeature.Teachers || (secondClassroom && tab == 1) ->
+                        pages.load(1, true, { _, batch -> batch.hasMore }) { number ->
+                            check(session.canSync(owner, secondClassroom))
+                            repository.load(feature, semester, query, number, tab)
+                        }
                     else -> repository.load(feature, semester, query, tab = tab)
                 }
-                page = 1
-                publish(state.value.copy(catalog = catalog, loading = false, refreshing = false, notLoggedIn = false))
+                publish(state.value.copy(catalog = catalog, page = 1, loading = false, refreshing = false, notLoggedIn = false))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -192,23 +198,30 @@ class StudyCatalogViewModel(
         val feature = feature ?: return
         val previous = state.value
         if (previous.loading || previous.refreshing || previous.loadingMore || previous.catalog?.hasMore != true) return
+        val owner = loadedForAccount ?: return
+        publish(previous.copy(loadingMore = true, error = null))
         request = viewModelScope.launch {
-            state.value = previous.copy(loadingMore = true, error = null)
             try {
-                val result = repository.load(feature, previous.semester, previous.query, page + 1)
-                val records =
-                    (previous.catalog.groups.first().records + result.groups.first().records).distinctBy { it.id }
-                page++
-                state.value = previous.copy(
+                check(session.localAccount.first() == owner)
+                val result = pages.load(previous.page + 1, false, { _, batch -> batch.hasMore }) { number ->
+                    check(session.canSync(owner, feature == AcademicFeature.Extracurricular))
+                    repository.load(feature, previous.semester, previous.query, number, previous.tab)
+                }
+                if (session.localAccount.first() != owner) return@launch
+                val group = previous.catalog.groups.first()
+                val records = (group.records + result.groups.first().records).distinctBy { it.id }
+                publish(previous.copy(
+                    page = previous.page + 1,
+                    error = null,
                     catalog = StudyCatalog(
-                        listOf(StudyGroup("教师", records)),
-                        result.hasMore
-                    )
-                )
+                        listOf(group.copy(records = records)),
+                        hasMore = result.hasMore && records.size > group.records.size,
+                    ),
+                ))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.value = previous.copy(error = error)
+                publish(previous.copy(error = error))
             }
         }
     }

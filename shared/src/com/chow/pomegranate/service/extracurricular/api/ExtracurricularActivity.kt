@@ -17,6 +17,8 @@ import com.chow.pomegranate.network.*
 import com.chow.pomegranate.session.CookieStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 
+internal const val EVENT_PAGE_SIZE = 20
+
 /**
  * 第二课堂。
  */
@@ -101,12 +103,12 @@ interface ExtracurricularActivity {
         /**
          * 返回活动。
          */
-        suspend fun getEvents(): List<BasicEvent>
+        suspend fun getEvents(page: Int = 1): List<BasicEvent>
 
         /**
          * 返回我的活动。
          */
-        suspend fun getMyEvents(state: EventState): List<MyEvent>
+        suspend fun getMyEvents(state: EventState, page: Int = 1): List<MyEvent>
 
         /**
          * 返回活动详情。

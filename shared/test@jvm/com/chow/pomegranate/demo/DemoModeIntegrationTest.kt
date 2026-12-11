@@ -285,11 +285,11 @@ class DemoModeIntegrationTest {
                         demo.achievement.getTranscriptLogs().also { realCalls++ }
                 }
                 override val activity = object : ExtracurricularActivity.Activity {
-                    override suspend fun getEvents() =
-                        demo.activity.getEvents().also { realCalls++ }
+                    override suspend fun getEvents(page: Int) =
+                        demo.activity.getEvents(page).also { realCalls++ }
 
-                    override suspend fun getMyEvents(state: EventState) =
-                        demo.activity.getMyEvents(state).also { realCalls++ }
+                    override suspend fun getMyEvents(state: EventState, page: Int) =
+                        demo.activity.getMyEvents(state, page).also { realCalls++ }
 
                     override suspend fun getEvent(id: Int) =
                         demo.activity.getEvent(id).also { realCalls++ }

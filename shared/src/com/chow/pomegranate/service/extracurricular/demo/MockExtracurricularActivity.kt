@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.extracurricular.demo
 
+import com.chow.pomegranate.service.extracurricular.api.EVENT_PAGE_SIZE
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.model.*
 import com.chow.pomegranate.service.foundation.Semester
@@ -194,12 +195,12 @@ class MockExtracurricularActivity(
     }
 
     override val activity = object : ExtracurricularActivity.Activity {
-        override suspend fun getEvents(): List<BasicEvent> {
+        override suspend fun getEvents(page: Int): List<BasicEvent> {
             delay(responseDelayMillis)
-            return events
+            return events.drop((page - 1) * EVENT_PAGE_SIZE).take(EVENT_PAGE_SIZE)
         }
 
-        override suspend fun getMyEvents(state: EventState): List<MyEvent> {
+        override suspend fun getMyEvents(state: EventState, page: Int): List<MyEvent> {
             delay(responseDelayMillis)
             val selected = when (state) {
                 EventState.Enrolled -> events
@@ -207,7 +208,7 @@ class MockExtracurricularActivity(
                 EventState.Ongoing -> events.filter { it.startTime <= now && it.endTime > now }
                 EventState.Finished -> events.filter { it.endTime <= now }
             }
-            return selected.map { event ->
+            return selected.drop((page - 1) * EVENT_PAGE_SIZE).take(EVENT_PAGE_SIZE).map { event ->
                 MyEvent(
                     event.id,
                     event.name,

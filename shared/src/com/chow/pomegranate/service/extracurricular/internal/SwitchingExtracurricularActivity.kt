@@ -25,8 +25,8 @@ class SwitchingExtracurricularActivity(
         override suspend fun getTranscriptLogs() = backend().achievement.getTranscriptLogs()
     }
     override val activity = object : ExtracurricularActivity.Activity {
-        override suspend fun getEvents() = backend().activity.getEvents()
-        override suspend fun getMyEvents(state: EventState) = backend().activity.getMyEvents(state)
+        override suspend fun getEvents(page: Int) = backend().activity.getEvents(page)
+        override suspend fun getMyEvents(state: EventState, page: Int) = backend().activity.getMyEvents(state, page)
         override suspend fun getEvent(id: Int) = backend().activity.getEvent(id)
     }
 }

@@ -762,9 +762,9 @@ private class FakeExtracurricularActivity : ExtracurricularActivity {
     }
 
     override val activity = object : ExtracurricularActivity.Activity {
-        override suspend fun getEvents(): List<BasicEvent> = error("未使用")
+        override suspend fun getEvents(page: Int): List<BasicEvent> = error("未使用")
 
-        override suspend fun getMyEvents(state: EventState): List<MyEvent> = error("未使用")
+        override suspend fun getMyEvents(state: EventState, page: Int): List<MyEvent> = error("未使用")
 
         override suspend fun getEvent(id: Int): Event = error("未使用")
     }

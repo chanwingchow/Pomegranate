@@ -143,8 +143,8 @@ class StudyCatalogRepositoryTest {
             com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity by demo {
             override val activity = object :
                 com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity.Activity by demo.activity {
-                override suspend fun getEvents() =
-                    demo.activity.getEvents().map { it.copy(imageUrl = "/uploads/activity.png") }
+                override suspend fun getEvents(page: Int) =
+                    demo.activity.getEvents(page).map { it.copy(imageUrl = "/uploads/activity.png") }
             }
         }
         val catalog = StudyCatalogRepository(MockAcademicAffairs(0, 0), service)

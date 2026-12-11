@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.extracurricular.internal
 
+import com.chow.pomegranate.service.extracurricular.api.EVENT_PAGE_SIZE
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.model.BasicEvent
 import com.chow.pomegranate.service.extracurricular.model.Event
@@ -18,17 +19,18 @@ internal class ActivityImpl(
     private val httpClient: HttpClient,
     private val session: StateFlow<SecondClassroomSession>,
 ) : ExtracurricularActivity.Activity {
-    override suspend fun getEvents(): List<BasicEvent> =
-        getEventPage<BasicEvent>("apps/activityImpl/list/getActivityByUser")
+    override suspend fun getEvents(page: Int): List<BasicEvent> =
+        getEventPage<BasicEvent>("apps/activityImpl/list/getActivityByUser", page)
 
-    override suspend fun getMyEvents(state: EventState): List<MyEvent> =
-        getEventPage<MyEvent>("apps/activityImpl/getmyjoinactivitylist", state)
+    override suspend fun getMyEvents(state: EventState, page: Int): List<MyEvent> =
+        getEventPage<MyEvent>("apps/activityImpl/getmyjoinactivitylist", page, state)
 
-    private suspend inline fun <reified T> getEventPage(path: String, state: EventState? = null): List<T> {
+    private suspend inline fun <reified T> getEventPage(path: String, page: Int, state: EventState? = null): List<T> {
+        require(page > 0)
         val account = session.value.requireActive()
         val params = buildMap {
-            put("cur", 1)
-            put("size", 20)
+            put("cur", page)
+            put("size", EVENT_PAGE_SIZE)
             state?.let { put("type", it.id) }
         }
         return httpClient.get(path) {

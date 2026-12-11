@@ -134,6 +134,38 @@ class StudyCatalogViewModelTest {
     }
 
     @Test
+    fun eventPagesStayWithTheirTabAndRefreshRestartsAtPageOne() = runTest {
+        val model = model()
+        model.load(AcademicFeature.Extracurricular, tab = 1)
+        dispatcher.scheduler.advanceUntilIdle()
+        fun records() = model.state.value.catalog!!.groups.single().records
+        assertEquals(20, records().size)
+        model.loadMore()
+        model.loadMore()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(40, records().distinctBy { it.id }.size)
+        model.selectTab(0)
+        dispatcher.scheduler.advanceUntilIdle()
+        model.selectTab(1)
+        assertEquals(2, model.state.value.page)
+        model.loadMore()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(60, records().size)
+        repeat(10) {
+            if (model.state.value.catalog!!.hasMore) {
+                model.loadMore()
+                dispatcher.scheduler.advanceUntilIdle()
+            }
+        }
+        assertFalse(model.state.value.catalog!!.hasMore)
+        assertEquals(records().size, records().distinctBy { it.id }.size)
+        model.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, model.state.value.page)
+        assertEquals(20, records().size)
+    }
+
+    @Test
     fun tabDataStaysSeparateAndLoadedPagesAreReused() = runTest {
         val model = model()
         model.load(AcademicFeature.Extracurricular)

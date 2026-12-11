@@ -54,6 +54,7 @@ import com.chow.pomegranate.repository.SchoolTimetableText
 import com.chow.pomegranate.repository.toStudyCatalog
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.score
+import com.chow.pomegranate.search
 import com.chow.pomegranate.search_instructor_name
 import com.chow.pomegranate.search_teaching_plan
 import com.chow.pomegranate.search_timetable
@@ -350,7 +351,8 @@ private fun StudyCatalogScreen(
         AcademicFeature.AcademicProgress -> Icons.AutoMirrored.Rounded.TrendingUp
         else -> Icons.Rounded.Groups
     }
-    val showSearch = feature != AcademicFeature.AcademicProgress && feature != AcademicFeature.Extracurricular
+    val showSearch = feature != AcademicFeature.AcademicProgress && (!secondClassroom || pager.currentPage == 1 || isMyEventsPage)
+    var personalQuery by rememberSaveable { mutableStateOf("") }
     Scaffold(topBar = {
         PomTopAppBar(
             title = { Text(title) },
@@ -385,8 +387,9 @@ private fun StudyCatalogScreen(
                 }
                 if (showSearch) {
                     StudySearch(
-                        query, { newQuery ->
-                            query = newQuery
+                        if (isMyEventsPage) personalQuery else query, { newQuery ->
+                            if (isMyEventsPage) personalQuery = newQuery else query = newQuery
+                            if (secondClassroom) gridState?.requestScrollToItem(0)
                             if (feature == AcademicFeature.CourseTimetable) {
                                 viewModel.setLocalQuery(newQuery)
                                 gridStates[0]?.requestScrollToItem(0)
@@ -394,6 +397,7 @@ private fun StudyCatalogScreen(
                                 gridState?.requestScrollToItem(0)
                             }
                         }, when (feature) {
+                            AcademicFeature.Extracurricular -> stringResource(Res.string.search)
                             AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
                             AcademicFeature.AcademicPlan -> stringResource(Res.string.search_teaching_plan)
                             else -> stringResource(Res.string.search_timetable)
@@ -498,6 +502,7 @@ private fun StudyCatalogScreen(
                         MyEventsContent(
                             pageGridState,
                             myEventsRefresh,
+                            personalQuery,
                             refreshMyEvents,
                             padding.calculateBottomPadding()
                         )
@@ -521,7 +526,7 @@ private fun StudyCatalogScreen(
                                     AcademicFeature.Extracurricular -> pageGroups.firstOrNull()?.records.orEmpty()
                                     else -> pageGroups.getOrNull(page)?.records.orEmpty()
                                 }
-                                val keyword = query.trim()
+                                val keyword = if (secondClassroom && page != 1) "" else query.trim()
                                 if (remoteSearch || feature == AcademicFeature.CourseTimetable || keyword.isEmpty()) pageRecords
                                 else pageRecords.filter { record ->
                                     record.matchesStudyKeyword(keyword, classroomRules) ||
@@ -529,7 +534,8 @@ private fun StudyCatalogScreen(
                                 }
                             }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                if (records.isEmpty() && pageState.error == null) EmptyContent(
+                                val moreEvents = secondClassroom && page == 1 && pageState.catalog?.hasMore == true
+                                if (records.isEmpty() && pageState.error == null && !moreEvents) EmptyContent(
                                     message = if (feature == AcademicFeature.CourseTimetable && (schoolFilters.isActive || query.isNotBlank())) stringResource(
                                         Res.string.no_matching_sessions
                                     ) else if (query.isNotBlank()) stringResource(Res.string.no_matching_records) else stringResource(
@@ -589,6 +595,16 @@ private fun StudyCatalogScreen(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(stringResource(Res.string.load_failed_retry))
+                                        }
+                                    } else if (moreEvents) item(span = { GridItemSpan(maxLineSpan) }) {
+                                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                            PomLoadingIndicator(size = InlineLoadingIndicatorSize)
+                                        }
+                                        if (settledPage == page && state.tab == page && !pageState.loadingMore && !pageState.refreshing) {
+                                            LaunchedEffect(pageState.page, query) {
+                                                if (query.isNotBlank()) delay(350)
+                                                viewModel.loadMore()
+                                            }
                                         }
                                     } else if (remoteSearch) item(span = { GridItemSpan(maxLineSpan) }) {
                                         Box(

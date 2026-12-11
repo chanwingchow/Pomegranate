@@ -114,6 +114,29 @@ class SecondClassroomApiTest {
     }
 
     @Test
+    fun sendsTheRequestedPageAndKeepsTheStatusFilter() = runTest {
+        withApi({ request ->
+            when (request.url.encodedPath) {
+                "/apps/common/login" -> reply("""{"id":"session-id"}""", token = "test-token")
+                "/apps/activityImpl/list/getActivityByUser" -> {
+                    assertEquals(mapOf("cur" to "2", "size" to "20"), params(request.url.parameters["para"]))
+                    reply("""{"records":[$event]}""")
+                }
+                "/apps/activityImpl/getmyjoinactivitylist" -> {
+                    assertEquals(mapOf("cur" to "3", "size" to "20", "type" to EventState.Finished.id.toString()),
+                        params(request.url.parameters["para"]))
+                    reply("""{"records":[]}""")
+                }
+                else -> error("Unexpected request")
+            }
+        }) { api ->
+            api.auth.login("student", "test-password")
+            assertEquals(7, api.activity.getEvents(page = 2).single().id)
+            assertEquals(emptyList(), api.activity.getMyEvents(EventState.Finished, page = 3))
+        }
+    }
+
+    @Test
     fun activityListsAndTranscriptLogsAcceptSchoolLocalDateTimes() = runTest {
         val datedEvent = event
             .replace("1700000000000", "\"2026-12-09T12:30:00\"")

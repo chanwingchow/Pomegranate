@@ -37,7 +37,8 @@ internal fun StudyAchievementCard(
         "分" -> stringResource(Res.string.points)
         else -> result.unit
     }
-    val selected = LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.id
+    val selected = isStudyTwoPane() &&
+        LocalBackStack.current.lastOrNull().studyDetailRoute()?.id == record.id
     val content: @Composable (Boolean) -> Unit = { pressed ->
         Column(
             Modifier.fillMaxWidth().padding(14.dp),

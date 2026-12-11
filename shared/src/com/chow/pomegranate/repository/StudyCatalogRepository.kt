@@ -2,6 +2,7 @@ package com.chow.pomegranate.repository
 
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.*
+import com.chow.pomegranate.service.extracurricular.api.EVENT_PAGE_SIZE
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
 import com.chow.pomegranate.service.extracurricular.model.EventState
 import com.chow.pomegranate.service.extracurricular.model.IBasicEvent
@@ -118,7 +119,13 @@ class StudyCatalogRepository(
             )
         }
 
-        AcademicFeature.Extracurricular -> StudyCatalog(
+        AcademicFeature.Extracurricular -> if (tab == 1) {
+            val events = extracurricular.activity.getEvents(page)
+            StudyCatalog(
+                listOf(StudyGroup("活动", events.distinctBy { it.id }.map { it.toStudyRecord() })),
+                hasMore = events.size == EVENT_PAGE_SIZE,
+            )
+        } else StudyCatalog(
             listOf(
                 when (tab) {
                     0 -> StudyGroup(
@@ -159,10 +166,6 @@ class StudyCatalogRepository(
                                 )
                             })
 
-                    1 -> StudyGroup(
-                        "活动",
-                        extracurricular.activity.getEvents().map { event -> event.toStudyRecord() })
-
                     else -> StudyGroup(
                         "记录",
                         extracurricular.achievement.getTranscriptLogs().items.mapIndexed { index, log ->
@@ -189,8 +192,8 @@ class StudyCatalogRepository(
         AcademicFeature.CourseSelection -> error("选课使用独立流程")
     }
 
-    suspend fun myEvents(state: EventState): List<StudyRecord> =
-        extracurricular.activity.getMyEvents(state).distinctBy { it.id }.map { event ->
+    suspend fun myEvents(state: EventState, page: Int = 1): List<StudyRecord> =
+        extracurricular.activity.getMyEvents(state, page).map { event ->
             event.toStudyRecord(subtitle = event.auditNote.orEmpty())
         }
 
