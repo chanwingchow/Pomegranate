@@ -584,6 +584,16 @@
     <string name="course_name_required">课程名称不能为空</string>
     <string name="course_notes">课程备注</string>
     <string name="course_notes_hint">添加需要记住的事项</string>
+    <string name="audit_course">蹭课</string>
+    <string name="audit_course_badge">蹭</string>
+    <string name="overlapping_audit_course">含蹭课</string>
+    <string name="audit_course_add">加入我的课表</string>
+    <string name="audit_course_already_enrolled">已在个人课表</string>
+    <string name="audit_course_remove">移除蹭课</string>
+    <string name="audit_course_local_hint">选择要蹭的课次。安排只保存在本机课表里。</string>
+    <string name="audit_course_added">已加入 %1$s 的个人课表</string>
+    <string name="audit_course_removed">已从 %1$s 的个人课表移除</string>
+    <string name="audit_course_update_failed">无法更新蹭课安排，请重试。</string>
     <string name="course_outside_selected_week">非本周课程</string>
     <string name="course_overview">课程概览</string>
     <string name="course_preference_hint">按课程设置教学班的志愿顺序；提交成功不代表最终中签。</string>
@@ -1068,4 +1078,8 @@
     <string name="weekday_and_period">星期%1$s · %2$s 节</string>
     <string name="yes">是</string>
     <string name="overlapping_courses">同一时段的 %1$s 门课程</string>
+
+    <string name="academic_account_changed">账号已切换，请重试。</string>
+    <string name="timetable_account_required">请登录当前账号后重试。</string>
+    <string name="timetable_account_mismatch">课表与当前账号或学期不一致。</string>
 </resources>

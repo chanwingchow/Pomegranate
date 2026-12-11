@@ -354,12 +354,13 @@ fun App(
 
             // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
-                val allowsOffline = when (backStack.lastOrNull()) {
+                val allowsOffline = when (val destination = backStack.lastOrNull()) {
                     MainRoute, ExamRoute, TranscriptRoute, AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
                     GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,
                     is TimetableCourseRoute, is TimetableNotesRoute, is TimetableWeekRoute, is TimetableDateRoute -> true
+                    is StudyDetailRoute -> destination.schoolTimetable != null
                     else -> false
                 }
                 if (demoEnabled != true && sessionState is SessionState.Expired && !allowsOffline &&

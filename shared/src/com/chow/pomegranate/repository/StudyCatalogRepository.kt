@@ -362,11 +362,10 @@ internal fun CourseTimetable.toStudyCatalog(
                 "课程",
                 matches.groupBy { it.name }.entries.sortedBy { it.key }.map { (name, courses) ->
                     val teachers = courses.mapNotNull { it.teacher }.distinct().joinToString(text.separator)
-                    val sections = courses.sortedWith(
-                        compareBy(
-                            { it.dayOfWeek.ordinal },
-                            { it.sections.minOrNull() ?: 0 })
+                    val orderedCourses = courses.sortedWith(
+                        compareBy({ it.dayOfWeek.ordinal }, { it.sections.minOrNull() ?: 0 })
                     )
+                    val sections = orderedCourses
                         .mapIndexed { index, course ->
                             val periods = course.sections.sorted().joinToString(text.separator)
                             val weekday = text.weekdays[course.dayOfWeek.ordinal]
@@ -390,7 +389,8 @@ internal fun CourseTimetable.toStudyCatalog(
                             "timetable:$name",
                             name,
                             "$semester · $count",
-                            sections
+                            sections,
+                            schoolTimetable = CourseTimetable(semester, orderedCourses),
                         )
                     )
                 })

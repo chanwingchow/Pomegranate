@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.audit_course_badge
+import com.chow.pomegranate.overlapping_audit_course
 import com.chow.pomegranate.course_outside_selected_week
 import com.chow.pomegranate.overlapping_courses_hint
 import org.jetbrains.compose.resources.stringResource
@@ -47,6 +49,8 @@ internal fun TimetableCourseCard(
     nameOverride: String? = null,
     classroomOverride: String? = null,
     colorOverride: Color? = null,
+    isAudited: Boolean = false,
+    hasOverlappingAudit: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -61,11 +65,16 @@ internal fun TimetableCourseCard(
         else -> colors.secondaryContainer
     }
     val shape = MaterialTheme.shapes.medium
-    val containerColor = if (otherWeek) colors.surfaceContainerLow else color
+    val containerColor = when {
+        otherWeek -> colors.surfaceContainerLow
+        isAudited -> mutedAuditCardColor(color, colors.surface)
+        else -> color
+    }
     val darkTheme = colors.surface.luminance() < .5f
     val description = listOfNotNull(
         stringResource(Res.string.course_outside_selected_week).takeIf { otherWeek },
         stringResource(Res.string.overlapping_courses_hint, count).takeIf { count > 1 },
+        stringResource(Res.string.overlapping_audit_course).takeIf { hasOverlappingAudit },
     ).joinToString(", ")
     Box(modifier.semantics(mergeDescendants = true) { stateDescription = description }) {
         // 叠层只在卡片外缘画提示，不占名称或教室的布局空间。
@@ -124,6 +133,7 @@ internal fun TimetableCourseCard(
                     else -> typography.labelSmall
                 }
                 val density = LocalDensity.current
+                val showAuditBadge = isAudited || hasOverlappingAudit
                 val textAlign = if (compactWeek) TextAlign.Center else TextAlign.Start
                 val nameLineHeight = with(density) { nameStyle.lineHeight.toDp() }
                 val roomLines = if (compactWeek) {
@@ -133,8 +143,7 @@ internal fun TimetableCourseCard(
                     (roomHeight / roomLineHeight).toInt().coerceIn(1, 4)
                 } else 2
                 Column(
-                    Modifier.fillMaxSize()
-                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                    Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = verticalPadding),
                     verticalArrangement = Arrangement.spacedBy(
                         spacing,
                         if (compactWeek) Alignment.CenterVertically else Alignment.Top,
@@ -173,8 +182,32 @@ internal fun TimetableCourseCard(
                         )
                     }
                 }
+                if (showAuditBadge) {
+                    TimetableAuditBadge(Modifier.align(Alignment.TopEnd))
+                }
             }
         }
+    }
+}
+
+internal fun mutedAuditCardColor(base: Color, surface: Color): Color = lerp(base, surface, .35f)
+
+@Composable
+internal fun TimetableAuditBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        Text(
+            stringResource(Res.string.audit_course_badge),
+            Modifier.padding(start = 3.dp, end = 4.dp, top = 2.dp, bottom = 1.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 8.5.sp, lineHeight = 10.5.sp, letterSpacing = 0.sp,
+            ),
+            maxLines = 1,
+        )
     }
 }
 

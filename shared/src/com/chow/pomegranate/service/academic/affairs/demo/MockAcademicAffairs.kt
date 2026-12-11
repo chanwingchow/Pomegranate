@@ -98,6 +98,17 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         ),
         TimetableCourse("大学体育", "王晨", "1-18周", "体育馆", DayOfWeek.FRIDAY, setOf(3, 4)),
     )
+    private val extraSchoolCourses = listOf(
+        TimetableCourse(
+            "中国书法鉴赏", "陈思雨", "1-18周", "博学楼405", DayOfWeek.MONDAY, setOf(3, 4), "通识演示 1 班",
+        ),
+        TimetableCourse(
+            "电影赏析", "李若溪", "1-18周", "乐学楼503", DayOfWeek.WEDNESDAY, setOf(5, 6), "通识演示 2 班",
+        ),
+        TimetableCourse(
+            "大学英语", "周明", "1-18周", "博学楼405", DayOfWeek.TUESDAY, setOf(3, 4), "外语演示 1 班",
+        ),
+    )
     private val classrooms = mapOf(
         Campus.Canton to listOf("博学楼405", "立德楼321", "敏学楼206", "乐学楼503", "尚学楼307"),
         Campus.Foshan to listOf("励学楼409", "拓新楼135", "笃行楼217", "同心楼304", "厚德楼104"),
@@ -169,7 +180,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
                         clazz = "计算机演示 ${classIndex} 班",
                     )
                 }
-            })
+            } + extraSchoolCourses,
+        )
 
         override suspend fun getExamSchedule(semester: Semester): ExamSchedule {
             val year = semester.year + 1

@@ -87,6 +87,7 @@ import com.chow.pomegranate.timetable_period_number
 import com.chow.pomegranate.timetable_week_view
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.campusmap.campusInLocation
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.week_number
 import kotlin.math.roundToInt
@@ -912,6 +913,7 @@ private fun TimetableWeek(
                         !first.isInWeek(week),
                         customizations[key],
                         courseColors[first.name],
+                        hasOverlappingAudit = !first.isAudited && courses.any { it.isAudited && it.isInWeek(week) },
                     ) { onClick(courses, row, day) }
                 }
             }
@@ -931,6 +933,7 @@ private fun CourseCell(
     otherWeek: Boolean,
     customization: TimetableCourseCustomization?,
     courseColor: Color?,
+    hasOverlappingAudit: Boolean,
     onClick: () -> Unit
 ) {
     TimetableCourseCard(
@@ -947,6 +950,8 @@ private fun CourseCell(
         nameOverride = customization?.name,
         classroomOverride = customization?.classroom,
         colorOverride = courseColor,
+        isAudited = course.isAudited,
+        hasOverlappingAudit = hasOverlappingAudit,
         onClick = onClick
     )
 }
@@ -999,8 +1004,9 @@ private fun TimetableDayCourseCard(
     onClick: () -> Unit,
 ) {
     val sections = course.sections.sorted()
-    val continuousTime = timetableTimeFor(sections, campus)
-    val time = continuousTime ?: sections.mapNotNull { timetableTimeFor(listOf(it), campus) }.joinToString(" · ")
+    val lessonCampus = if (course.isAudited) course.classroom?.let(::campusInLocation) ?: campus else campus
+    val continuousTime = timetableTimeFor(sections, lessonCampus)
+    val time = continuousTime ?: sections.mapNotNull { timetableTimeFor(listOf(it), lessonCampus) }.joinToString(" · ")
     val sectionLabel = if (continuousTime != null && sections.size > 1) {
         "${sections.first()}–${sections.last()}"
     } else sections.joinToString("、")
@@ -1011,52 +1017,62 @@ private fun TimetableDayCourseCard(
 
     ExpressiveActionCard(
         onClick = onClick,
-        containerColor = if (otherWeek) Color.Unspecified else courseColor ?: Color.Unspecified,
+        containerColor = when {
+            otherWeek -> Color.Unspecified
+            course.isAudited -> mutedAuditCardColor(courseColor ?: colors.surfaceContainerLow, colors.surface)
+            else -> courseColor ?: Color.Unspecified
+        },
     ) { _ ->
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (time.isNotEmpty() || sectionLabel.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (time.isNotEmpty()) Text(
-                        time,
-                        modifier = Modifier.weight(1f),
-                        style = typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        color = colors.primary
-                    )
-                    if (sectionLabel.isNotEmpty()) Surface(
-                        color = colors.surfaceContainerHighest,
-                        contentColor = colors.onSurfaceVariant,
-                        shape = MaterialTheme.shapes.small
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (time.isNotEmpty() || sectionLabel.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            stringResource(Res.string.timetable_period_number, sectionLabel),
-                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = typography.labelMedium
+                        if (time.isNotEmpty()) Text(
+                            time,
+                            modifier = Modifier.weight(1f),
+                            style = typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            color = colors.primary
                         )
+                        if (sectionLabel.isNotEmpty()) Surface(
+                            color = colors.surfaceContainerHighest,
+                            contentColor = colors.onSurfaceVariant,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                stringResource(Res.string.timetable_period_number, sectionLabel),
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = typography.labelMedium
+                            )
+                        }
                     }
                 }
-            }
-            Text(
-                courseNameText(course.name, customization?.name),
-                style = typography.titleMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (room != null || teacher != null || otherWeek) FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                room?.let { TimetableDayMetadata(Icons.Outlined.LocationOn, stringResource(Res.string.classroom), it) }
-                teacher?.let { TimetableDayMetadata(Icons.Outlined.PersonOutline, stringResource(Res.string.instructor), it) }
-                if (otherWeek) Text(
-                    stringResource(Res.string.outside_week),
-                    style = typography.labelLarge,
-                    color = colors.onSurfaceVariant
+                Text(
+                    courseNameText(course.name, customization?.name),
+                    style = typography.titleMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (room != null || teacher != null || otherWeek) FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    room?.let { TimetableDayMetadata(Icons.Outlined.LocationOn, stringResource(Res.string.classroom), it) }
+                    teacher?.let { TimetableDayMetadata(Icons.Outlined.PersonOutline, stringResource(Res.string.instructor), it) }
+                    if (otherWeek) Text(
+                        stringResource(Res.string.outside_week),
+                        style = typography.labelLarge,
+                        color = colors.onSurfaceVariant
+                    )
+                }
             }
+            if (course.isAudited) TimetableAuditBadge(Modifier.align(Alignment.TopEnd))
         }
     }
 }

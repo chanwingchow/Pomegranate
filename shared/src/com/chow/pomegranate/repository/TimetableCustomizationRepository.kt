@@ -2,6 +2,7 @@ package com.chow.pomegranate.repository
 
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.foundation.Semester
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,9 +30,14 @@ data class TimetableLesson(
     val day: Int,
     val sections: List<Int>,
     val clazz: String?,
+    val isAudited: Boolean = false,
 )
 
-internal fun Timetable.ownerKey(): String = Json.encodeToString(listOf(userId, semester.toString()))
+internal fun Timetable.ownerKey(): String = timetableOwnerKey(userId, semester)
+
+internal fun timetableOwnerKey(userId: String, semester: Semester): String =
+    Json.encodeToString(listOf(userId, semester.toString()))
+
 internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
     owner,
     Json.encodeToString(
@@ -40,9 +46,9 @@ internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
             dayOfWeek.ordinal.toString(),
             sections.sorted().joinToString(","),
             clazz.orEmpty().trim()
-        )
+        ) + if (isAudited) listOf("audit", teacher.orEmpty(), classroom.orEmpty(), weeksString) else emptyList()
     ),
-    name, teacher, classroom, weeksString, dayOfWeek.ordinal, sections.sorted(), clazz
+    name, teacher, classroom, weeksString, dayOfWeek.ordinal, sections.sorted(), clazz, isAudited
 )
 
 @Single

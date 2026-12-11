@@ -40,4 +40,5 @@ data class TimetableCourse(
     val dayOfWeek: DayOfWeek,
     val sections: Set<Int>,
     val clazz: String? = null,
+    val isAudited: Boolean = false,
 )

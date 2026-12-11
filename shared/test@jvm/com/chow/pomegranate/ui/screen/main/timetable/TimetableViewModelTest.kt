@@ -35,7 +35,7 @@ class TimetableViewModelTest {
 
     @Test
     fun aNewSessionStartsOnTodayInsteadOfThePreviouslyBrowsedWeek() = runTest(dispatcher) {
-        withFixture { preferences, service, model ->
+        withFixture { preferences, service, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
             val owner = service.enrollment.getTimetable(Semester.now()).ownerKey()
             preferences.set("timetable_last_week:$owner", "9")
@@ -59,7 +59,7 @@ class TimetableViewModelTest {
 
     @Test
     fun chosenDayAndWeekViewsAreRestoredByNewSessions() = runTest(dispatcher) {
-        withFixture { preferences, _, model ->
+        withFixture { preferences, _, _, model ->
             val first = model()
             advanceUntilIdle()
             assertNull(first.dayView.value)
@@ -77,7 +77,7 @@ class TimetableViewModelTest {
 
     @Test
     fun refreshKeepsTemporaryNavigationAndReturningToTodayResetsIt() = runTest(dispatcher) {
-        withFixture { preferences, _, model ->
+        withFixture { preferences, _, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
             val viewModel = model()
             viewModel.uiState.first { it is TimetableUiState.Success }
@@ -100,7 +100,7 @@ class TimetableViewModelTest {
     @Test
     fun crossingIntoAnotherWeekUpdatesTheCalendarWithoutSavingTemporaryBrowsing() =
         runTest(dispatcher) {
-            withFixture { preferences, _, model ->
+            withFixture { preferences, _, _, model ->
                 val today = LocalDate(2026, 11, 8)
                 AcademicWeekRepository(preferences).set(8, today)
                 val viewModel = model()
@@ -118,7 +118,42 @@ class TimetableViewModelTest {
             }
         }
 
-    private suspend fun withFixture(block: suspend (AppPreferenceRepository, MockAcademicAffairs, () -> TimetableViewModel) -> Unit) {
+    @Test
+    fun anOpenPersonalTimetableShowsAndRemovesAnAuditedMeetingWithoutRefreshing() = runTest(dispatcher) {
+        withFixture { _, service, repository, model ->
+            val viewModel = model()
+            val initial = viewModel.uiState.first { it is TimetableUiState.Success } as TimetableUiState.Success
+            val account = LocalAccount(initial.timetable.userId)
+            val semester = initial.timetable.semester
+            val enrolled = initial.timetable.courses.first { it.dayOfWeek == DayOfWeek.TUESDAY }
+            val schoolCourses = service.enrollment.getCourseTimetable(semester).courses
+            val duplicate = schoolCourses.first { it.matchesEnrolledMeeting(enrolled) }
+            assertFalse(repository.setCourseAudited(account, semester, duplicate, added = true))
+
+            val freeCourse = schoolCourses.first { it.name == "中国书法鉴赏" }
+            assertTrue(initial.timetable.courses.none { it.dayOfWeek == freeCourse.dayOfWeek && it.sections.any(freeCourse.sections::contains) })
+
+            val course = schoolCourses.first {
+                it.dayOfWeek == enrolled.dayOfWeek && it.sections == enrolled.sections && !it.matchesEnrolledMeeting(enrolled)
+            }
+
+            repository.setCourseAudited(account, semester, course, added = true)
+            val withAudit = viewModel.uiState.first { state ->
+                state is TimetableUiState.Success && state.timetable.courses.any { it.isAudited }
+            } as TimetableUiState.Success
+            assertEquals(initial.timetable.courses + course.copy(isAudited = true), withAudit.timetable.courses)
+
+            repository.setCourseAudited(account, semester, course, added = false)
+            val restored = viewModel.uiState.first { state ->
+                state is TimetableUiState.Success && state.timetable == initial.timetable
+            } as TimetableUiState.Success
+            assertEquals(initial.week, restored.week)
+        }
+    }
+
+    private suspend fun withFixture(
+        block: suspend (AppPreferenceRepository, MockAcademicAffairs, TimetableRepository, () -> TimetableViewModel) -> Unit,
+    ) {
         val file = Files.createTempFile("timetable-navigation-", ".db")
         val database =
             Room.databaseBuilder<AppDatabase>(file.toString()).setDriver(BundledSQLiteDriver())
@@ -129,7 +164,7 @@ class TimetableViewModelTest {
         val repository = TimetableRepository(service, session, AcademicSnapshotRepository(database.academicSnapshotDao()))
         val models = mutableListOf<TimetableViewModel>()
         try {
-            block(preferences, service) {
+            block(preferences, service, repository) {
                 TimetableViewModel(
                     repository,
                     preferences,

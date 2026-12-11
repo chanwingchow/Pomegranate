@@ -4,13 +4,16 @@ import com.chow.pomegranate.data.local.AcademicSnapshotDao
 import com.chow.pomegranate.data.local.AcademicSnapshotEntity
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DayOfWeek
 import kotlin.test.*
 
 class TimetableRepositoryTest {
@@ -98,6 +101,51 @@ class TimetableRepositoryTest {
         assertFailsWith<IllegalStateException> { repository.getTimetable() }
         assertNull(repository.current.value)
     }
+
+    @Test
+    fun auditedMeetingsAreLocalToTheAccountAndSemesterAndSurviveRefresh() = runTest {
+        val demo = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession().apply { userId.value = MockAcademicAffairs.USER_ID }
+        val snapshots = memoryAcademicSnapshots()
+        val repository = TimetableRepository(demo, session, snapshots)
+        val account = LocalAccount(MockAcademicAffairs.USER_ID)
+        val term = Semester.now()
+        val course = TimetableCourse("书法", "张老师", "1-16周(单)", "教学楼 A101", DayOfWeek.MONDAY, setOf(1, 2))
+        val audit = course.copy(isAudited = true)
+
+        repository.setCourseAudited(account, term, course, added = true)
+        repository.setCourseAudited(account, term, course, added = true)
+        val restarted = TimetableRepository(demo, session, snapshots)
+        assertEquals(listOf(audit), restarted.observeAuditedCourses(account, term).first())
+        assertEquals(emptyList(), restarted.observeAuditedCourses(account, term.next()).first())
+        assertEquals(emptyList(), restarted.observeAuditedCourses(account.copy(isDemo = true), term).first())
+        assertEquals(emptyList(), restarted.observeAuditedCourses(LocalAccount("another-account"), term).first())
+        assertFailsWith<IllegalStateException> {
+            restarted.setCourseAudited(LocalAccount("another-account"), term, course, added = false)
+        }
+
+        val official = restarted.getTimetable(term, refresh = true)
+        assertFalse(restarted.setCourseAudited(account, term, official.courses.first(), added = true))
+        val courseWithoutClass = official.courses.first { it.clazz == null }
+        assertFalse(restarted.setCourseAudited(account, term, courseWithoutClass.copy(clazz = "演示班"), added = true))
+        val audits = restarted.observeAuditedCourses(account, term).first()
+        assertEquals(listOf(audit), audits)
+        assertEquals(listOf(audit), null.withAuditedCourses(account, term, audits)?.courses)
+        assertEquals(official.courses + audit, official.withAuditedCourses(account, term, audits)?.courses)
+        val enrolled = official.copy(courses = listOf(course))
+        assertEquals(enrolled, enrolled.withAuditedCourses(account, term, audits))
+        val otherClass = audit.copy(clazz = "计算机演示 2 班")
+        assertEquals(enrolled, enrolled.withAuditedCourses(account, term, listOf(otherClass)))
+        val knownClass = course.copy(clazz = "计算机演示 1 班")
+        val knownSchedule = enrolled.copy(courses = listOf(knownClass))
+        assertEquals(listOf(knownClass, otherClass), knownSchedule.withAuditedCourses(account, term, listOf(otherClass))?.courses)
+        assertEquals(official, restarted.readSaved(account, term))
+
+        restarted.deleteSaved(account, term)
+        assertEquals(listOf(term), restarted.observeAuditedSemesters(account).first())
+        restarted.setCourseAudited(account, term, course, added = false)
+        assertEquals(emptyList(), restarted.observeAuditedSemesters(account).first())
+    }
 }
 
 internal fun memoryAcademicSnapshots() = AcademicSnapshotRepository(object : AcademicSnapshotDao {
@@ -105,6 +153,10 @@ internal fun memoryAcademicSnapshots() = AcademicSnapshotRepository(object : Aca
 
     override suspend fun get(userId: String, key: String, isDemo: Boolean): AcademicSnapshotEntity? =
         entries.value[Triple(userId, key, isDemo)]
+
+    override fun observePayload(userId: String, key: String, isDemo: Boolean) = entries.map { values ->
+        values[Triple(userId, key, isDemo)]?.payload
+    }
 
     override suspend fun save(snapshot: AcademicSnapshotEntity) {
         entries.value = entries.value + (Triple(snapshot.userId, snapshot.key, snapshot.isDemo) to snapshot)

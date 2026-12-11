@@ -541,6 +541,16 @@
     <string name="course_name_required">Enter a course name</string>
     <string name="course_notes">Course notes</string>
     <string name="course_notes_hint">Add a note</string>
+    <string name="audit_course">Auditing</string>
+    <string name="audit_course_badge">Audit</string>
+    <string name="overlapping_audit_course">Includes an audited class</string>
+    <string name="audit_course_add">Add to my timetable</string>
+    <string name="audit_course_already_enrolled">Already in your timetable</string>
+    <string name="audit_course_remove">Remove audited class</string>
+    <string name="audit_course_local_hint">Choose a class to audit. It’s saved to your timetable on this device only.</string>
+    <string name="audit_course_added">Added to your timetable for %1$s</string>
+    <string name="audit_course_removed">Removed from your timetable for %1$s</string>
+    <string name="audit_course_update_failed">Couldn’t update the audited class. Try again.</string>
     <string name="course_outside_selected_week">Outside the selected week</string>
     <string name="course_overview">Course overview</string>
     <string name="course_preference_hint">Rank sections for each course. Submitting does not guarantee a seat in the lottery.</string>
@@ -1025,4 +1035,8 @@
     <string name="weekday_and_period">%1$s · Period %2$s</string>
     <string name="yes">Yes</string>
     <string name="overlapping_courses">%1$s courses at this time</string>
+
+    <string name="academic_account_changed">Your account has changed. Try again.</string>
+    <string name="timetable_account_required">Sign in to the current account and try again.</string>
+    <string name="timetable_account_mismatch">This timetable does not match the current account or semester.</string>
 </resources>

@@ -1,16 +1,26 @@
 package com.chow.pomegranate.repository
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_account_changed
+import com.chow.pomegranate.i18n.AcademicStateException
+import com.chow.pomegranate.i18n.checkAcademicState
+import com.chow.pomegranate.login_required
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
+import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
+import com.chow.pomegranate.timetable_account_mismatch
+import com.chow.pomegranate.timetable_account_required
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 import org.koin.core.annotation.Single
 
 /** 课表数据仓库。 */
@@ -21,7 +31,10 @@ class TimetableRepository(
     private val snapshots: AcademicSnapshotRepository,
 ) {
     private val storagePrefix = "personal_timetable:"
+    private val auditPrefix = "audited_courses:"
+    private val auditSerializer = ListSerializer(TimetableCourse.serializer())
     private val mutex = Mutex()
+    private val auditMutex = Mutex()
     private val synced = mutableMapOf<Pair<LocalAccount, Semester>, Timetable>()
     val current: StateFlow<Timetable?>
         field = MutableStateFlow<Timetable?>(null)
@@ -34,8 +47,35 @@ class TimetableRepository(
 
     internal fun observeSavedSemesters(account: LocalAccount) = snapshots.observeSemesters(account, storagePrefix)
 
+    internal fun observeAuditedSemesters(account: LocalAccount) = snapshots.observeSemesters(account, auditPrefix)
+
+    internal fun observeAuditedCourses(account: LocalAccount, semester: Semester) =
+        snapshots.observe(account, "$auditPrefix$semester", auditSerializer).map { it.orEmpty() }
+
+    internal fun observeEnrolledCourses(account: LocalAccount, semester: Semester) =
+        snapshots.observe(account, "$storagePrefix$semester", Timetable.serializer()).map { it?.courses.orEmpty() }
+
+    /** 仅当添加的课次已在正式课表中时返回 false。 */
+    internal suspend fun setCourseAudited(
+        account: LocalAccount, semester: Semester, course: TimetableCourse, added: Boolean,
+    ): Boolean = auditMutex.withLock {
+        checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
+        if (added && readSaved(account, semester)?.courses?.any(course::matchesEnrolledMeeting) == true) {
+            return@withLock false
+        }
+        val key = "$auditPrefix$semester"
+        val entry = course.copy(isAudited = true)
+        val saved = snapshots.observe(account, key, auditSerializer).first().orEmpty()
+        val updated = if (added) (saved + entry).distinct() else saved - entry
+        if (updated != saved) {
+            if (updated.isEmpty()) snapshots.delete(account, key)
+            else snapshots.save(account, key, auditSerializer, updated)
+        }
+        true
+    }
+
     internal suspend fun deleteSaved(account: LocalAccount, semester: Semester) = mutex.withLock {
-        check(session.localAccount.first() == account) { "账号已切换，请重试。" }
+        checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
         snapshots.delete(account, "$storagePrefix$semester")
         val removed = synced.remove(account to semester)
         if (removed != null && current.value === removed) current.value = null
@@ -47,14 +87,15 @@ class TimetableRepository(
         refresh: Boolean = false,
         account: LocalAccount? = null,
     ): Timetable = mutex.withLock {
-        val owner = account ?: checkNotNull(session.localAccount.first()) { "请先登录。" }
+        val owner = account ?: session.localAccount.first() ?: throw AcademicStateException(Res.string.login_required)
         requireActive(owner)
         val key = owner to semester
         val result = synced[key]?.takeUnless { refresh } ?: run {
             val timetable = academicAffairs.enrollment.getTimetable(semester)
-            check(timetable.semester == semester && (owner.isDemo || timetable.userId == owner.userId)) {
-                "课表与当前账号或学期不一致。"
-            }
+            checkAcademicState(
+                timetable.semester == semester && (owner.isDemo || timetable.userId == owner.userId),
+                Res.string.timetable_account_mismatch,
+            )
             requireActive(owner)
             snapshots.save(owner, "$storagePrefix$semester", Timetable.serializer(), timetable)
             synced[key] = timetable
@@ -65,7 +106,25 @@ class TimetableRepository(
     }
 
     private suspend fun requireActive(account: LocalAccount) {
-        check(session.localAccount.first() == account && session.userId.value == account.userId &&
-            session.state.value == SessionState.Active) { "请登录当前账号后重试。" }
+        checkAcademicState(
+            session.localAccount.first() == account && session.userId.value == account.userId &&
+                session.state.value == SessionState.Active,
+            Res.string.timetable_account_required,
+        )
     }
 }
+
+internal fun Timetable?.withAuditedCourses(
+    account: LocalAccount, semester: Semester, audited: List<TimetableCourse>,
+): Timetable? {
+    if (audited.isEmpty()) return this
+    val timetable = this ?: Timetable(account.userId, semester, emptyList(), null)
+    return timetable.copy(
+        courses = timetable.courses + audited.filterNot { audit -> timetable.courses.any(audit::matchesEnrolledMeeting) },
+    )
+}
+
+/** 个人课表可能不返回班级，只有两边都明确提供且不同的班级才能区分课次。 */
+internal fun TimetableCourse.matchesEnrolledMeeting(enrolled: TimetableCourse): Boolean =
+    (clazz.isNullOrBlank() || enrolled.clazz.isNullOrBlank() || clazz.trim() == enrolled.clazz.trim()) &&
+        copy(clazz = null, isAudited = false) == enrolled.copy(clazz = null, isAudited = false)

@@ -541,6 +541,16 @@
     <string name="course_name_required">課程名稱不能為空</string>
     <string name="course_notes">課程備註</string>
     <string name="course_notes_hint">新增需要記住的事項</string>
+    <string name="audit_course">旁聽</string>
+    <string name="audit_course_badge">旁</string>
+    <string name="overlapping_audit_course">含旁聽</string>
+    <string name="audit_course_add">加入我的課表</string>
+    <string name="audit_course_already_enrolled">已在個人課表</string>
+    <string name="audit_course_remove">移除旁聽課次</string>
+    <string name="audit_course_local_hint">選擇要旁聽的課次。安排只儲存在此裝置的課表中。</string>
+    <string name="audit_course_added">已加入 %1$s 的個人課表</string>
+    <string name="audit_course_removed">已從 %1$s 的個人課表移除</string>
+    <string name="audit_course_update_failed">無法更新旁聽安排，請再試一次。</string>
     <string name="course_outside_selected_week">非本週課程</string>
     <string name="course_overview">課程概覽</string>
     <string name="course_preference_hint">按課程設定教學班的志願順序；提交成功不代表最終中籤。</string>
@@ -1025,4 +1035,8 @@
     <string name="weekday_and_period">星期%1$s · %2$s 節</string>
     <string name="yes">是</string>
     <string name="overlapping_courses">同一時段的 %1$s 門課程</string>
+
+    <string name="academic_account_changed">帳號已切換，請再試一次。</string>
+    <string name="timetable_account_required">請登入目前帳號後再試一次。</string>
+    <string name="timetable_account_mismatch">課表與目前帳號或學期不符。</string>
 </resources>

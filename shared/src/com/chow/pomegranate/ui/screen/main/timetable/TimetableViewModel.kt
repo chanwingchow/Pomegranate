@@ -10,6 +10,7 @@ import com.chow.pomegranate.repository.TimetableCourseCustomization
 import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.repository.currentLocalDate
 import com.chow.pomegranate.repository.ownerKey
+import com.chow.pomegranate.repository.withAuditedCourses
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
@@ -19,6 +20,7 @@ import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.session.isLoggedInWithWait
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -72,6 +74,8 @@ class TimetableViewModel(
     private val date = MutableStateFlow(currentLocalDate())
 
     private data class SemesterSelection(val semester: Semester, val loadOnSelection: Boolean = true)
+
+    private data class OfficialTimetable(val timetable: Timetable? = null, val emptyState: TimetableUiState)
 
     private val selection = MutableStateFlow(SemesterSelection(Semester.now()))
     val semester = selection.map { it.semester }
@@ -161,16 +165,31 @@ class TimetableViewModel(
                 } else {
                     selection.collectLatest { selected ->
                         clearTimetable()
-                        if (!selected.loadOnSelection) uiState.value = TimetableUiState.NotSaved
-                        refreshRequests.onStart { if (selected.loadOnSelection) emit(false) }
-                            .collectLatest { refresh ->
-                                isRefreshing.value = refresh
-                                try {
-                                    load(account, selected.semester, refresh)
-                                } finally {
-                                    isRefreshing.value = false
+                        uiState.value = if (selected.loadOnSelection) TimetableUiState.Loading else TimetableUiState.NotSaved
+                        val official = MutableStateFlow(OfficialTimetable(emptyState = uiState.value))
+                        coroutineScope {
+                            launch {
+                                combine(official, repository.observeAuditedCourses(account, selected.semester)) { data, audited ->
+                                    data.timetable.withAuditedCourses(account, selected.semester, audited) to data.emptyState
+                                }.collect { (timetable, emptyState) ->
+                                    if (timetable == null) {
+                                        loadedTimetable = null
+                                        uiState.value = emptyState
+                                    } else {
+                                        show(timetable)
+                                    }
                                 }
                             }
+                            refreshRequests.onStart { if (selected.loadOnSelection) emit(false) }
+                                .collectLatest { refresh ->
+                                    isRefreshing.value = refresh
+                                    try {
+                                        load(account, selected.semester, refresh, official)
+                                    } finally {
+                                        isRefreshing.value = false
+                                    }
+                                }
+                        }
                     }
                 }
             }
@@ -256,37 +275,40 @@ class TimetableViewModel(
         refreshRequests.tryEmit(true)
     }
 
-    private suspend fun load(account: LocalAccount, semester: Semester, refresh: Boolean) {
-        if (loadedTimetable == null) {
-            uiState.value = TimetableUiState.Loading
-            runSuspendCatching { repository.readSaved(account, semester)?.let { show(it) } }
+    private suspend fun load(
+        account: LocalAccount, semester: Semester, refresh: Boolean, official: MutableStateFlow<OfficialTimetable>,
+    ) {
+        if (official.value.timetable == null) {
+            official.value = OfficialTimetable(emptyState = TimetableUiState.Loading)
+            runSuspendCatching { repository.readSaved(account, semester) }.getOrNull()?.let {
+                official.value = official.value.copy(timetable = it)
+            }
         }
 
         val loggedIn = runSuspendCatching { sessionManager.isLoggedInWithWait() }.getOrDefault(false)
         if (!loggedIn) {
             isRefreshing.value = false
-            if (loadedTimetable == null) {
-                uiState.value = TimetableUiState.NotLoggedIn
-            } else if (refresh) {
-                mutableRefreshFailures.tryEmit(Unit)
+            if (official.value.timetable == null) {
+                official.value = OfficialTimetable(emptyState = TimetableUiState.NotLoggedIn)
             }
+            if (loadedTimetable != null && refresh) mutableRefreshFailures.tryEmit(Unit)
         }
         // 自动登录超时后仍可在同一账号后来登录成功时同步。
         combine(sessionManager.userId, sessionManager.state) { id, state ->
             id == account.userId && state == SessionState.Active
         }.first { it }
 
-        if (loadedTimetable == null) uiState.value = TimetableUiState.Loading
-        val result = runSuspendCatching {
-            show(repository.getTimetable(semester, refresh, account))
+        if (official.value.timetable == null) {
+            official.value = OfficialTimetable(emptyState = TimetableUiState.Loading)
         }
-        result.onFailure { failure ->
-            if (loadedTimetable == null) {
-                uiState.value = TimetableUiState.Error(failure)
-            } else if (refresh) {
-                mutableRefreshFailures.tryEmit(Unit)
+        runSuspendCatching { repository.getTimetable(semester, refresh, account) }
+            .onSuccess { official.value = official.value.copy(timetable = it) }
+            .onFailure { failure ->
+                if (official.value.timetable == null) {
+                    official.value = OfficialTimetable(emptyState = TimetableUiState.Error(failure))
+                }
+                if (loadedTimetable != null && refresh) mutableRefreshFailures.tryEmit(Unit)
             }
-        }
     }
 
     private suspend fun show(timetable: Timetable) {

@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.course_schedule
-import com.chow.pomegranate.days_of_week
 import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.no_registered_course_schedule
 import com.chow.pomegranate.periods
@@ -120,7 +119,7 @@ internal fun CourseSelectionTimetableContent(
                                         "selected-table:$rowIndex:$day:$entryIndex", entry.title,
                                         stringResource(
                                             Res.string.weekday_and_period,
-                                            stringArrayResource(Res.array.days_of_week)[day],
+                                            stringArrayResource(Res.array.days_of_week_abbr)[day],
                                             row.sections
                                         ), sections = listOf(
                                             StudySection(

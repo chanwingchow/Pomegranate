@@ -90,6 +90,10 @@ internal fun PersonalTimetableSemestersSheet(route: PersonalTimetableSemestersRo
         remember { account?.let(repository::observeSavedSemesters) ?: flowOf(emptyList()) }
             .collectAsState(initial = emptyList())
     }
+    val audited by key(account, repository) {
+        remember { account?.let(repository::observeAuditedSemesters) ?: flowOf(emptyList()) }
+            .collectAsState(initial = emptyList())
+    }
     val stack = LocalBackStack.current
     val results = LocalResultEventBus.current
     val snackbar = remember { SnackbarHostState() }
@@ -102,7 +106,7 @@ internal fun PersonalTimetableSemestersSheet(route: PersonalTimetableSemestersRo
     val recent = remember(current, visibleTerms) {
         generateSequence(current, Semester::previous).take(visibleTerms).toList()
     }
-    val options = (recent + saved + route.selected).distinct().sortedDescending()
+    val options = (recent + saved + audited + route.selected).distinct().sortedDescending()
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .8f }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {

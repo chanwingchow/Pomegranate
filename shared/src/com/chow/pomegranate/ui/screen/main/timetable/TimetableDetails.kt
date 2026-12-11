@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.audit_course
 import com.chow.pomegranate.class_group
 import com.chow.pomegranate.classroom
 import com.chow.pomegranate.classroom_example
@@ -32,7 +33,7 @@ import com.chow.pomegranate.course_notes
 import com.chow.pomegranate.course_notes_hint
 import com.chow.pomegranate.course_outside_selected_week
 import com.chow.pomegranate.course_short_name_hint
-import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.displayed_as
 import com.chow.pomegranate.edit_course_information
 import com.chow.pomegranate.i18n.LocalAppLanguage
@@ -47,14 +48,20 @@ import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.restore_academic_data
 import com.chow.pomegranate.save
 import com.chow.pomegranate.save_failed_reason
+import com.chow.pomegranate.service.academic.affairs.model.Timetable
+import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.time
 import com.chow.pomegranate.timetable_notes
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.campusmap.campusInLocation
 import com.chow.pomegranate.week
 import com.chow.pomegranate.weekday_and_period
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DayOfWeek
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -69,7 +76,8 @@ data class TimetableNotesRoute(val note: String) : NavKey
 data class TimetableCourseRoute(
     val detail: StudyDetailRoute,
     val lessons: List<TimetableLesson> = emptyList(),
-    val week: Int = 0
+    val week: Int = 0,
+    val semester: Semester? = null,
 ) : NavKey
 
 @Serializable
@@ -79,8 +87,8 @@ data class TimetableEditRoute(
 ) : NavKey
 
 internal fun timetableCourseRoute(
-    timetable: com.chow.pomegranate.service.academic.affairs.model.Timetable,
-    courses: List<com.chow.pomegranate.service.academic.affairs.model.TimetableCourse>,
+    timetable: Timetable,
+    courses: List<TimetableCourse>,
     week: Int,
     row: Int,
     day: Int
@@ -91,7 +99,7 @@ internal fun timetableCourseRoute(
             "timetable:$week:$row:$day",
             if (courses.size == 1) courses.first().name else "同一时段的 ${courses.size} 门课程",
             "星期${"一二三四五六日"[day]} · ${row * 2 + 1}-${row * 2 + 2} 节"
-        ), lessons, week
+        ), lessons, week, timetable.semester
     )
 }
 
@@ -130,12 +138,17 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
     )
         ?: com.chow.pomegranate.service.foundation.Campus.Canton
     val owner = route.lessons.firstOrNull()?.owner
+    val account = if (route.lessons.any { it.isAudited }) {
+        val session = koinInject<SessionManager>()
+        val activeAccount by remember(session) { session.localAccount }.collectAsState(initial = null)
+        activeAccount?.takeIf { route.semester?.let { term -> timetableOwnerKey(it.userId, term) } == owner }
+    } else null
     val customizations by remember(owner) {
         owner?.let(customizationRepository::observe) ?: kotlinx.coroutines.flow.flowOf(emptyMap())
     }
         .collectAsState(initial = emptyMap())
     val pane = LocalTimetableDetailPane.current
-    val weekdays = stringArrayResource(Res.array.days_of_week)
+    val weekdays = stringArrayResource(Res.array.days_of_week_abbr)
     Column(
         Modifier.fillMaxSizeIf(pane).verticalScroll(rememberScrollState())
             .then(
@@ -181,14 +194,15 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                 ?.map { it.lesson(snapshot.owner) }?.firstOrNull { it.key == snapshot.key }
                 ?: snapshot
             val customization = customizations[lesson.key]
-            val original = com.chow.pomegranate.service.academic.affairs.model.TimetableCourse(
+            val original = TimetableCourse(
                 lesson.name,
                 lesson.teacher,
                 lesson.weeks,
                 lesson.classroom,
-                kotlinx.datetime.DayOfWeek.entries[lesson.day],
+                DayOfWeek.entries[lesson.day],
                 lesson.sections.toSet(),
-                lesson.clazz
+                lesson.clazz,
+                lesson.isAudited,
             )
             if (!original.isInWeek(route.week)) Text(
                 stringResource(Res.string.course_outside_selected_week),
@@ -219,6 +233,11 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (lesson.isAudited) Text(
+                stringResource(Res.string.audit_course),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Text(
                 stringResource(
                     Res.string.weekday_and_period,
@@ -229,7 +248,8 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val time = timetableTimeFor(lesson.sections, campus)
+                val lessonCampus = if (lesson.isAudited) lesson.classroom?.let(::campusInLocation) ?: campus else campus
+                val time = timetableTimeFor(lesson.sections, lessonCampus)
                 if (time != null) DetailRow(
                     StudyField(stringResource(Res.string.time), time),
                     Icons.Outlined.Schedule
@@ -293,6 +313,15 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
+                    }
+                }
+            }
+            if (lesson.isAudited && account != null && route.semester != null) {
+                AuditCourseButton(account, route.semester, original, added = true) {
+                    if (backStack.lastOrNull() == route) {
+                        val remaining = route.lessons - snapshot
+                        if (remaining.isEmpty()) backStack.removeLastOrNull()
+                        else backStack[backStack.lastIndex] = route.copy(lessons = remaining)
                     }
                 }
             }

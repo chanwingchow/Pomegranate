@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.clear_search
 import com.chow.pomegranate.select_item_for_details
+import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.study_schedule_label
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.feature.TeacherSearchRoute
@@ -79,6 +80,7 @@ data class StudyDetailRoute(
     val action: StudyAction? = null,
     val academicProgress: StudyAcademicProgress? = null,
     val secondClassroomLog: SecondClassroomLogDetails? = null,
+    val schoolTimetable: CourseTimetable? = null,
 ) : NavKey
 
 @Serializable

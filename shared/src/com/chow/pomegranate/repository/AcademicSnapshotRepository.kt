@@ -12,6 +12,7 @@ import com.chow.pomegranate.session.isSecondClassroomLoggedInWithWait
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -31,6 +32,11 @@ class AcademicSnapshotRepository(
 
     suspend fun <T> read(account: LocalAccount, key: String, serializer: KSerializer<T>): T? =
         readSnapshot(account, key, serializer)?.value
+
+    internal fun <T> observe(account: LocalAccount, key: String, serializer: KSerializer<T>) =
+        dao.observePayload(account.userId, key, account.isDemo).distinctUntilChanged().map { payload ->
+            payload?.let { withContext(codecDispatcher) { json.decodeFromString(serializer, it) } }
+        }
 
     internal suspend fun <T> readSnapshot(
         account: LocalAccount,

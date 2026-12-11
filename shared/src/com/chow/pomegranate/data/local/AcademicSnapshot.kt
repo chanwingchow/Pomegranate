@@ -20,6 +20,9 @@ interface AcademicSnapshotDao {
     @Query("SELECT * FROM academic_snapshots WHERE userId = :userId AND key = :key AND isDemo = :isDemo")
     suspend fun get(userId: String, key: String, isDemo: Boolean): AcademicSnapshotEntity?
 
+    @Query("SELECT payload FROM academic_snapshots WHERE userId = :userId AND key = :key AND isDemo = :isDemo")
+    fun observePayload(userId: String, key: String, isDemo: Boolean): Flow<String?>
+
     @Upsert
     suspend fun save(snapshot: AcademicSnapshotEntity)
 

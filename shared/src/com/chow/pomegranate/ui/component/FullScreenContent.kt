@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.error
+import com.chow.pomegranate.i18n.AcademicStateException
 import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.no_academic_data
 import org.jetbrains.compose.resources.stringResource
@@ -88,8 +89,11 @@ fun ErrorContent(
     message: String? = null,
 ) {
     ErrorContent(
-        message = message ?: throwable.loginMessageResource?.let { stringResource(it) }
-            ?: throwable.message ?: throwable.toString(),
+        message = message ?: when (throwable) {
+            is AcademicStateException -> throwable.message ?: stringResource(throwable.resource)
+            else -> throwable.loginMessageResource?.let { stringResource(it) }
+                ?: throwable.message ?: throwable.toString()
+        },
         modifier = modifier,
         contentPadding = contentPadding,
     )
