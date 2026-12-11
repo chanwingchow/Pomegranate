@@ -3,7 +3,6 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 import com.chow.pomegranate.service.academic.affairs.model.AcademicPlan
 import com.chow.pomegranate.service.academic.affairs.model.PlannedCourse
 import com.chow.pomegranate.service.foundation.Semester
-import com.fleeksoft.ksoup.Ksoup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,11 +20,7 @@ internal object AcademicPlanParser {
         html: String,
         userId: String,
     ): AcademicPlan = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "dataList"))
-
-        // #dataList > tbody
-        val tbody = document.getElementById("dataList")!!
-            .firstElementChild()!!
+        val tbody = requireTableBody(html, "dataList")
 
         // 计划课程
         val courses = mutableListOf<PlannedCourse>()

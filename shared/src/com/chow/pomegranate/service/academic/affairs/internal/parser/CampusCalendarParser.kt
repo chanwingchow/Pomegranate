@@ -2,7 +2,6 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.CampusCalendar
 import com.chow.pomegranate.service.foundation.Semester
-import com.fleeksoft.ksoup.Ksoup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -32,10 +31,7 @@ internal object CampusCalendarParser {
         html: String,
         semester: Semester,
     ): CampusCalendar = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "kbtable"))
-
-        val tbody = document.getElementById("kbtable")!!
-            .firstElementChild()!!
+        val tbody = requireTableBody(html, "kbtable")
 
         val firstTr = tbody.child(1)
         val lastTr = tbody.child(tbody.childrenSize() - 2)

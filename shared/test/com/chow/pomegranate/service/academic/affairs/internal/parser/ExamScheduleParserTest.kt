@@ -50,6 +50,16 @@ class ExamScheduleParserTest {
         assertEquals("操作系统", schedule.exams[1].courseName)
     }
 
+    @Test
+    fun skipsMergedRowsAndKeepsTheFirstExamAfterASeparateHeader() = runBlocking {
+        val semester = Semester(2026, Semester.Term.First)
+        val header = """<table id='dataList'><thead><tr><th>考试</th></tr></thead><tbody>"""
+        val empty = """<tr><td colspan="6">暂无数据</td></tr></tbody></table>"""
+        assertEquals(emptyList(), ExamScheduleParser.parse(header + empty, "student", semester).exams)
+        val exam = row("A", "高数", "2026-01-05 09:00～2026-01-05 11:00", "广州校区", "博学楼405")
+        assertEquals("A", ExamScheduleParser.parse(header + exam + empty, "student", semester).exams.single().courseId)
+    }
+
     private companion object {
         fun row(
             courseId: String,

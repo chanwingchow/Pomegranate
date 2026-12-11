@@ -1,11 +1,9 @@
 package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.CourseExam
-import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.service.academic.affairs.model.ExamSchedule
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
-import com.fleeksoft.ksoup.Ksoup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
@@ -28,7 +26,7 @@ internal object ExamScheduleParser {
     }
 
     /**
-     * 解析 [html] 为 [CourseTimetable]。
+     * 解析 [html] 为 [ExamSchedule]。
      *
      * @param html HTML
      * @param userId 学号
@@ -39,26 +37,15 @@ internal object ExamScheduleParser {
         userId: String,
         semester: Semester,
     ): ExamSchedule = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "dataList"))
-
-        // #dataList > tbody
-        val tbody = document.getElementById("dataList")!!
-            .firstElementChild()!!
+        val tbody = requireTableBody(html, "dataList")
 
         // 考试
         val exams = mutableListOf<CourseExam>()
 
-        val rowLastIndex = tbody.childrenSize() - 1
-
-        // #dataList > tbody > tr，跳过表头
-        for (rowIndex in 1..rowLastIndex) {
-            // #dataList > tbody > tr
-            val tr = tbody.child(rowIndex)
-
-            // 时间形如 "2026-01-05 09:00~2026-01-05 11:00"。
-            // 必须逐行容错：单行时间格式异常只丢这一行，不能让整页考试安排失败
-            // （原实现 split(limit = 2) 后取下标 2，只要有考试数据就必然越界崩溃）。
-            val timeRange = tr.child(3).text().split('~', limit = 2)
+        // 表头可能在 thead 或 tbody。跳过「暂无数据」等合并行和缺列的记录。
+        for (tr in tbody.children()) {
+            if (tr.childrenSize() < 6) continue
+            val timeRange = tr.child(3).text().split('~', '～', limit = 2)
             if (timeRange.size < 2) continue
 
             val startTime = parseExamTimeOrNull(timeRange[0]) ?: continue

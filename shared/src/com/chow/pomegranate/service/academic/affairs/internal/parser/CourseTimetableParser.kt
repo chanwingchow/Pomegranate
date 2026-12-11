@@ -44,11 +44,7 @@ internal object CourseTimetableParser {
         html: String,
         semester: Semester,
     ): CourseTimetable = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "kbtable"))
-
-        // #kbtable > tbody
-        val body = document.getElementById("kbtable")!!
-            .firstElementChild()!!
+        val body = requireTableBody(html, "kbtable")
 
         val slots = parseSlotColumns(body)
         val slotCount = slots.size
@@ -227,7 +223,7 @@ internal object CourseTimetableParser {
         line2: String?,
         line3: String?,
     ): CourseCellContent {
-        val (teacher, weeksString, classroom) = if (line2 != null && line2.startsWith("(")) {
+        val (teacher, weeksString, classroom) = if (line2 != null && (line2.startsWith("(") || line2.startsWith("（"))) {
             val pair = parseTeacherWeeks(line1, line2)
             Triple(pair.first, pair.second, line3?.takeIf { it.isNotEmpty() })
         } else {
@@ -257,9 +253,9 @@ internal object CourseTimetableParser {
             if (weeksLine != null) append(weeksLine.trim())
         }
 
-        val open = combined.indexOf('(')
-        val close = combined.lastIndexOf(')')
-        if (open in 1..<close) {
+        val open = combined.indexOfAny(charArrayOf('(', '（'))
+        val close = combined.lastIndexOfAny(charArrayOf(')', '）'))
+        if (open in 0..<close) {
             val teacher = combined.substring(0, open).trim().takeIf { it.isNotEmpty() }
             val weeks = combined.substring(open + 1, close).trim()
             return teacher to weeks

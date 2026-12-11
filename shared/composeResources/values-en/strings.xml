@@ -1039,4 +1039,6 @@
     <string name="academic_account_changed">Your account has changed. Try again.</string>
     <string name="timetable_account_required">Sign in to the current account and try again.</string>
     <string name="timetable_account_mismatch">This timetable does not match the current account or semester.</string>
+    <string name="academic_table_missing">Could not find academic table %1$s.</string>
+    <string name="academic_table_body_missing">Academic table %1$s is missing its body.</string>
 </resources>

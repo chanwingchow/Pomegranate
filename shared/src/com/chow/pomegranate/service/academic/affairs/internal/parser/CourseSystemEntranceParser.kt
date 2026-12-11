@@ -2,7 +2,6 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.CourseSystemEntrance
 import com.chow.pomegranate.service.foundation.Semester
-import com.fleeksoft.ksoup.Ksoup
 import io.ktor.http.URLBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,10 +34,7 @@ internal object CourseSystemEntranceParser {
         html: String,
         userId: String,
     ): List<CourseSystemEntrance> = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "tbKxkc"))
-
-        val tbody = document.getElementById("tbKxkc")!!
-            .firstElementChild()!!
+        val tbody = requireTableBody(html, "tbKxkc")
 
         // 选课系统入口
         val entrances = mutableListOf<CourseSystemEntrance>()

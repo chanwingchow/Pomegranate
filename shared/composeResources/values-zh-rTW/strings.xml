@@ -1039,4 +1039,6 @@
     <string name="academic_account_changed">帳號已切換，請再試一次。</string>
     <string name="timetable_account_required">請登入目前帳號後再試一次。</string>
     <string name="timetable_account_mismatch">課表與目前帳號或學期不符。</string>
+    <string name="academic_table_missing">找不到教務表格 %1$s。</string>
+    <string name="academic_table_body_missing">教務表格 %1$s 缺少表格主體。</string>
 </resources>

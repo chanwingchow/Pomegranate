@@ -10,3 +10,8 @@ internal open class AcademicStateException(
 internal fun checkAcademicState(condition: Boolean, resource: StringResource) {
     if (!condition) throw AcademicStateException(resource)
 }
+
+internal class AcademicInputException(
+    val resource: StringResource,
+    vararg val arguments: String,
+) : IllegalArgumentException()

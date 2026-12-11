@@ -2,7 +2,6 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.LevelGrade
 import com.chow.pomegranate.service.academic.affairs.model.LevelTranscript
-import com.fleeksoft.ksoup.Ksoup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -21,10 +20,7 @@ internal object LevelTranscriptParser {
         html: String,
         userId: String,
     ): LevelTranscript = withContext(Dispatchers.Default) {
-        val document = Ksoup.parse(extractTableHtml(html, id = "dataList"))
-
-        val tbody = document.getElementById("dataList")!!
-            .firstElementChild()!!
+        val tbody = requireTableBody(html, "dataList")
 
         // 等级成绩项
         val items = mutableListOf<LevelGrade>()
