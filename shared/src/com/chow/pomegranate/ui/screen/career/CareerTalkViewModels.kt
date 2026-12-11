@@ -1,5 +1,7 @@
 package com.chow.pomegranate.ui.screen.career
 
+import com.chow.pomegranate.repository.NumberedPager
+import com.chow.pomegranate.service.career.CareerTalkPage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.service.career.CareerTalk
@@ -33,6 +35,7 @@ internal class CareerTalkViewModel(private val careerTalks: CareerTalks) : ViewM
     val uiState: StateFlow<CareerTalkUiState>
         field = MutableStateFlow(CareerTalkUiState())
 
+    private val pages = NumberedPager<CareerTalkPage>(viewModelScope)
     private var request: Job? = null
 
     init {
@@ -75,7 +78,9 @@ internal class CareerTalkViewModel(private val careerTalks: CareerTalks) : ViewM
         request = viewModelScope.launch {
             try {
                 if (debounce) delay(350)
-                val result = careerTalks.getPage(state.campus, state.status, state.query.trim(), page)
+                val result = pages.load(page, page == 1, { _, batch -> batch.hasNextPage }) {
+                    careerTalks.getPage(state.campus, state.status, state.query.trim(), it)
+                }
                 ensureActive()
                 val talks = if (page == 1) result.talks else state.talks + result.talks
                 uiState.value = state.copy(

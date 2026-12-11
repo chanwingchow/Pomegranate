@@ -63,6 +63,7 @@ import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.PomSearchBar
 import com.chow.pomegranate.ui.component.PomSearchTopBar
 import com.chow.pomegranate.ui.component.StudyDetailPlaceholder
+import com.chow.pomegranate.ui.component.isStudyTwoPane
 import com.chow.pomegranate.ui.navigation.BottomSheetSceneStrategy
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
@@ -97,7 +98,8 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel = koinViewMode
     val focusManager = LocalFocusManager.current
     val openLink = rememberLibraryLinkOpener()
     val listState = rememberLazyListState()
-    val selected = backStack.lastOrNull() as? LibraryDetailRoute
+    val detail = backStack.lastOrNull() as? LibraryDetailRoute
+    val selectedId = if (isStudyTwoPane()) detail?.id else null
     val showIntro = state.query == null && state.draft.isBlank()
 
     fun submit() {
@@ -158,9 +160,9 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel = koinViewMode
             ) {
                 if (shortWindow) item("filters") { filters() }
                 items(state.books, key = LibraryBook::id) { book ->
-                    LibraryBookCard(book, selected?.id == book.id) {
-                        if (selected?.id == book.id) return@LibraryBookCard
-                        if (selected != null) backStack.popDestination()
+                    LibraryBookCard(book, selectedId == book.id) {
+                        if (detail?.id == book.id) return@LibraryBookCard
+                        if (detail != null) backStack.popDestination()
                         backStack.add(LibraryDetailRoute(book.id, book.title, book.author))
                     }
                 }

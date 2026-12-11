@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.notice
 
+import com.chow.pomegranate.repository.NumberedPager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.NoticeRepository
@@ -180,6 +181,7 @@ class NoticeViewModel(
         field = MutableStateFlow(NoticeUiState())
 
     /** 下一批要加载的页码。 */
+    private val pages = NumberedPager<NoticePage>(viewModelScope)
     private var nextPageIndex = FIRST_PAGE_INDEX
 
     /** 是否有请求在途，防止重复触发。 */
@@ -366,7 +368,9 @@ class NoticeViewModel(
                 )
             }
 
-            runCatching { repository.getNotices(pageIndex) }
+            runCatching {
+                pages.load(pageIndex, isRefresh, { _, batch -> batch.hasMorePages }) { repository.getNotices(it) }
+            }
                 .onSuccess { page ->
                     isLoading = false
                     applyPage(page = page, isRefresh = isRefresh, searchQuery = searchQuery)

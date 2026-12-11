@@ -18,6 +18,8 @@ dependencies:
   - $libs.compose.uiToolingPreview
   - $libs.androidx.lifecycle.viewmodelCompose
   - $libs.androidx.lifecycle.runtimeCompose
+  - $libs.androidx.paging.common
+  - $libs.androidx.paging.compose
   - $libs.kotlinx.datetime
   - $libs.ktor.client.core
   - $libs.cryptography.core

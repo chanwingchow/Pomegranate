@@ -1,5 +1,9 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.academic_alert_invalid_page
+import com.chow.pomegranate.i18n.checkAcademicState
+import com.chow.pomegranate.repository.NumberedPager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
@@ -57,6 +61,7 @@ internal class AcademicAlertViewModel(
     val uiState: StateFlow<AcademicAlertUiState>
         field = MutableStateFlow(AcademicAlertUiState())
 
+    private val pages = NumberedPager<AcademicAlert>(viewModelScope)
     private var request: Job? = null
 
     init {
@@ -107,9 +112,14 @@ internal class AcademicAlertViewModel(
         uiState.value = previous.copy(loading = load, error = null, notLoggedIn = false)
         request = viewModelScope.launch {
             val result = runSuspendCatching {
-                if (!session.isLoggedInWithWait()) throw SessionExpiredException()
-                academic.academic.getAcademicAlert(pageIndex).also { page ->
-                    check(page.pageIndex == pageIndex && page.pageCount >= page.pageIndex) { "教务系统返回的预警页码有误。" }
+                pages.load(pageIndex, load != AcademicAlertLoad.NextPage, { key, batch -> key < batch.pageCount }) { key ->
+                    if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+                    academic.academic.getAcademicAlert(key).also { page ->
+                        checkAcademicState(
+                            page.pageIndex == key && page.pageCount >= key,
+                            Res.string.academic_alert_invalid_page,
+                        )
+                    }
                 }
             }
             currentCoroutineContext().ensureActive()

@@ -1,5 +1,7 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import com.chow.pomegranate.repository.NumberedPager
+import com.chow.pomegranate.repository.AcademicFeaturePage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.AcademicFeature
@@ -57,6 +59,7 @@ class AcademicFeatureViewModel(
     private var isLoading = false
 
     /** 下一页页码，仅分页功能有意义。 */
+    private val pages = NumberedPager<AcademicFeaturePage>(viewModelScope)
     private var nextPageIndex = FIRST_PAGE_INDEX
 
     /**
@@ -77,7 +80,7 @@ class AcademicFeatureViewModel(
                     return@launch
                 }
 
-                nextPageIndex = FIRST_PAGE_INDEX
+                nextPageIndex = FIRST_PAGE_INDEX + 1
                 uiState.value =
                     fetch(feature = feature, pageIndex = FIRST_PAGE_INDEX, append = false)
             } finally {
@@ -168,7 +171,11 @@ class AcademicFeatureViewModel(
         val previous = uiState.value as? AcademicFeatureUiState.Success
 
         return runSuspendCatching {
-            repository.getItems(feature = feature, pageIndex = pageIndex, query = query)
+            if (feature.dataModel == FeatureDataModel.Paged) {
+                pages.load(pageIndex, !append, { _, batch -> batch.hasMorePages }) {
+                    repository.getItems(feature, it, query)
+                }
+            } else repository.getItems(feature, pageIndex, query)
         }.fold(
             onSuccess = { page ->
                 AcademicFeatureUiState.Success(

@@ -1091,4 +1091,5 @@
     <string name="exam_minutes">%1$d分钟</string>
     <string name="exam_days_hours">%1$d天%2$d小时</string>
     <string name="exam_hours_minutes">%1$d小时%2$d分钟</string>
+    <string name="academic_alert_invalid_page">教务系统返回的预警页码有误。</string>
 </resources>

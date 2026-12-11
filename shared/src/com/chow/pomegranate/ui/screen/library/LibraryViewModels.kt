@@ -1,5 +1,7 @@
 package com.chow.pomegranate.ui.screen.library
 
+import com.chow.pomegranate.repository.NumberedPager
+import com.chow.pomegranate.service.library.LibrarySearchPage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.service.library.LibraryBook
@@ -34,6 +36,7 @@ internal data class LibrarySearchState(
 internal class LibrarySearchViewModel(private val catalog: LibraryCatalog) : ViewModel() {
     private val state = MutableStateFlow(LibrarySearchState())
     val uiState: StateFlow<LibrarySearchState> = state.asStateFlow()
+    private val pages = NumberedPager<LibrarySearchPage>(viewModelScope)
     private var searchJob: Job? = null
 
     fun edit(text: String) {
@@ -75,7 +78,11 @@ internal class LibrarySearchViewModel(private val catalog: LibraryCatalog) : Vie
     private fun loadPage(query: LibraryQuery, page: Int) {
         state.update { it.copy(loading = true, error = null) }
         searchJob = viewModelScope.launch {
-            val result = libraryResult { catalog.search(query.text, query.field, page) }
+            val result = libraryResult {
+                pages.load(page, page == 1, { _, batch -> batch.hasMore }) {
+                    catalog.search(query.text, query.field, it)
+                }
+            }
             ensureActive()
             state.update { current ->
                 result.fold(
