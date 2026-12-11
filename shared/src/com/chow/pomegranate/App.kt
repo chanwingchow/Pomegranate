@@ -99,6 +99,7 @@ import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.cet.cetEntry
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.contact.contactEntry
+import com.chow.pomegranate.ui.screen.exam.ExamDetailRoute
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
 import com.chow.pomegranate.ui.screen.exam.examEntry
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
@@ -238,6 +239,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(CampusMapRoute::class)
             subclass(CampusMapPanelRoute::class)
             subclass(ExamRoute::class)
+            subclass(ExamDetailRoute::class)
             subclass(CetRoute::class)
             subclass(CetNoteRoute::class)
             subclass(TranscriptRoute::class)
@@ -355,7 +357,7 @@ fun App(
             // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
                 val allowsOffline = when (val destination = backStack.lastOrNull()) {
-                    MainRoute, ExamRoute, TranscriptRoute, AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
+                    MainRoute, ExamRoute, is ExamDetailRoute, TranscriptRoute, AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
                     GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,

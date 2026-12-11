@@ -1041,4 +1041,11 @@
     <string name="timetable_account_mismatch">This timetable does not match the current account or semester.</string>
     <string name="academic_table_missing">Could not find academic table %1$s.</string>
     <string name="academic_table_body_missing">Academic table %1$s is missing its body.</string>
+    <string name="exam_starts_in">Starts in %1$s</string>
+    <string name="exam_ends_in">Ends in %1$s</string>
+    <string name="exam_days">%1$dd</string>
+    <string name="exam_hours">%1$dh</string>
+    <string name="exam_minutes">%1$d min</string>
+    <string name="exam_days_hours">%1$dd %2$dh</string>
+    <string name="exam_hours_minutes">%1$dh %2$d min</string>
 </resources>

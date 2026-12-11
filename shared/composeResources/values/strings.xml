@@ -1084,4 +1084,11 @@
     <string name="timetable_account_mismatch">课表与当前账号或学期不一致。</string>
     <string name="academic_table_missing">未找到教务表格 %1$s。</string>
     <string name="academic_table_body_missing">教务表格 %1$s 缺少表体。</string>
+    <string name="exam_starts_in">%1$s后开考</string>
+    <string name="exam_ends_in">%1$s后结束</string>
+    <string name="exam_days">%1$d天</string>
+    <string name="exam_hours">%1$d小时</string>
+    <string name="exam_minutes">%1$d分钟</string>
+    <string name="exam_days_hours">%1$d天%2$d小时</string>
+    <string name="exam_hours_minutes">%1$d小时%2$d分钟</string>
 </resources>
