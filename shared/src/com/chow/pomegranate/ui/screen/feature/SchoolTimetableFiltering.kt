@@ -11,7 +11,7 @@ import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.repository.ClassroomReplacements
 import com.chow.pomegranate.repository.NameReplacementTarget
 import com.chow.pomegranate.ui.screen.main.timetable.isInWeek
-import com.chow.pomegranate.ui.screen.main.timetable.parseWeekRanges
+import com.chow.pomegranate.service.academic.affairs.model.parseWeekRanges
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource

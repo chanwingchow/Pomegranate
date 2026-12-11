@@ -23,8 +23,9 @@ class StudyCatalogRepositoryTest {
     fun courseTimetableGroupsAllSessionsWithoutLosingClasses() = runTest {
         val catalog = repository.load(AcademicFeature.CourseTimetable, Semester.now())
         val records = catalog.groups.single().records
-        assertEquals(8, records.size)
-        assertEquals(160, records.sumOf { it.detail.sections.size })
+        val source = MockAcademicAffairs(0, 0).enrollment.getCourseTimetable(Semester.now()).courses
+        assertEquals(source.distinctBy { it.name }.size, records.size)
+        assertEquals(source.size, records.sumOf { it.detail.sections.size })
         assertTrue(records.all { it.detail.sections.all { section -> section.fields.any { field -> field.label == "班级" && field.value.isNotBlank() } } })
         val route = records.first().detail
         assertEquals(route, Json.decodeFromString<StudyDetailRoute>(Json.encodeToString(route)))

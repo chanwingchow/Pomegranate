@@ -31,7 +31,7 @@ class SchoolTimetableStorageTest {
             storage.write("B", mapOf(term.toString() to current))
             val reopened = PreferenceSchoolTimetableStorage(preferences)
             assertEquals(data, reopened.read("A").getValue(term.toString()).timetable)
-            assertEquals(160, reopened.read("A").getValue(term.toString()).timetable.courses.size)
+            assertEquals(data.courses.size, reopened.read("A").getValue(term.toString()).timetable.courses.size)
             reopened.write("A", reopened.read("A") - term.previous().toString())
             assertEquals(mapOf(term.toString() to current), storage.read("A"))
             assertEquals(mapOf(term.toString() to current), storage.read("B"))

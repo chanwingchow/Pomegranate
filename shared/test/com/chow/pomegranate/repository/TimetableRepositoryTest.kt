@@ -18,6 +18,17 @@ import kotlin.test.*
 
 class TimetableRepositoryTest {
     @Test
+    fun onlySuppressesMeetingsFullyCoveredByTheEnrolledCourse() {
+        val audit = TimetableCourse("高数", "陈老师", "1-8周", "101", DayOfWeek.MONDAY, setOf(1, 2), "一班", true)
+        val enrolled = audit.copy(weeksString = "第1至8周[01-04]节", sections = setOf(1, 2, 3, 4), clazz = null, isAudited = false)
+        assertTrue(audit.matchesEnrolledMeeting(enrolled))
+        assertFalse(audit.matchesEnrolledMeeting(enrolled.copy(sections = setOf(2, 3))))
+        assertFalse(audit.matchesEnrolledMeeting(enrolled.copy(weeksString = "1-8周(单)")))
+        assertFalse(audit.matchesEnrolledMeeting(enrolled.copy(weeksString = "1-8周,另行通知")))
+        assertFalse(audit.matchesEnrolledMeeting(enrolled.copy(clazz = "二班")))
+    }
+
+    @Test
     fun reusesEachAccountAndSemesterUntilAnExplicitRefresh() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         val session = TimetableTestSession()

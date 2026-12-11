@@ -8,6 +8,7 @@ import com.chow.pomegranate.login_required
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.academic.affairs.model.sameTeachingWeeks
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
@@ -124,7 +125,10 @@ internal fun Timetable?.withAuditedCourses(
     )
 }
 
-/** 个人课表可能不返回班级，只有两边都明确提供且不同的班级才能区分课次。 */
+/** 全校课表可将连堂课拆分。正式课完整覆盖当前课次才去重，班级明确不同时保留。 */
 internal fun TimetableCourse.matchesEnrolledMeeting(enrolled: TimetableCourse): Boolean =
-    (clazz.isNullOrBlank() || enrolled.clazz.isNullOrBlank() || clazz.trim() == enrolled.clazz.trim()) &&
-        copy(clazz = null, isAudited = false) == enrolled.copy(clazz = null, isAudited = false)
+    name == enrolled.name && dayOfWeek == enrolled.dayOfWeek &&
+        teacher == enrolled.teacher && classroom == enrolled.classroom &&
+        (clazz.isNullOrBlank() || enrolled.clazz.isNullOrBlank() || clazz.trim() == enrolled.clazz.trim()) &&
+        (sections == enrolled.sections || sections.isNotEmpty() && enrolled.sections.containsAll(sections)) &&
+        sameTeachingWeeks(weeksString, enrolled.weeksString)

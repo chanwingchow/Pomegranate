@@ -58,7 +58,7 @@ class MockAcademicAffairsTest {
         advanceTimeBy(1)
         runCurrent()
         assertEquals(1_500L, currentTime)
-        assertEquals(160, request.await().courses.size)
+        assertEquals(8 * 20 + 3, request.await().courses.size)
         assertTrue(request.await().courses.any { "毛泽东思想" in it.name })
     }
 
