@@ -1,9 +1,13 @@
 package com.chow.pomegranate.ui.screen.account
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -13,6 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.EntryProviderScope
@@ -31,9 +38,6 @@ import com.chow.pomegranate.current_account
 import com.chow.pomegranate.delete
 import com.chow.pomegranate.delete_account
 import com.chow.pomegranate.delete_failed
-import com.chow.pomegranate.delete_named_account
-import com.chow.pomegranate.demo_account_name
-import com.chow.pomegranate.edit_account_nickname
 import com.chow.pomegranate.extracurricular
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.loginMessageResource
@@ -91,86 +95,101 @@ private fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
     val switchingId by viewModel.switchingUserId.collectAsState()
     val error by viewModel.switchError.collectAsState()
     val operating = switchingId != null
-    val listState = rememberLazyListState()
-    Scaffold(topBar = {
-        PomTopAppBar(
-            title = { Text(stringResource(Res.string.account_management)) },
-            navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-            actions = {
-                IconButton(onClick = { backStack.add(LoginRoute) }, enabled = !operating) {
-                    Icon(Icons.Rounded.Add, stringResource(Res.string.add_account))
-                }
-            })
-    }, floatingActionButton = { BackToTopButton(listState) }, bottomBar = {
-        if (currentId != null) Surface(color = MaterialTheme.colorScheme.surface) {
-            TextButton(
-                onClick = { backStack.add(AccountConfirmRoute()) }, enabled = !operating,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.Logout, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.logout))
-            }
-        }
-    }) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            if (accounts.isEmpty()) EmptyContent(
-                contentPadding = padding,
-                message = stringResource(Res.string.no_accounts)
+    val listState = rememberLazyStaggeredGridState()
+    val ordered = remember(accounts, currentId) { accounts.sortedByDescending { it.userId == currentId } }
+    Scaffold(
+        topBar = {
+            PomTopAppBar(
+                title = { Text(stringResource(Res.string.account_management)) },
+                navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
             )
-            else LazyColumn(
-                Modifier.widthIn(max = 720.dp).fillMaxSize(),
+        },
+        floatingActionButton = { BackToTopButton(listState) },
+    ) { padding ->
+        BoxWithConstraints(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val gutter = if (maxWidth < 360.dp) 12.dp else 20.dp
+            val width = maxWidth.coerceAtMost(1080.dp) - gutter * 2
+            val otherCount = ordered.count { it.userId != currentId }
+            val columns = ((width + 12.dp) / (320.dp * fontScale + 12.dp)).toInt()
+                .coerceIn(1, otherCount.coerceIn(1, 3))
+            val compact = width < 340.dp * fontScale
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                modifier = Modifier.widthIn(max = if (columns == 1) 640.dp else 1080.dp).fillMaxSize(),
                 state = listState,
-                contentPadding = padding + PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(start = gutter, end = gutter, top = 16.dp, bottom = 88.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = if (columns > 1) 12.dp else 3.dp,
             ) {
-                item {
-                    Text(
-                        stringResource(Res.string.saved_account_count, accounts.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                error?.let { failure ->
-                    item {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.errorContainer
-                        ) {
-                            Text(
-                                failure.loginMessageResource?.let { stringResource(it) }
-                                    ?: failure.message
-                                    ?: stringResource(Res.string.account_operation_failed),
-                                Modifier.fillMaxWidth().padding(14.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (accounts.isEmpty()) stringResource(Res.string.no_accounts)
+                            else stringResource(Res.string.saved_account_count, accounts.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { heading() }.padding(end = 8.dp),
+                        )
+                        FilledTonalButton(onClick = { backStack.add(LoginRoute) }, enabled = !operating) {
+                            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(Res.string.add_account))
                         }
                     }
                 }
-                itemsIndexed(accounts, key = { _, account -> account.userId }) { index, account ->
+                error?.let { failure ->
+                    item(key = "error", span = StaggeredGridItemSpan.FullLine) {
+                        InlineErrorCard(
+                            failure.loginMessageResource?.let { stringResource(it) }
+                                ?: failure.message ?: stringResource(Res.string.account_operation_failed),
+                        )
+                    }
+                }
+                itemsIndexed(
+                    ordered,
+                    key = { _, account -> accountNicknameKey(account.userId, account.isDemo) },
+                    span = { _, account ->
+                        if (account.userId == currentId) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane
+                    },
+                ) { index, account ->
+                    val nickname = nicknames[accountNicknameKey(account.userId, account.isDemo)]
+                    val current = account.userId == currentId
                     SavedAccountCard(
-                        account,
-                        index,
-                        account.userId == currentId,
-                        switchingId == account.userId,
-                        operating,
-                        nickname = nicknames[accountNicknameKey(account.userId, account.isDemo)],
+                        account = account,
+                        current = current,
+                        compact = compact,
+                        first = columns > 1 || index == 0 || ordered[index - 1].userId == currentId,
+                        last = columns > 1 || index == ordered.lastIndex,
+                        switching = switchingId == account.userId,
+                        operating = operating,
+                        nickname = nickname,
                         modifier = Modifier.animateItem(),
                         onSwitch = { viewModel.switchAccount(account.userId) },
                         onEditNickname = {
-                            backStack.add(
-                                AccountNicknameRoute(
-                                    account.userId, account.isDemo,
-                                    nicknames[accountNicknameKey(
-                                        account.userId,
-                                        account.isDemo
-                                    )].orEmpty()
-                                )
-                            )
+                            backStack.add(AccountNicknameRoute(account.userId, account.isDemo, nickname.orEmpty()))
                         },
-                        onDelete = { backStack.add(AccountConfirmRoute(account.userId)) })
+                        onDelete = { backStack.add(AccountConfirmRoute(account.userId)) },
+                    )
+                }
+                if (currentId != null) item(key = "logout", span = StaggeredGridItemSpan.FullLine) {
+                    TextButton(
+                        onClick = { backStack.add(AccountConfirmRoute()) },
+                        enabled = !operating,
+                        modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.Logout, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(Res.string.logout))
+                    }
                 }
             }
         }
@@ -180,88 +199,95 @@ private fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
 @Composable
 private fun SavedAccountCard(
     account: Account,
-    index: Int,
     current: Boolean,
+    compact: Boolean,
+    first: Boolean,
+    last: Boolean,
     switching: Boolean,
     operating: Boolean,
     nickname: String?,
-    modifier: Modifier = Modifier,
     onSwitch: () -> Unit,
     onEditNickname: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    val services = when (account.target) {
-        LoginTarget.Both -> stringResource(Res.string.academic_and_second_classroom)
-        LoginTarget.Academic -> stringResource(Res.string.academic_affairs_system)
-        LoginTarget.SecondClassroom -> stringResource(Res.string.extracurricular)
-    }
-    val information: @Composable () -> Unit = {
-        Text(nickname ?: account.userId, style = MaterialTheme.typography.titleMedium)
-        if (nickname != null) Text(
-            account.userId,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            if (account.isDemo) stringResource(
-                Res.string.demo_account_name,
-                services
-            ) else services,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (current) Text(
-            stringResource(Res.string.current_account),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-    ExpressiveActionCard(
-        onClick = { if (!current && !operating) onSwitch() },
-        modifier = modifier,
-        selected = current
-    ) { pressed ->
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    val colors = MaterialTheme.colorScheme
+    val top = if (first) 22.dp else 5.dp
+    val bottom = if (last) 22.dp else 5.dp
+    val services = stringResource(
+        when (account.target) {
+            LoginTarget.Both -> Res.string.academic_and_second_classroom
+            LoginTarget.Academic -> Res.string.academic_affairs_system
+            LoginTarget.SecondClassroom -> Res.string.extracurricular
+        }
+    )
+    val title = nickname?.takeIf(String::isNotBlank) ?: account.userId
+    var menu by remember(operating) { mutableStateOf(false) }
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(bottom = if (current && !last) 12.dp else 0.dp),
+        shape = if (current) MaterialTheme.shapes.extraLarge else RoundedCornerShape(top, top, bottom, bottom),
+        color = if (current) colors.primaryContainer else colors.surfaceContainerLow,
+        contentColor = if (current) colors.onPrimaryContainer else colors.onSurface,
+    ) {
+        Row(
+            modifier = Modifier
+                .then(if (!current && !operating) Modifier.clickable(role = Role.Button, onClick = onSwitch) else Modifier)
+                .padding(start = 16.dp, end = 6.dp, top = if (current) 20.dp else 12.dp, bottom = if (current) 20.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ExpressiveIconBadge(
-                    if (current) Icons.Rounded.CheckCircle else Icons.Rounded.PersonOutline,
-                    index,
-                    pressed,
-                    Modifier.size(36.dp),
-                    iconSize = 20.dp
-                )
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) { if (!largeText) information() }
-                if (switching) PomLoadingIndicator(size = InlineLoadingIndicatorSize)
-                IconButton(
-                    onClick = onEditNickname,
-                    enabled = !operating
-                ) {
-                    Icon(
-                        Icons.Rounded.Edit,
-                        stringResource(Res.string.edit_account_nickname, account.userId)
-                    )
+            if (!compact && current) {
+                Surface(shape = MaterialTheme.shapes.large, color = colors.primary) {
+                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Person, null, Modifier.size(30.dp))
+                    }
                 }
-                IconButton(
-                    onClick = onDelete,
-                    enabled = !operating
-                ) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        stringResource(Res.string.delete_named_account, account.userId)
+            } else if (!compact) {
+                ExpressiveIconBadge(
+                    icon = when (account.target) {
+                        LoginTarget.Both -> Icons.Rounded.PersonOutline
+                        LoginTarget.Academic -> Icons.Rounded.School
+                        LoginTarget.SecondClassroom -> Icons.Rounded.Groups
+                    },
+                    variant = account.target.ordinal,
+                    pressed = switching,
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (current) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(stringResource(Res.string.current_account), style = MaterialTheme.typography.labelLarge)
+                }
+                Text(title, style = if (current) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+                val detailColor = if (current) colors.onPrimaryContainer else colors.onSurfaceVariant
+                if (title != account.userId) Text(account.userId, style = MaterialTheme.typography.bodyMedium, color = detailColor)
+                Text(
+                    services,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = detailColor,
+                )
+            }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (switching) PomLoadingIndicator(size = InlineLoadingIndicatorSize)
+                else if (account.isDemo) IconButton(onClick = onEditNickname, enabled = !operating) {
+                    Icon(Icons.Rounded.Edit, stringResource(Res.string.edit_account_nickname, title))
+                } else IconButton(onClick = { menu = true }, enabled = !operating) {
+                    Icon(Icons.Rounded.MoreVert, stringResource(Res.string.otp_account_actions, title))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.edit_nickname)) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                        onClick = { menu = false; onEditNickname() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.delete_account), color = colors.error) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = colors.error) },
+                        onClick = { menu = false; onDelete() },
                     )
                 }
             }
-            if (largeText) information()
         }
     }
 }
