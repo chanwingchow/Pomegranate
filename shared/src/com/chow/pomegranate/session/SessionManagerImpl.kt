@@ -217,6 +217,17 @@ class SessionManagerImpl(
         }
     }
 
+    override suspend fun currentAcademicPassword(userId: String): String? = mutex.withLock {
+        if (userId != (this.userId.value ?: userDao.activeUser()?.userId)) return@withLock null
+        val current = activeLogin?.takeIf { it.userId == userId && it.target.academic }
+        current?.password?.takeIf(String::isNotBlank)?.let { return@withLock it }
+        try {
+            secureStore.get(userId)?.takeIf(String::isNotBlank)
+        } catch (_: SecureStoreUnavailableException) {
+            null
+        }
+    }
+
     override suspend fun autoLogin() {
         mutex.withLock {
             if (allowSavedAccount.value && userId.value == null) userId.value = userDao.activeUser()?.userId

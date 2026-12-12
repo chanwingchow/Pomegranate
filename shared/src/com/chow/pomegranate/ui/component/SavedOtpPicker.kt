@@ -22,9 +22,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -36,7 +38,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.data.local.OtpAccountLabel
+import com.chow.pomegranate.load_failed
 import com.chow.pomegranate.repository.OtpAccountRepository
+import com.chow.pomegranate.retry
+import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.webvpn_choose_otp
 import com.chow.pomegranate.webvpn_otp_empty
 import com.chow.pomegranate.webvpn_otp_fill
@@ -71,8 +77,14 @@ internal fun SavedOtpPickerContent(
     onSelect: (Long) -> Unit,
     repository: OtpAccountRepository = koinInject(),
 ) {
-    val labels by remember(repository) { repository.observeSixDigitLabels() }.collectAsState(initial = null)
-    val accounts = labels
+    var attempt by remember(repository) { mutableIntStateOf(0) }
+    val labels by produceState<Result<List<OtpAccountLabel>>?>(null, repository, attempt) {
+        value = null
+        runSuspendCatching {
+            repository.observeSixDigitLabels().collect { value = Result.success(it) }
+        }.onFailure { value = Result.failure(it) }
+    }
+    val accounts = labels?.getOrNull()
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .8f }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
@@ -101,7 +113,14 @@ internal fun SavedOtpPickerContent(
                 }
             }
         }
-        if (accounts == null) {
+        if (labels?.isFailure == true) {
+            item {
+                Text(stringResource(Res.string.load_failed))
+                TextButton(onClick = { attempt++ }) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+        } else if (accounts == null) {
             item {
                 Box(
                     Modifier.fillMaxWidth().padding(vertical = 16.dp),

@@ -6,6 +6,37 @@ import kotlin.test.*
 
 class WebVpnUrlRouterTest {
     @Test
+    fun cardRedirectToGatewayLoginStaysOnTheGateway() = runTest {
+        val router = WebVpnUrlRouter()
+        val card = Url("https://cardsp.gdufe.edu.cn/plat/")
+        val proxy = router.route(card, ConnectionMode.WebVpn)
+        val path = "/frontend_static/frontend/login/cas_login.html"
+        val login = router.redirect(proxy, path, ConnectionMode.WebVpn)
+        assertTrue(router.isLoginPage(login))
+        assertEquals(path, login.encodedPath)
+        assertEquals(card.host, router.redirect(card, path, ConnectionMode.Direct).host)
+    }
+
+    @Test
+    fun redirectReplacesPreviousQueryAndKeepsOnlyTheNewTicket() = runTest {
+        val router = WebVpnUrlRouter()
+        val old = Url("https://cardsp.gdufe.edu.cn/cas/callback?ticket=ST-test&extra=old#previous")
+        for (mode in ConnectionMode.entries) {
+            val routed = router.route(old, mode)
+            for (location in listOf("/plat/?ticket=card-test", "https://cardsp.gdufe.edu.cn/plat/?ticket=card-test")) {
+                val next = router.original(router.redirect(routed, location, mode))
+                assertEquals(Url("https://cardsp.gdufe.edu.cn/plat/?ticket=card-test"), next)
+            }
+            val query = router.original(router.redirect(routed, "?a=1&a=2", mode))
+            assertEquals(listOf("1", "2"), query.parameters.getAll("a"))
+            assertNull(query.parameters["ticket"])
+            val fragment = router.original(router.redirect(routed, "#section", mode))
+            assertEquals(old.encodedQuery, fragment.encodedQuery)
+            assertEquals("section", fragment.fragment)
+        }
+    }
+
+    @Test
     fun matchesTheGatewaysPublishedVectors() = runTest {
         val router = WebVpnUrlRouter()
         assertEquals("LjIwMy4yMTUuMTY1LjE2MQ==", router.encode("http"))

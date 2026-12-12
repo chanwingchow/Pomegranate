@@ -34,7 +34,7 @@ class WebVpnPersistenceTest {
             assertNull(persistence.load().account)
 
             vpn.begin("demo-user", "fake-password")
-            vpn.submitOtp("123456")
+            vpn.submitVerification("123456")
             assertEquals(ConnectionMode.WebVpn, vpn.connection(NetworkService.Academic).mode)
             assertNull(persistence.load().account)
             assertFailsWith<SecureStoreUnavailableException> { vpn.forgetAccount("demo-user") }

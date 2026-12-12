@@ -1,8 +1,8 @@
 package com.chow.pomegranate.ui.screen.campuscard
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
@@ -20,16 +21,19 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ElectricBolt
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -88,20 +93,14 @@ import com.chow.pomegranate.campus_card_room
 import com.chow.pomegranate.campus_card_select_room
 import com.chow.pomegranate.campus_card_unit_electricity
 import com.chow.pomegranate.campus_card_water
-import com.chow.pomegranate.cancel
-import com.chow.pomegranate.captcha
-import com.chow.pomegranate.captcha_display_failed
-import com.chow.pomegranate.confirm
+import com.chow.pomegranate.cas_verification_unsupported
 import com.chow.pomegranate.connect_webvpn
 import com.chow.pomegranate.connection_method
-import com.chow.pomegranate.login
+import com.chow.pomegranate.enter_student_id
 import com.chow.pomegranate.logging_in
-import com.chow.pomegranate.network.NetworkService
+import com.chow.pomegranate.login
 import com.chow.pomegranate.open_in_browser
-import com.chow.pomegranate.otp_code
 import com.chow.pomegranate.refresh
-import com.chow.pomegranate.refresh_captcha
-import com.chow.pomegranate.repository.OtpAccountRepository
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.campuscard.CAMPUS_CARD_PORTAL
 import com.chow.pomegranate.service.campuscard.CampusCardLogin
@@ -112,34 +111,31 @@ import com.chow.pomegranate.service.campuscard.DormLevel
 import com.chow.pomegranate.sso_password
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
-import com.chow.pomegranate.ui.component.ChooseSavedOtpButton
+import com.chow.pomegranate.ui.component.CasFeedbackEffect
+import com.chow.pomegranate.ui.component.CasVerificationForm
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.InlineErrorCard
 import com.chow.pomegranate.ui.component.LoadingContent
-import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomStateTextField
 import com.chow.pomegranate.ui.component.PomTopAppBar
-import com.chow.pomegranate.ui.component.SavedOtpPickerContent
 import com.chow.pomegranate.ui.component.StudyTabs
+import com.chow.pomegranate.ui.component.VisibilityIconButton
 import com.chow.pomegranate.ui.component.withoutBottom
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
 import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
 import com.chow.pomegranate.ui.screen.login.WebVpnLoginRoute
+import com.chow.pomegranate.use_current_account_password
 import com.chow.pomegranate.username
-import com.chow.pomegranate.utils.runSuspendCatching
-import com.chow.pomegranate.webvpn_otp_unavailable
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
@@ -152,16 +148,13 @@ internal fun EntryProviderScope<NavKey>.campusCardEntry() {
 @Composable
 private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
     AcademicRefreshFeedback(viewModel.refreshFailures)
+    CasFeedbackEffect(viewModel.loginFeedback)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val connection by viewModel.vpnState.collectAsStateWithLifecycle()
-    val vpnAccount = connection.account.takeIf {
-        connection.usesProxy(NetworkService.CampusCard)
-    }.orEmpty()
-    val account = vpnAccount.ifEmpty { accounts.firstOrNull { it.isActive && !it.isDemo }?.userId.orEmpty() }
+    val currentAccount by viewModel.currentAccount.collectAsStateWithLifecycle()
+    val vpnAccount = state.gatewayAccount.orEmpty()
+    val account = vpnAccount.ifEmpty { currentAccount.orEmpty() }
     val backStack = LocalBackStack.current
     val uriHandler = LocalUriHandler.current
-    val openPortal = { uriHandler.openUri(CAMPUS_CARD_PORTAL) }
     val ready = state.login == CampusCardLogin.Ready
     val fees = CampusFee.entries
     val pager = rememberPagerState(initialPage = state.fee.ordinal) { fees.size }
@@ -198,7 +191,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                             text = { Text(stringResource(Res.string.open_in_browser)) },
                             onClick = {
                                 showConnectionMenu = false
-                                openPortal()
+                                uriHandler.openUri(CAMPUS_CARD_PORTAL)
                             },
                         )
                     }
@@ -257,7 +250,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                         }
                         item {
                             DormSummary(
-                                dorm = if (active) state.dorm else result?.dorm ?: state.dorm,
+                                dorm = if (active) state.dorm else result?.dorm,
                                 onClick = { if (active && feeSettled) showDormPicker = true },
                             )
                         }
@@ -265,7 +258,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                 }
                 return@PomPullToRefreshBox
             }
-            if (state.login == null) {
+            if (state.login == null || state.error == Res.string.cas_verification_unsupported) {
                 val error = state.error
                 when {
                     state.busy -> LoadingContent(contentPadding = padding)
@@ -273,14 +266,15 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                         message = stringResource(error),
                         contentPadding = padding,
                     ) {
-                        FlowRow(horizontalArrangement = Arrangement.Center) {
-                            if (state.needsWebVpn) {
-                                TextButton(onClick = { backStack.add(WebVpnLoginRoute) }) {
+                        if (state.needsWebVpn) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Button(onClick = { backStack.add(WebVpnLoginRoute) }) {
                                     Text(stringResource(Res.string.connect_webvpn))
                                 }
+                                TextButton(onClick = viewModel::connect) { Text(stringResource(Res.string.retry)) }
                             }
-                            TextButton(onClick = viewModel::connect) { Text(stringResource(Res.string.retry)) }
-                            TextButton(onClick = openPortal) { Text(stringResource(Res.string.open_in_browser)) }
+                        } else {
+                            Button(onClick = viewModel::connect) { Text(stringResource(Res.string.retry)) }
                         }
                     }
                     !state.demo -> NotLoggedInContent(
@@ -292,31 +286,39 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                 }
                 return@PomPullToRefreshBox
             }
-            CampusCardList(padding, state.error) {
-                when (val stage = state.login) {
-                    CampusCardLogin.Credentials -> item {
-                        CampusCardCredentials(account, vpnAccount.isNotEmpty(), state.busy, viewModel::signIn)
-                    }
-                    is CampusCardLogin.Captcha -> item {
-                        CampusCardChallenge(
-                            label = stringResource(Res.string.captcha),
-                            busy = state.busy,
-                            image = stage.image,
-                            onRefresh = viewModel::refreshCaptcha,
-                            onCancel = viewModel::cancelLogin,
-                            onSubmit = viewModel::submitCaptcha,
+            BoxWithConstraints(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val gutter = if (maxWidth < 360.dp || maxHeight < 360.dp) 12.dp else 20.dp
+                val wide = maxWidth >= 680.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val formWidth = if (wide && state.login == CampusCardLogin.Credentials) 760.dp else 520.dp
+                Column(
+                    Modifier.widthIn(max = formWidth).fillMaxWidth().verticalScroll(rememberScrollState()).padding(gutter),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when (val stage = state.login) {
+                        CampusCardLogin.Credentials -> CampusCardCredentials(
+                            account, currentAccount, vpnAccount.isNotEmpty(), state.busy, wide, viewModel::signIn,
                         )
+                        is CampusCardLogin.Captcha, is CampusCardLogin.Verification -> {
+                            val verification = stage as? CampusCardLogin.Verification
+                            CasVerificationForm(
+                                method = verification?.method,
+                                requireSixDigitOtp = false,
+                                methods = verification?.methods.orEmpty(),
+                                image = (stage as? CampusCardLogin.Captcha)?.image,
+                                enabled = !state.busy,
+                                canResend = state.codeDelivery != null,
+                                onMethod = viewModel::selectVerification,
+                                onRefresh = viewModel::refreshCaptcha,
+                                onSendCode = viewModel::sendVerificationCode,
+                                onVerify = if (verification == null) viewModel::submitCaptcha else viewModel::submitVerification,
+                                onCancel = viewModel::cancelLogin,
+                            )
+                        }
+                        CampusCardLogin.Ready, null -> Unit
                     }
-                    CampusCardLogin.Otp -> item {
-                        CampusCardChallenge(
-                            label = stringResource(Res.string.otp_code),
-                            busy = state.busy,
-                            otp = true,
-                            onCancel = viewModel::cancelLogin,
-                            onSubmit = viewModel::submitOtp,
-                        )
-                    }
-                    CampusCardLogin.Ready, null -> Unit
                 }
             }
         }
@@ -349,134 +351,66 @@ private fun CampusCardList(
 @Composable
 private fun CampusCardCredentials(
     account: String,
+    currentAccount: String?,
     lockAccount: Boolean,
     busy: Boolean,
+    wide: Boolean,
     onSubmit: (String, String) -> Unit,
 ) {
-    val user = remember(account) { TextFieldState(account) }
+    val user = rememberSaveable(account, saver = TextFieldState.Saver) { TextFieldState(account) }
     val password = remember(account) { TextFieldState() }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PomStateTextField(
-            user,
-            Modifier.fillMaxWidth(),
-            label = stringResource(Res.string.username),
-            enabled = !busy && !lockAccount,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        )
-        PomStateTextField(
-            password,
-            Modifier.fillMaxWidth(),
-            label = stringResource(Res.string.sso_password),
-            secure = true,
-            enabled = !busy,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
-        Button(
-            onClick = {
-                onSubmit(user.text.toString(), password.text.toString())
-                password.clearText()
-            },
-            enabled = !busy && user.text.isNotBlank() && password.text.isNotBlank(),
-        ) { Text(stringResource(if (busy) Res.string.logging_in else Res.string.login)) }
+    var passwordVisible by remember(account) { mutableStateOf(false) }
+    val canReusePassword = currentAccount != null && user.text.toString().trim() == currentAccount
+    val focus = LocalFocusManager.current
+    val canSubmit = !busy && user.text.isNotBlank() && (canReusePassword || password.text.isNotBlank())
+    fun submit() {
+        if (!canSubmit) return
+        focus.clearFocus()
+        onSubmit(user.text.toString(), password.text.toString())
+        password.clearText()
+        passwordVisible = false
     }
-}
-
-private data class FilledCampusOtp(val accountId: Long, val code: String)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CampusCardChallenge(
-    label: String,
-    busy: Boolean,
-    onCancel: () -> Unit,
-    onSubmit: (String) -> Unit,
-    image: ByteArray? = null,
-    onRefresh: (() -> Unit)? = null,
-    otp: Boolean = false,
-) {
-    val code = remember(label, image) { TextFieldState() }
-    var filledOtp by remember(code) { mutableStateOf<FilledCampusOtp?>(null) }
-    var showOtpPicker by remember { mutableStateOf(false) }
-    var filling by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val repository = koinInject<OtpAccountRepository>()
-    val snackbar = LocalSnackbarHostState.current
-    val unavailable = stringResource(Res.string.webvpn_otp_unavailable)
-    val enabled = !busy && !filling
-
-    fun generateSavedOtp(accountId: Long, onGenerated: (String) -> Unit) {
-        filling = true
-        scope.launch {
-            val value = try {
-                runSuspendCatching { repository.sixDigitCode(accountId) }.getOrNull()
-            } finally {
-                filling = false
-            }
-            if (value == null) snackbar.showSnackbar(unavailable)
-            else onGenerated(value)
-        }
-    }
-
-    fun submit(value: String) {
-        onSubmit(value)
-        code.clearText()
-        filledOtp = null
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (image != null && onRefresh != null) {
-            val bitmap = remember(image) { runCatching { image.decodeToImageBitmap() }.getOrNull() }
-            if (bitmap == null) Text(stringResource(Res.string.captcha_display_failed))
-            else Image(bitmap, contentDescription = label, modifier = Modifier.heightIn(max = 54.dp))
-            TextButton(onClick = onRefresh, enabled = !busy) {
-                Text(stringResource(Res.string.refresh_captcha))
-            }
-        }
-        PomStateTextField(
-            code,
-            Modifier.fillMaxWidth(),
-            label = label,
-            keyboardOptions = KeyboardOptions(keyboardType = if (otp) KeyboardType.Number else KeyboardType.Ascii),
-            enabled = enabled,
-        )
-        if (otp) {
-            ChooseSavedOtpButton(
-                onClick = { showOtpPicker = true },
-                modifier = Modifier.align(Alignment.End),
-                enabled = enabled,
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val fieldModifier = if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth()
+            PomStateTextField(
+                user,
+                fieldModifier,
+                label = stringResource(Res.string.username),
+                enabled = !busy && !lockAccount,
+                leadingIcon = { Icon(Icons.Rounded.PersonOutline, null) },
+                placeholder = stringResource(Res.string.enter_student_id),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            )
+            PomStateTextField(
+                password,
+                fieldModifier,
+                label = stringResource(Res.string.sso_password),
+                secure = true,
+                visible = passwordVisible,
+                trailingIcon = { VisibilityIconButton(passwordVisible, { passwordVisible = it }) },
+                enabled = !busy,
+                leadingIcon = { Icon(Icons.Rounded.Lock, null) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                onKeyboardAction = { submit() },
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    val enteredCode = code.text.toString()
-                    val selectedOtp = filledOtp?.takeIf { it.code == enteredCode }
-                    if (selectedOtp == null) submit(enteredCode)
-                    else generateSavedOtp(selectedOtp.accountId, ::submit)
-                },
-                enabled = enabled && if (otp) code.text.length == 6 && code.text.all { it in '0'..'9' }
-                else code.text.isNotBlank(),
-            ) { Text(stringResource(if (busy) Res.string.logging_in else Res.string.confirm)) }
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+        if (canReusePassword && password.text.isEmpty()) {
+            Text(
+                stringResource(Res.string.use_current_account_password),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    }
-
-    if (otp && showOtpPicker) {
-        val sheetState = rememberBottomSheetState(
-            SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        )
-        ModalBottomSheet(onDismissRequest = { showOtpPicker = false }, sheetState = sheetState) {
-            SavedOtpPickerContent(onSelect = { id ->
-                if (showOtpPicker && enabled) {
-                    showOtpPicker = false
-                    generateSavedOtp(id) { value ->
-                        filledOtp = FilledCampusOtp(id, value)
-                        code.setTextAndPlaceCursorAtEnd(value)
-                    }
-                }
-            })
-        }
+        Button(
+            onClick = ::submit,
+            enabled = canSubmit,
+            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(if (busy) Res.string.logging_in else Res.string.login)) }
     }
 }
 
@@ -618,6 +552,9 @@ private fun DormPicker(
                         ),
                     )
                 }
+            }
+            if (state.selected(DormLevel.Campus) == null && state.choices[DormLevel.Campus].orEmpty().isNotEmpty()) {
+                return@LazyColumn
             }
             item {
                 Text(

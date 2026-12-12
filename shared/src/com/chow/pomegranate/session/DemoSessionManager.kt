@@ -71,6 +71,9 @@ class DemoSessionManager(
     ): Boolean =
         !mode.isEnabled() && real.beginWebVpnForLogin(userId, password, saveAccount, gatewayOnly)
 
+    override suspend fun currentAcademicPassword(userId: String): String? =
+        if (mode.isEnabled()) null else real.currentAcademicPassword(userId)
+
     override suspend fun awaitSecondClassroomLogin(): Boolean? =
         prepareLogin(secondClassroom = true, manual = false)
 

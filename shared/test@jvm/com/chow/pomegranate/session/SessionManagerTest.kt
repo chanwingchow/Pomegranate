@@ -168,9 +168,15 @@ class SessionManagerTest {
             val account = "saved-account"
             db.userDao().save(UserEntity(account, isActive = true))
             val auth = FakeAuth()
-            val manager = createManager(db, auth, FakeSecureStore())
+            val store = FakeSecureStore().apply {
+                put(account, "saved-password")
+                put("other-account", "other-password")
+            }
+            val manager = createManager(db, auth, store)
             assertEquals(LocalAccount(account), manager.localAccount.first())
             assertNull(manager.userId.value)
+            assertEquals("saved-password", manager.currentAcademicPassword(account))
+            assertNull(manager.currentAcademicPassword("other-account"))
             assertEquals(0, auth.loginCount)
             manager.logout()
             assertNull(manager.localAccount.first())
@@ -196,6 +202,7 @@ class SessionManagerTest {
             assertEquals(account, manager.userId.value)
             assertEquals(SessionState.Active, manager.state.value)
             assertNull(database.userDao().activeUser())
+            assertEquals("password", manager.currentAcademicPassword(account))
 
             manager.refresh()
             assertEquals(2, auth.loginCount)
@@ -221,7 +228,7 @@ class SessionManagerTest {
             manager.autoLogin()
             assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.CampusCard) }
             assertTrue(manager.beginWebVpnForLogin(account, "", gatewayOnly = true))
-            vpn.submitOtp("123456")
+            vpn.submitVerification("123456")
             assertEquals(account, manager.userId.value)
             assertEquals(SessionState.Inactive, manager.state.value)
             assertEquals(0, auth.loginCount)
@@ -251,9 +258,9 @@ class SessionManagerTest {
             assertFalse(manager.beginWebVpnForLogin("202400000008", ""))
             assertFalse(fixture.passwordSubmitted)
             assertTrue(manager.beginWebVpnForLogin(account, ""))
-            assertEquals(WebVpnStage.Otp, vpn.state.value.stage)
+            assertEquals(WebVpnStage.Verification, vpn.state.value.stage)
             assertEquals("campus-password", store.get(account))
-            vpn.submitOtp("123456")
+            vpn.submitVerification("123456")
             manager.signIn(LoginRequest(account, captcha = "abcd", target = LoginTarget.Academic))
             assertEquals(SessionState.Active, manager.state.value)
         } finally {
@@ -445,10 +452,10 @@ class SessionManagerTest {
 
             assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.SecondClassroom) }
             assertTrue(manager.beginWebVpnForLogin(account, ""))
-            assertEquals(WebVpnStage.Otp, vpn.state.value.stage)
+            assertEquals(WebVpnStage.Verification, vpn.state.value.stage)
             assertEquals(SessionState.Active, manager.state.value)
             assertEquals(account, manager.userId.value)
-            vpn.submitOtp("123456")
+            vpn.submitVerification("123456")
 
             extra.fail = false
             assertEquals(

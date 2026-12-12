@@ -7,6 +7,7 @@ import com.chow.pomegranate.i18n.loginMessageResource
 import com.chow.pomegranate.captcha
 import com.chow.pomegranate.login_account_not_saved
 import com.chow.pomegranate.login_failed
+import com.chow.pomegranate.network.CasVerificationMethod
 import com.chow.pomegranate.network.WebVpnAccountMismatchException
 import com.chow.pomegranate.network.WebVpnLoginRequiredException
 import com.chow.pomegranate.network.WebVpnMessage
@@ -18,6 +19,7 @@ import com.chow.pomegranate.session.LoginRequest
 import com.chow.pomegranate.session.LoginTarget
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SignInResult
+import com.chow.pomegranate.ui.component.CasFeedback
 import com.chow.pomegranate.username_required
 import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.webvpn_auth_failed
@@ -54,6 +56,7 @@ class LoginViewModel(
     internal val secondClassroomRetry: StateFlow<SecondClassroomRetry?>
         field = MutableStateFlow(null)
 
+    internal val verificationFeedback = CasFeedback()
     private val errorEvents = Channel<LoginError>(Channel.BUFFERED)
     val errors = errorEvents.receiveAsFlow()
 
@@ -203,7 +206,7 @@ class LoginViewModel(
             }
 
             when (state.stage) {
-                WebVpnStage.Otp -> webVpn.submitOtp(code.trim())
+                WebVpnStage.Verification -> webVpn.submitVerification(code.trim(), pending.revision)
                 WebVpnStage.Captcha -> webVpn.submitCaptcha(code)
                 else -> {
                     discardPendingWebVpnLogin()
@@ -211,6 +214,27 @@ class LoginViewModel(
                     return@runLogin null
                 }
             }
+            continueAfterWebVpn(pending.request)
+        }
+    }
+
+    fun selectWebVpnVerification(method: CasVerificationMethod) {
+        val pending = pendingLogin ?: return
+        if (!isLoggingIn.value) viewModelScope.launch { webVpn.selectVerification(method, pending.revision) }
+    }
+
+    fun refreshWebVpnCaptcha() {
+        val pending = pendingLogin ?: return
+        runLogin(onSuccess = {}) {
+            webVpn.refreshCaptcha(pending.revision)
+            continueAfterWebVpn(pending.request)
+        }
+    }
+
+    fun sendWebVpnVerificationCode() {
+        val pending = pendingLogin ?: return
+        runLogin(onSuccess = {}) {
+            webVpn.sendVerificationCode(pending.revision)?.let(verificationFeedback::show)
             continueAfterWebVpn(pending.request)
         }
     }
@@ -224,7 +248,7 @@ class LoginViewModel(
                     return if (gatewayOnly) SignInResult.Complete else signIn(request)
                 }
 
-                WebVpnStage.Captcha, WebVpnStage.Otp -> {
+                WebVpnStage.Captcha, WebVpnStage.Verification -> {
                     pendingLogin = PendingWebVpnLogin(request, state.revision)
                     isVerifyingWebVpn.value = true
                     state.message?.let { errorEvents.trySend(it.toLoginError()) }
@@ -242,15 +266,16 @@ class LoginViewModel(
     fun cancelWebVpnVerification() {
         if (isLoggingIn.value) return
         val revision = discardPendingWebVpnLogin() ?: return
-        viewModelScope.launch { cancelWebVpnChallenge(revision) }
+        viewModelScope.launch { webVpn.cancelChallenge(revision) }
     }
 
-    internal suspend fun cancelWebVpnChallenge(revision: Long) {
-        webVpn.cancelChallenge(revision)
+    // 窗口变化和旋转会重建组合，只有导航条目真正移除时才结束这次认证。
+    override fun onCleared() {
+        discardPendingWebVpnLogin()?.let(webVpn::releaseChallenge)
+        super.onCleared()
     }
 
-    /** 返回本页所发起的挑战标识，供页面离开时清理。 */
-    internal fun discardPendingWebVpnLogin(): Long? {
+    private fun discardPendingWebVpnLogin(): Long? {
         val revision = pendingLogin?.revision
         pendingLogin = null
         isVerifyingWebVpn.value = false

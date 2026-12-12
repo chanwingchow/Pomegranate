@@ -64,12 +64,31 @@ class WebVpnProtocolTest {
     }
 
     @Test
+    fun parsesTheMobilePasswordFormAlongsideTheSmsForm() = runTest {
+        val html = """
+            <form id="loginFromId"><input type="hidden" name="execution" value="sms"></form>
+            <form id="loginFromId" action="/authserver/login">
+                <input type="password" name="userPassword">
+                <input type="hidden" id="pwdEncryptSalt" value="0123456789abcdef">
+                <input type="hidden" name="execution" value="password-form">
+                <div id="captchaDiv" class="hide"></div>
+            </form>
+            <div id="formErrorTip2">验证码有误</div>
+        """.trimIndent()
+        val form = assertNotNull(CasPasswordForm.parse(html))
+        assertEquals("/authserver/login", form.action)
+        assertEquals("验证码有误", form.errorMessage)
+        assertEquals("password-form", form.credentials("student", "fixture")["execution"])
+        assertFalse(form.requiresCaptcha)
+    }
+
+    @Test
     fun automaticFallbackRejectsABusinessAccountDifferentFromTheGatewayAccount() = runTest {
         val fixture = GatewayFixture()
         val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
         try {
             session.begin("demo-user", "fake-password")
-            session.submitOtp("123456")
+            session.submitVerification("123456")
             session.requireAccount("other-user", NetworkService.Academic) // 直连不使用门户会话，可先正常选择其他账号。
             val failure = assertFailsWith<IllegalStateException> { session.fallback(NetworkService.Academic) }
             assertTrue(failure.message.orEmpty().contains("账号不同"))
@@ -102,11 +121,11 @@ class WebVpnProtocolTest {
         val session = WebVpnSession(persistence, fixture.router, fixture.engine())
         try {
             session.begin("demo-user", "not-a-real-password")
-            assertEquals(WebVpnStage.Otp, session.state.value.stage)
+            assertEquals(WebVpnStage.Verification, session.state.value.stage)
             assertNull(persistence.account, "出现 preauth Cookie 不应视为登录成功")
-            session.submitOtp("111111")
-            assertEquals(WebVpnStage.Otp, session.state.value.stage)
-            session.submitOtp("123456")
+            session.submitVerification("111111")
+            assertEquals(WebVpnStage.Verification, session.state.value.stage)
+            session.submitVerification("123456")
             assertEquals(WebVpnStage.Connected, session.state.value.stage)
             assertEquals("demo-user", persistence.account)
             assertTrue(fixture.formServices.all { it == fixture.router.callback })
@@ -150,6 +169,93 @@ class WebVpnProtocolTest {
     }
 
     @Test
+    fun followsTheGatewayBridgeAndPerformsEmailVerification() = runTest {
+        val fixture = GatewayFixture(
+            useCasBridge = true,
+            verificationMethod = CasVerificationMethod.Email,
+        )
+        val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        try {
+            session.begin("demo-user", "fake-password")
+            assertEquals(WebVpnStage.Verification, session.state.value.stage)
+            assertEquals(CasVerificationMethod.Email, session.state.value.verificationMethod)
+            assertFalse(session.state.value.verificationCodeSent)
+            session.sendVerificationCode(session.state.value.revision)
+            assertTrue(session.state.value.verificationCodeSent)
+            fixture.deliveryResponse = """{"res":"fail","returnMessage":"请勿重复发送"}"""
+            session.sendVerificationCode(session.state.value.revision)
+            assertFalse(session.state.value.verificationCodeSent)
+            assertEquals(CasCodeDelivery.Rejected("请勿重复发送"), session.state.value.codeDelivery)
+            session.submitVerification("123456")
+            assertEquals(WebVpnStage.Connected, session.state.value.stage)
+            assertNull(session.state.value.verificationMethod)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun multipleMethodsUseTheSameChallengeAndFormEncodingAsCampusCard() = runTest {
+        val fixture = GatewayFixture(offerChoices = true, verificationMethod = CasVerificationMethod.Email)
+        val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        try {
+            session.begin("demo-user", "fixture")
+            val state = session.state.value
+            assertEquals(WebVpnStage.Verification, state.stage)
+            assertEquals(listOf(CasVerificationMethod.Otp, CasVerificationMethod.Email), state.verificationMethods)
+            assertNull(state.verificationMethod)
+            session.selectVerification(CasVerificationMethod.Email, state.revision - 1)
+            session.selectVerification(CasVerificationMethod.Sms, state.revision)
+            assertNull(session.state.value.verificationMethod)
+            session.selectVerification(CasVerificationMethod.Email, state.revision)
+            session.sendVerificationCode(state.revision)
+            assertTrue(session.state.value.verificationCodeSent)
+            session.selectVerification(CasVerificationMethod.Otp, state.revision)
+            assertFalse(session.state.value.verificationCodeSent)
+            session.selectVerification(CasVerificationMethod.Email, state.revision)
+            session.submitVerification("123456", state.revision)
+            assertEquals(WebVpnStage.Connected, session.state.value.stage)
+            assertTrue(session.state.value.verificationMethods.isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun acceptedCodeIsNotRequestedAgainWhenGatewayReturnsToVerification() = runTest {
+        val fixture = GatewayFixture(repeatVerification = true)
+        val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        try {
+            session.begin("demo-user", "fixture")
+            assertEquals(WebVpnStage.Verification, session.state.value.stage)
+            session.submitVerification("123456")
+            assertTrue(fixture.otpAccepted)
+            assertEquals(WebVpnStage.Failed, session.state.value.stage)
+            assertNull(session.state.value.verificationMethod)
+            assertFailsWith<WebVpnLoginRequiredException> { session.submitVerification("123456") }
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun threeRejectedGatewayCodesEndTheChallenge() = runTest {
+        val fixture = GatewayFixture()
+        val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        try {
+            session.begin("demo-user", "fixture")
+            repeat(3) { session.submitVerification("000000") }
+            assertEquals(WebVpnStage.Failed, session.state.value.stage)
+            assertNull(session.state.value.verificationMethod)
+            session.begin("demo-user", "fixture")
+            session.submitVerification("123456")
+            assertEquals(WebVpnStage.Connected, session.state.value.stage)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
     fun supportsCaptchaBeforeOtpAndClearsCancelledChallenges() = runTest {
         val fixture = GatewayFixture(captcha = true)
         val persistence = MemoryVpnPersistence()
@@ -157,10 +263,12 @@ class WebVpnProtocolTest {
         try {
             session.begin("demo-user", "fake-password")
             assertEquals(WebVpnStage.Captcha, session.state.value.stage)
-            assertNotNull(session.state.value.captcha)
+            val first = assertNotNull(session.state.value.captcha)
+            session.refreshCaptcha(session.state.value.revision)
+            assertNotSame(first, session.state.value.captcha)
             assertFalse(fixture.passwordSubmitted)
             session.submitCaptcha("abcd")
-            assertEquals(WebVpnStage.Otp, session.state.value.stage)
+            assertEquals(WebVpnStage.Verification, session.state.value.stage)
             session.cancelChallenge()
             assertEquals(WebVpnStage.Disconnected, session.state.value.stage)
             assertTrue(session.cookies.snapshot().isEmpty())
@@ -215,10 +323,15 @@ internal class MemoryVpnPersistence : WebVpnPersistence {
 internal class GatewayFixture(
     private val captcha: Boolean = false,
     private val expectedUserId: String = "demo-user",
+    private val useCasBridge: Boolean = false,
+    private val offerChoices: Boolean = false,
+    private val repeatVerification: Boolean = false,
+    private val verificationMethod: CasVerificationMethod = CasVerificationMethod.Otp,
 ) {
     val router = WebVpnUrlRouter()
     var passwordSubmitted = false
     var otpAccepted = false
+    var deliveryResponse = """{"res":"success"}"""
     val formServices = mutableListOf<String?>()
     fun engine(dispatcher: CoroutineDispatcher? = null) = MockEngine(MockEngineConfig().apply {
         this.dispatcher = dispatcher
@@ -232,6 +345,20 @@ internal class GatewayFixture(
         val html = headersOf(HttpHeaders.ContentType, "text/html;charset=UTF-8")
         val json = headersOf(HttpHeaders.ContentType, "application/json")
         return when {
+            path == "/rump_frontend/login/" && useCasBridge -> {
+                val cas = router.route(Url("http://authserver.gdufe.edu.cn/authserver/login"), ConnectionMode.WebVpn)
+                val bridge = URLBuilder(router.origin).apply {
+                    encodedPath = "/frontend_static/frontend/login/cas_login.html"
+                    parameters.append("url", cas.toString())
+                }.build()
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, bridge.toString()))
+            }
+
+            path == "/frontend_static/frontend/login/cas_login.html" && useCasBridge -> respond(
+                """<html><a id="url" href="">统一认证中心跳转中</a></html>""",
+                headers = html,
+            )
+
             path == "/rump_frontend/login/" -> respond(
                 """<html><a id="url" href="http://authserver.gdufe.edu.cn/authserver/login?service=${router.callback}">登录</a></html>""",
                 headers = headersOf(
@@ -261,6 +388,8 @@ internal class GatewayFixture(
 
             path == "/authserver/login" && request.method == HttpMethod.Post -> {
                 passwordSubmitted = true
+                assertEquals(router.origin, request.headers[HttpHeaders.Origin])
+                assertEquals(listOf(router.callback), request.url.parameters.getAll("service"))
                 val fields = parseQueryString(
                     (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
                 )
@@ -275,22 +404,58 @@ internal class GatewayFixture(
                 )
             }
 
+            path == "/authserver/reAuthCheck/reAuth" && offerChoices -> respond(
+                """<script>var reAuthParams = {"service":"${router.callback}","reAuthUserId":"fixture-user"};</script>
+                   <a href="?reAuthType=10">OTP</a><a href="?reAuthType=11">Email</a>""",
+                headers = html,
+            )
+
+            path == "/authserver/reAuthCheck/reAuth" && verificationMethod != CasVerificationMethod.Otp -> respond(
+                """<script>var reAuthParams = {"reAuthType":"${verificationMethod.type}","service":"${router.callback}","reAuthUserId":"fixture-user"};</script>""",
+                headers = html,
+            )
+
             path == "/authserver/reAuthCheck/reAuth" -> respond(
                 "<html><input name=otpCode>reAuthSubmit</html>",
                 headers = html
             )
 
+            path == "/authserver/dynamicCode/getDynamicCodeByReauth.do" -> {
+                val fields = parseQueryString(
+                    (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                )
+                assertEquals(verificationMethod.deliveryType, fields["authCodeTypeName"])
+                assertEquals("fixture-user", fields["userName"])
+                respond(deliveryResponse, headers = json)
+            }
+
             path == "/authserver/reAuthCheck/reAuthSubmit.do" -> {
                 val fields = parseQueryString(
                     (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
                 )
+                assertEquals(router.origin, request.headers[HttpHeaders.Origin])
+                val referer = Url(assertNotNull(request.headers[HttpHeaders.Referrer]))
+                assertTrue(router.isGateway(referer))
+                assertEquals("/authserver/login", router.original(referer).encodedPath)
+                assertEquals(listOf(router.callback), fields.getAll("service"))
                 formServices += fields["service"]
-                otpAccepted = fields["otpCode"] == "123456"
+                assertEquals(verificationMethod.type, fields["reAuthType"])
+                val otp = verificationMethod == CasVerificationMethod.Otp
+                assertEquals("", fields[if (otp) "dynamicCode" else "otpCode"])
+                otpAccepted = fields[if (otp) "otpCode" else "dynamicCode"] == "123456"
                 respond(
-                    if (otpAccepted) """{"code":"reAuth_success","msg":"ok"}""" else """{"code":"failed","msg":"invalid"}""",
+                    when {
+                        !otpAccepted -> """{"code":"failed","msg":"invalid"}"""
+                        offerChoices -> """{"msg":"认证成功"}"""
+                        else -> """{"code":"reAuth_success","msg":"ok"}"""
+                    },
                     headers = json
                 )
             }
+
+            path == "/authserver/login" && otpAccepted && repeatVerification -> respond(
+                "<html><input name=otpCode>reAuthSubmit</html>", headers = html,
+            )
 
             path == "/authserver/login" && otpAccepted -> respond(
                 "", HttpStatusCode.Found,

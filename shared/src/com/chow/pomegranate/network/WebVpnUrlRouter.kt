@@ -77,14 +77,26 @@ class WebVpnUrlRouter(val gatewayAuthority: String = "sec.gdufe.edu.cn:443") {
         }.build()
     }
 
+    fun isLoginPage(url: Url): Boolean = isGateway(url) &&
+        (url.encodedPath.startsWith("/rump_frontend/login") ||
+            url.encodedPath.startsWith("/frontend_static/frontend/login/"))
+
     suspend fun redirect(current: Url, location: String, mode: ConnectionMode): Url {
         val raw = location.trim()
         require(raw.isNotEmpty() && !raw.contains('\r') && !raw.contains('\n')) { "无效的重定向地址。" }
-        val base =
-            if (raw.startsWith("/webvpn/") || raw.startsWith("/rump_frontend/")) gateway else original(
-                current
-            )
-        val resolved = URLBuilder(base).apply { takeFrom(raw) }.build()
+        val gatewayPath = raw.startsWith("/webvpn/") || raw.startsWith("/rump_frontend/") ||
+            raw.startsWith("/frontend_static/frontend/login/")
+        val base = if (gatewayPath && isGateway(current)) gateway else original(current)
+        val resolved = URLBuilder(base).apply {
+            // takeFrom appends query parameters. A new Location replaces the previous query,
+            // except for a fragment-only reference to the same resource.
+            if (!raw.startsWith('#')) {
+                encodedParameters.clear()
+                trailingQuery = false
+            }
+            encodedFragment = ""
+            takeFrom(raw)
+        }.build()
         require(resolved.protocol.name in listOf("http", "https")) { "不支持的重定向协议。" }
         return route(resolved, mode)
     }

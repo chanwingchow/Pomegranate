@@ -47,9 +47,10 @@ private object RouteRequest : ClientHook<suspend (HttpRequestBuilder) -> Unit> {
 
 internal class ServiceCookieStorage(
     private val direct: CookieStorage, private val vpn: CookieStorage,
-    private val router: WebVpnUrlRouter
+    private val router: WebVpnUrlRouter,
+    private val useGatewayCookies: () -> Boolean = { true },
 ) : CookiesStorage {
-    private fun storage(url: Url) = if (router.isGateway(url)) vpn else direct
+    private fun storage(url: Url) = if (useGatewayCookies() && router.isGateway(url)) vpn else direct
     override suspend fun get(requestUrl: Url) = storage(requestUrl).get(requestUrl)
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) =
         storage(requestUrl).addCookie(requestUrl, cookie)
@@ -149,9 +150,7 @@ internal fun HttpClientConfig<*>.installServiceTransport(
                 val protectedRequest =
                     logical.host in setOf("jwxt.gdufe.edu.cn", "2ketang.gdufe.edu.cn", LIBRARY_HOST)
                 val loginTarget = target?.let { router.original(it) }?.let {
-                    it.host == "authserver.gdufe.edu.cn" || router.isGateway(it) && it.encodedPath.contains(
-                        "/rump_frontend/login"
-                    )
+                    it.host == "authserver.gdufe.edu.cn" || router.isLoginPage(it)
                 } == true
                 val loginHtml = if (protectedRequest && mode == ConnectionMode.WebVpn &&
                     call.response.contentType()?.match(ContentType.Text.Html) == true

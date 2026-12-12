@@ -111,6 +111,9 @@ interface SessionManager {
         userId: String, password: String, saveAccount: Boolean = true, gatewayOnly: Boolean = false,
     ): Boolean = false
 
+    /** 仅提供当前账号已有的统一身份认证密码，供用户主动登录校内服务。 */
+    suspend fun currentAcademicPassword(userId: String): String? = null
+
     suspend fun awaitSecondClassroomLogin(): Boolean? =
         if (secondClassroomState.value == SessionState.Active) false else null
 
