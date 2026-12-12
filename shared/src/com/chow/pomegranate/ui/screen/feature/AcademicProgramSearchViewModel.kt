@@ -71,7 +71,7 @@ internal class AcademicProgramSearchViewModel(
                 } else if (accountChanged || status == SessionState.Active &&
                     uiState.value == AcademicProgramSearchUiState.NotLoggedIn
                 ) {
-                    loadOptions()
+                    loadOptions(previous = null, manual = false)
                 }
             }
         }
@@ -81,12 +81,12 @@ internal class AcademicProgramSearchViewModel(
         if (opened) return
         opened = true
         if (account == null) uiState.value = AcademicProgramSearchUiState.NotLoggedIn
-        else loadOptions()
+        else loadOptions(previous = null, manual = false)
     }
 
     fun loadOptions() = loadOptions(previous = null)
 
-    private fun loadOptions(previous: AcademicProgramSearchUiState.Filters?) {
+    private fun loadOptions(previous: AcademicProgramSearchUiState.Filters?, manual: Boolean = true) {
         uiState.value = AcademicProgramSearchUiState.Loading
         load(repository::getSearchOptions, { options ->
             uiState.value = AcademicProgramSearchUiState.Filters(
@@ -94,7 +94,7 @@ internal class AcademicProgramSearchViewModel(
                 grade = options.grades.firstOrNull { it.value == previous?.grade?.value },
                 college = options.colleges.firstOrNull { it.value == previous?.college?.value },
             )
-        }) { uiState.value = AcademicProgramSearchUiState.Error(it) }
+        }, manual = manual) { uiState.value = AcademicProgramSearchUiState.Error(it) }
     }
 
     fun selectGrade(grade: AcademicProgramOption) {
@@ -172,13 +172,14 @@ internal class AcademicProgramSearchViewModel(
         fetch: suspend () -> T,
         onSuccess: (T) -> Unit,
         keepResultOnSessionExpiry: Boolean = false,
+        manual: Boolean = true,
         onError: (Throwable) -> Unit,
     ) {
         val owner = account ?: return
         request?.cancel()
         request = viewModelScope.launch {
             runSuspendCatching {
-                if (!session.awaitSync(owner)) throw SessionExpiredException()
+                if (!session.awaitSync(owner, manual = manual)) throw SessionExpiredException()
                 val data = fetch()
                 if (!session.canSync(owner)) throw SessionExpiredException()
                 ensureActive()

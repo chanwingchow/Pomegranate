@@ -64,7 +64,7 @@ import com.chow.pomegranate.repository.holidayMarkers
 import com.chow.pomegranate.repository.CampusCalendarRepository
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.session.SessionState
+import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
@@ -121,8 +121,6 @@ internal fun CampusCalendarScreen() {
             accountResolved = true
         }
     }
-    val sessionState by session.state.collectAsState()
-    val signedInUser by session.userId.collectAsState()
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
@@ -130,22 +128,18 @@ internal fun CampusCalendarScreen() {
     var readLocal by remember(semester, account) { mutableStateOf(false) }
     var handledRefresh by remember(semester, account) { mutableIntStateOf(refresh) }
     val calendar by key(semester, account) {
-        produceState<Result<ClosedRange<LocalDate>>?>(null, refresh, sessionState, signedInUser) {
+        produceState<Result<ClosedRange<LocalDate>>?>(null, refresh) {
             val owner = account ?: return@produceState
             val manual = handledRefresh != refresh
             handledRefresh = refresh
             if (value?.isSuccess != true) {
                 calendars.readSaved(owner, semester)?.let { value = Result.success(it) }
             }
-            readLocal = true
-            if (sessionState != SessionState.Active || signedInUser != owner.userId) {
-                if (manual && value?.isSuccess == true) snackbar.showSnackbar(refreshFailed)
-                return@produceState
-            }
             schoolRefreshing = manual
             val result = try {
                 runSuspendCatching { calendars.get(semester, owner, refresh = manual) }
             } finally {
+                readLocal = true
                 schoolRefreshing = false
             }
             if (result.isSuccess || value?.isSuccess != true) value = result
@@ -173,7 +167,7 @@ internal fun CampusCalendarScreen() {
                         onJumped = { jumpToToday = false }, onRefresh = { refresh++ })
 
                     !accountResolved || account != null && !readLocal -> LoadingContent()
-                    account == null || sessionState != SessionState.Active ->
+                    account == null || calendar?.exceptionOrNull() is SessionExpiredException ->
                         NotLoggedInContent(onLogin = { backStack.add(LoginRoute) })
                     calendar == null -> LoadingContent()
                     else -> EmptyContent(message = stringResource(Res.string.academic_calendar_unavailable))

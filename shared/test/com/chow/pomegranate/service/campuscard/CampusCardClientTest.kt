@@ -1,7 +1,9 @@
 package com.chow.pomegranate.service.campuscard
 
+import com.chow.pomegranate.network.ConnectionMode
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.MemoryVpnPersistence
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.WebVpnSession
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -23,6 +25,41 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CampusCardClientTest {
+    @Test
+    fun campusCardTimeoutOnlyRoutesCampusCardThroughTheGateway() = runTest {
+        val persistence = MemoryVpnPersistence().apply { account = "123" }
+        val vpn = WebVpnSession(persistence, engine = MockEngine { respond("""{"code":0}""") })
+        var attempts = 0
+        val client = CampusCardClient(vpn, MockEngine { request ->
+            if (++attempts == 1) {
+                assertEquals(CAMPUS_CARD_HOST, request.url.host)
+                throw kotlinx.io.IOException("direct connection unavailable")
+            }
+            assertTrue(vpn.router.isGateway(request.url))
+            when (vpn.router.original(request.url).encodedPath) {
+                "/berserker-auth/cas/login/wisedu" -> respond(
+                    "", HttpStatusCode.Found,
+                    headersOf(HttpHeaders.Location, "${CAMPUS_CARD_PORTAL}?ticket=fixture-ticket"),
+                )
+                "/berserker-auth/oauth/token" -> respond("""{"access_token":"fixture-access"}""")
+                else -> error("Unexpected endpoint")
+            }
+        })
+        try {
+            val academic = vpn.connection(NetworkService.Academic)
+            assertEquals(CampusCardLogin.Ready, client.authorize())
+            assertEquals(ConnectionMode.WebVpn, vpn.connection(NetworkService.CampusCard).mode)
+            assertEquals(academic, vpn.connection(NetworkService.Academic))
+            vpn.requireAccount("123", NetworkService.Academic)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.Academic).mode)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.Library).mode)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.SecondClassroom).mode)
+        } finally {
+            client.close()
+            vpn.close()
+        }
+    }
+
     @Test
     fun directCasFlowHandlesCaptchaAndOtpBeforeExchangingSchoolTicket() = runTest {
         val vpn = WebVpnSession(MemoryVpnPersistence())

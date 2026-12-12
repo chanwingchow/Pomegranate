@@ -47,6 +47,7 @@ import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
 import com.chow.pomegranate.login_account_not_saved
 import com.chow.pomegranate.logging_in
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.network.WebVpnState
 import com.chow.pomegranate.network.needsSignInFor
@@ -84,10 +85,14 @@ data object LoginRoute : NavKey
 data object SecondClassLoginRoute : NavKey
 
 @Serializable
+data object WebVpnLoginRoute : NavKey
+
+@Serializable
 data class LoginErrorRoute(val message: String, val detail: String) : NavKey
 
 fun EntryProviderScope<NavKey>.loginEntry() {
     entry<LoginRoute> { LoginScreen() }
+    entry<WebVpnLoginRoute> { LoginScreen(gatewayOnly = true) }
     entry<SecondClassLoginRoute> { LoginScreen(initialTarget = LoginTarget.SecondClassroom) }
     entry<ConnectionSettingsRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { ConnectionSettingsSheet() }
     entry<WebVpnOtpPickerRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) { WebVpnOtpPickerSheet(it) }
@@ -107,7 +112,8 @@ fun EntryProviderScope<NavKey>.loginEntry() {
 @Composable
 private fun LoginScreen(
     viewModel: LoginViewModel = koinViewModel(),
-    initialTarget: LoginTarget = LoginTarget.Both
+    initialTarget: LoginTarget = LoginTarget.Both,
+    gatewayOnly: Boolean = false,
 ) {
     val language = LocalAppLanguage.current
     val backStack = LocalBackStack.current
@@ -123,6 +129,11 @@ private fun LoginScreen(
         }
 
     val username = rememberTextFieldState()
+    val currentUserId by viewModel.currentUserId.collectAsState()
+    val gatewayOwner = currentUserId.takeIf { gatewayOnly }
+    LaunchedEffect(gatewayOwner) {
+        if (gatewayOwner != null) username.setTextAndPlaceCursorAtEnd(gatewayOwner)
+    }
     // 密码仅存在于当前页面内存，不写入导航参数或 SavedState。
     val password = remember { TextFieldState() }
     val secondPassword = remember { TextFieldState() }
@@ -130,12 +141,14 @@ private fun LoginScreen(
     val secondClassroomRetry by viewModel.secondClassroomRetry.collectAsState()
     val retry = secondClassroomRetry
     var targetIndex by rememberSaveable { mutableIntStateOf(initialTarget.ordinal) }
-    val target = if (retry != null || targetIndex == LoginTarget.SecondClassroom.ordinal) {
-        LoginTarget.SecondClassroom
-    } else LoginTarget.Both
+    val target = when {
+        gatewayOnly -> LoginTarget.Academic
+        retry != null || targetIndex == LoginTarget.SecondClassroom.ordinal -> LoginTarget.SecondClassroom
+        else -> LoginTarget.Both
+    }
     val targetListState = rememberLazyListState()
     LaunchedEffect(target, retry?.userId) {
-        if (retry == null) targetListState.animateScrollToItem(if (target == LoginTarget.SecondClassroom) 1 else 0)
+        if (!gatewayOnly && retry == null) targetListState.animateScrollToItem(if (target == LoginTarget.SecondClassroom) 1 else 0)
     }
     LaunchedEffect(retry?.userId) {
         if (retry != null) {
@@ -157,9 +170,10 @@ private fun LoginScreen(
     val loadingCaptcha by viewModel.isLoadingCaptcha.collectAsState()
     val bytes by viewModel.captcha.collectAsState()
     val connectionState by viewModel.connectionState.collectAsState()
-    val needsWebVpn = connectionState.needsSignInFor(username.text.toString().trim())
+    val service = if (target.academic) NetworkService.Academic else NetworkService.SecondClassroom
+    val needsWebVpn = gatewayOnly || connectionState.needsSignInFor(username.text.toString().trim(), service)
     LaunchedEffect(target, connectionState.policy, connectionState.stage == WebVpnStage.Connected) {
-        viewModel.connectionChanged(target)
+        viewModel.connectionChanged(target, gatewayOnly)
     }
     LaunchedEffect(bytes, connectionState.revision) {
         captcha.edit { replace(0, length, "") }
@@ -209,7 +223,7 @@ private fun LoginScreen(
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         Column {
             PomTopAppBar(
-                title = { Text(stringResource(Res.string.login)) },
+                title = { Text(stringResource(if (gatewayOnly) Res.string.connect_webvpn else Res.string.login)) },
                 navigationIcon = { BackIconButton(onClick = { backStack.popDestination() }) },
                 actions = {
                     if (target.academic) TextButton(onClick = {
@@ -222,7 +236,7 @@ private fun LoginScreen(
                         )
                     }
                 })
-            if (retry == null) LazyRow(
+            if (!gatewayOnly && retry == null) LazyRow(
                 state = targetListState,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -265,7 +279,7 @@ private fun LoginScreen(
                 contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item { ConnectionModeCard(enabled = !formLocked) }
+                if (!gatewayOnly) item { ConnectionModeCard(service, enabled = !formLocked) }
                 if (verifyingWebVpn) {
                     item(key = "webVpnVerification") {
                         Column(
@@ -296,7 +310,7 @@ private fun LoginScreen(
                         detail = retry.error.detailResource?.let { stringResource(it) } ?: retry.error.detail,
                     )
                 }
-                if (needsWebVpn) item {
+                if (needsWebVpn && !gatewayOnly) item {
                     Text(
                         stringResource(Res.string.sign_in_through_webvpn),
                         style = MaterialTheme.typography.bodyMedium,
@@ -316,10 +330,10 @@ private fun LoginScreen(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
                             ),
-                            enabled = !formLocked && retry == null,
+                            enabled = !formLocked && retry == null && gatewayOwner == null,
                             leadingIcon = { Icon(Icons.Rounded.PersonOutline, null) },
                             trailingIcon = {
-                                if (retry == null && accounts.isNotEmpty()) IconButton(onClick = {
+                                if (gatewayOwner == null && retry == null && accounts.isNotEmpty()) IconButton(onClick = {
                                     accountMenu = true
                                 }, enabled = !formLocked) {
                                     Icon(
@@ -463,7 +477,7 @@ private fun LoginScreen(
                         ) {
                             Checkbox(saveAccount, onCheckedChange = null, enabled = !formLocked)
                             Text(
-                                stringResource(Res.string.save_account),
+                                stringResource(if (gatewayOnly) Res.string.remember_webvpn else Res.string.save_account),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -487,6 +501,7 @@ private fun LoginScreen(
                                 when {
                                     loggingIn -> Res.string.logging_in
                                     retry != null -> Res.string.retry_second_classroom_sign_in
+                                    gatewayOnly -> Res.string.connect_webvpn
                                     saveAccount -> Res.string.sign_in_and_save
                                     else -> Res.string.login
                                 }

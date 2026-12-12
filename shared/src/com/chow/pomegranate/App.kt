@@ -132,6 +132,7 @@ import com.chow.pomegranate.ui.screen.feature.academicProgramEntry
 import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
 import com.chow.pomegranate.ui.screen.login.LoginErrorRoute
 import com.chow.pomegranate.ui.screen.login.LoginRoute
+import com.chow.pomegranate.ui.screen.login.WebVpnLoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import com.chow.pomegranate.ui.screen.login.WebVpnOtpPickerRoute
 import com.chow.pomegranate.ui.screen.login.loginEntry
@@ -222,6 +223,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(SchoolTimetableFiltersRoute::class)
             subclass(TeacherSearchRoute::class)
             subclass(LoginRoute::class)
+            subclass(WebVpnLoginRoute::class)
             subclass(ConnectionSettingsRoute::class)
             subclass(LoginErrorRoute::class)
             subclass(SecondClassLoginRoute::class)
@@ -349,7 +351,7 @@ fun App(
             // 登录过期提示
             val sessionExpiredMessage = stringResource(Res.string.session_expired)
 
-            // 启动时自动登录
+            // 启动只恢复本地账号，在线功能按需登录
             LaunchedEffect(demoEnabled) {
                 sessionManager.autoLogin()
             }
@@ -357,7 +359,9 @@ fun App(
             // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
                 val allowsOffline = when (val destination = backStack.lastOrNull()) {
-                    MainRoute, ExamRoute, is ExamDetailRoute, TranscriptRoute, AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
+                    MainRoute, AcademicAlertRoute, ExamRoute, is ExamDetailRoute, TranscriptRoute,
+                    is TranscriptDetailRoute, is AdaptiveStudyDetailRoute,
+                    AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
                     GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,
@@ -366,7 +370,7 @@ fun App(
                     else -> false
                 }
                 if (demoEnabled != true && sessionState is SessionState.Expired && !allowsOffline &&
-                    SettingsRoute !in backStack && backStack.none { it is LoginRoute || it is SecondClassLoginRoute }
+                    SettingsRoute !in backStack && backStack.none { it is LoginRoute || it is SecondClassLoginRoute || it is WebVpnLoginRoute }
                 ) {
                     backStack.add(LoginRoute)
 

@@ -1,7 +1,10 @@
 package com.chow.pomegranate.service.academic.affairs.model
 
+import com.chow.pomegranate.i18n.AcademicStateException
 import com.chow.pomegranate.service.foundation.Semester
 import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * 选课系统入口。
@@ -13,6 +16,7 @@ import kotlinx.datetime.LocalDateTime
  * @property startTime 开始时间
  * @property endTime 结束时间
  */
+@Serializable
 data class CourseSystemEntrance(
     val id: String,
     val userId: String,
@@ -21,3 +25,7 @@ data class CourseSystemEntrance(
     val startTime: LocalDateTime,
     val endTime: LocalDateTime,
 )
+
+/** 只有服务端明确拒绝批次时才回退到入口列表。 */
+internal class CourseRoundUnavailable(resource: StringResource, message: String? = null) :
+    AcademicStateException(resource, message)

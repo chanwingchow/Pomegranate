@@ -75,7 +75,7 @@ class AcademicFeatureViewModel(
 
             try {
                 // 未登录时不请求受保护接口
-                if (!sessionManager.isLoggedInWithWait()) {
+                if (!sessionManager.isLoggedInWithWait(force)) {
                     uiState.value = AcademicFeatureUiState.NotLoggedIn
                     return@launch
                 }
@@ -83,6 +83,10 @@ class AcademicFeatureViewModel(
                 nextPageIndex = FIRST_PAGE_INDEX + 1
                 uiState.value =
                     fetch(feature = feature, pageIndex = FIRST_PAGE_INDEX, append = false)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                uiState.value = AcademicFeatureUiState.Error(failure)
             } finally {
                 isLoading = false
             }

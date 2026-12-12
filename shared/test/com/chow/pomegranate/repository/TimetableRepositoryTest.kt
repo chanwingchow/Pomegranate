@@ -66,7 +66,7 @@ class TimetableRepositoryTest {
         assertEquals(5, calls)
         session.state.value = SessionState.Active
         restarted.getTimetable(term)
-        assertEquals(6, calls) // A new application session fetches once again.
+        assertEquals(5, calls) // A restart on the same day reuses the saved snapshot.
     }
 
     @Test

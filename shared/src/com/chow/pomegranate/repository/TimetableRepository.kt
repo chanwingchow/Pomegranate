@@ -46,6 +46,11 @@ class TimetableRepository(
     suspend fun readSaved(account: LocalAccount, semester: Semester): Timetable? =
         snapshots.read(account, "$storagePrefix$semester", Timetable.serializer())
 
+    internal suspend fun cachedTimetable(account: LocalAccount, semester: Semester): SavedAcademicData<Timetable>? =
+        snapshots.readSnapshot(account, "$storagePrefix$semester", Timetable.serializer())
+            ?.takeIf { session.localAccount.first() == account }
+            ?.also { current.value = it.value }
+
     internal fun observeSavedSemesters(account: LocalAccount) = snapshots.observeSemesters(account, storagePrefix)
 
     internal fun observeAuditedSemesters(account: LocalAccount) = snapshots.observeSemesters(account, auditPrefix)
@@ -78,20 +83,25 @@ class TimetableRepository(
     internal suspend fun deleteSaved(account: LocalAccount, semester: Semester) = mutex.withLock {
         checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
         snapshots.delete(account, "$storagePrefix$semester")
-        val removed = synced.remove(account to semester)
-        if (removed != null && current.value === removed) current.value = null
+        synced.remove(account to semester)
+        val visible = current.value
+        if (visible?.semester == semester && (account.isDemo || visible.userId == account.userId)) current.value = null
     }
 
-    /** 同步 [semester] 的课表；同一进程内复用已同步的数据，除非明确刷新。 */
+    /** 按账号、学期和本地日期复用已同步的课表。 */
     suspend fun getTimetable(
         semester: Semester = Semester.now(),
         refresh: Boolean = false,
         account: LocalAccount? = null,
     ): Timetable = mutex.withLock {
         val owner = account ?: session.localAccount.first() ?: throw AcademicStateException(Res.string.login_required)
-        requireActive(owner)
+        checkAcademicState(session.localAccount.first() == owner, Res.string.academic_account_changed)
         val key = owner to semester
-        val result = synced[key]?.takeUnless { refresh } ?: run {
+        val saved = if (refresh) null else snapshots.readSnapshot(owner, "$storagePrefix$semester", Timetable.serializer())
+        val result = if (saved != null && semester.syncPolicy(SyncPolicy.Daily).reuse(saved.syncedAtMillis)) {
+            synced[key]?.takeIf { it == saved.value } ?: saved.value
+        } else {
+            requireActive(owner)
             val timetable = academicAffairs.enrollment.getTimetable(semester)
             checkAcademicState(
                 timetable.semester == semester && (owner.isDemo || timetable.userId == owner.userId),

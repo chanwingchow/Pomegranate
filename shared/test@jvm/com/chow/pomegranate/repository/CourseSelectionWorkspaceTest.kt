@@ -309,7 +309,7 @@ private class WorkspaceFixture(val db: AppDatabase) {
             override suspend fun dropCourse(id: String) = drop(id)
         }
     }
-    val repository = CourseSelectionRepository(service)
+    val repository = CourseSelectionRepository(service, session, memoryAcademicSnapshots())
     val workspace = newWorkspace()
     lateinit var overview: CourseSelectionOverview
     lateinit var available: List<SelectableCourse>

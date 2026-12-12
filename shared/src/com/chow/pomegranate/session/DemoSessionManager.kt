@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 
 /** 演示会话仅存在于内存中，不读写真实账号、密码或 Cookie。 */
@@ -65,11 +66,13 @@ class DemoSessionManager(
     override suspend fun signIn(request: LoginRequest): SignInResult =
         if (mode.isEnabled()) SignInResult.Complete else real.signIn(request)
 
-    override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean =
-        !mode.isEnabled() && real.beginWebVpnForLogin(userId, password, saveAccount)
+    override suspend fun beginWebVpnForLogin(
+        userId: String, password: String, saveAccount: Boolean, gatewayOnly: Boolean,
+    ): Boolean =
+        !mode.isEnabled() && real.beginWebVpnForLogin(userId, password, saveAccount, gatewayOnly)
 
     override suspend fun awaitSecondClassroomLogin(): Boolean? =
-        if (mode.isEnabled()) false else real.awaitSecondClassroomLogin()
+        prepareLogin(secondClassroom = true, manual = false)
 
     override suspend fun getCaptcha(): ByteArray =
         if (mode.isEnabled()) demo.auth.getCaptcha() else real.getCaptcha()
@@ -100,6 +103,26 @@ class DemoSessionManager(
         real.deleteAccount(userId)
     }
 
+    override val academicRevision get() = real.academicRevision
+
+    override suspend fun refreshIfCurrent(owner: String, revision: Long) {
+        if (!mode.isEnabled()) real.refreshIfCurrent(owner, revision)
+    }
+
+    override suspend fun rejectAcademicSession(owner: String, revision: Long) {
+        if (!mode.isEnabled()) real.rejectAcademicSession(owner, revision)
+    }
+
+    override suspend fun prepareLogin(secondClassroom: Boolean, manual: Boolean): Boolean? {
+        if (mode.isEnabled()) return false
+        val result = real.prepareLogin(secondClassroom, manual) ?: return null
+        // 等待镜像状态发布，避免首次按需登录成功后立即被 canSync 判为未登录。
+        val owner = real.userId.value ?: return null
+        val service = if (secondClassroom) secondClassroomState else state
+        combine(userId, service) { id, status -> id == owner && status == SessionState.Active }.first { it }
+        return result
+    }
+
     override suspend fun refresh() {
         if (!mode.isEnabled()) real.refresh()
     }
@@ -109,5 +132,5 @@ class DemoSessionManager(
     }
 
     override suspend fun awaitLogin(): Boolean? =
-        if (mode.isEnabled()) false else real.awaitLogin()
+        prepareLogin(secondClassroom = false, manual = false)
 }

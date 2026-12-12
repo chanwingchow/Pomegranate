@@ -16,12 +16,37 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 internal data class SavedAcademicData<T>(val value: T, val syncedAtMillis: Long)
+
+/** 只以成功写入的快照计时，手动刷新始终绕过期限。 */
+internal enum class SyncPolicy {
+    OnEntry, Daily, Weekly, Manual;
+
+    fun reuse(savedAt: Long, now: Instant = Clock.System.now()): Boolean {
+        val saved = Instant.fromEpochMilliseconds(savedAt)
+        if (saved > now) return false
+        return when (this) {
+            OnEntry -> false
+            Daily -> {
+                val zone = TimeZone.currentSystemDefault()
+                saved.toLocalDateTime(zone).date == now.toLocalDateTime(zone).date
+            }
+            Weekly -> now - saved < 7.days
+            Manual -> true
+        }
+    }
+}
+
+internal fun Semester.syncPolicy(current: SyncPolicy) = if (this < Semester.now()) SyncPolicy.Manual else current
 
 @Single
 class AcademicSnapshotRepository(
@@ -84,7 +109,10 @@ internal suspend fun SessionManager.canSync(account: LocalAccount, secondClassro
     return localAccount.first() == account && userId.value == account.userId && serviceState.value == SessionState.Active
 }
 
-internal suspend fun SessionManager.awaitSync(account: LocalAccount, secondClassroom: Boolean = false): Boolean {
-    val loggedIn = if (secondClassroom) isSecondClassroomLoggedInWithWait() else isLoggedInWithWait()
+internal suspend fun SessionManager.awaitSync(
+    account: LocalAccount, secondClassroom: Boolean = false, manual: Boolean = false,
+): Boolean {
+    if (localAccount.first() != account) return false
+    val loggedIn = if (secondClassroom) isSecondClassroomLoggedInWithWait(manual) else isLoggedInWithWait(manual)
     return loggedIn && canSync(account, secondClassroom)
 }

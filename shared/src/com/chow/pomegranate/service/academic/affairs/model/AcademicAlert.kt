@@ -1,6 +1,7 @@
 package com.chow.pomegranate.service.academic.affairs.model
 
 import com.chow.pomegranate.service.foundation.Semester
+import kotlinx.serialization.Serializable
 
 /**
  * 学业预警。
@@ -10,6 +11,7 @@ import com.chow.pomegranate.service.foundation.Semester
  * @property pageCount 总页数
  * @param items 预警项
  */
+@Serializable
 data class AcademicAlert(
     val userId: String,
     val pageIndex: Int,
@@ -25,6 +27,7 @@ data class AcademicAlert(
  * @property description 预警描述
  * @property actualValue 实际值
  */
+@Serializable
 data class AcademicAlertItem(
     val semester: Semester,
     val level: AcademicAlertLevel,

@@ -252,6 +252,18 @@ class SecondClassroomApiTest {
     }
 
     @Test
+    fun aProtected401RequiresSessionRecovery() = runTest {
+        withApi({ request ->
+            if (request.url.encodedPath == "/apps/common/login") {
+                reply("""{"id":"session-id"}""", token = "test-token")
+            } else jsonResponse("""{"code":401,"msg":"登录过期"}""")
+        }) { api ->
+            api.auth.login("student", "test-password")
+            assertFailsWith<SessionExpiredException> { api.achievement.getTranscript() }
+        }
+    }
+
+    @Test
     fun rejectedLoginKeepsTheExistingSessionAndReturnsSchoolMessages() = runTest {
         var calls = 0
         withApi({ request ->

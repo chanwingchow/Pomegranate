@@ -22,10 +22,18 @@ internal fun <T> AcademicSnapshotRepository.loadLocalFirst(
     key: String,
     serializer: KSerializer<T>,
     secondClassroom: Boolean = false,
+    manual: Boolean = false,
+    policy: SyncPolicy = SyncPolicy.OnEntry,
     fetch: suspend () -> T,
 ) = flow {
-    readSnapshot(account, key, serializer)?.let { emit(LocalAcademicLoad.Data(it.value, it.syncedAtMillis)) }
-    val ready = runSuspendCatching { session.awaitSync(account, secondClassroom) }.getOrDefault(false)
+    readSnapshot(account, key, serializer)?.let {
+        emit(LocalAcademicLoad.Data(it.value, it.syncedAtMillis))
+        if (!manual && policy.reuse(it.syncedAtMillis)) return@flow
+    }
+    val ready = runSuspendCatching { session.awaitSync(account, secondClassroom, manual) }.getOrElse {
+        emit(LocalAcademicLoad.Failure(it))
+        return@flow
+    }
     if (!ready) {
         emit(LocalAcademicLoad.NotLoggedIn)
         val state = if (secondClassroom) session.secondClassroomState else session.state

@@ -396,6 +396,7 @@
     <string name="campus_map_zoom_in">放大地圖</string>
     <string name="campus_map_zoom_out">縮小地圖</string>
     <string name="campus_map_reset">重設地圖視角</string>
+    <string name="sync_completed">已同步</string>
     <string name="academic_cache_timestamp">本機記錄 · 上次同步 %1$s</string>
     <string name="campus_card">宿舍水電</string>
     <string name="campus_card_connect">連接校園一卡通</string>
@@ -446,7 +447,8 @@
     <string name="apply_filters">應用篩選</string>
     <string name="assignment_required">需要提交作業</string>
     <string name="audit_status_value">稽核狀態：%1$s</string>
-    <string name="automatic_connection_description">優先直連，連線失敗時使用 WebVPN</string>
+    <string name="automatic_connection_description">各服務優先直連，僅連線失敗的服務切換至 WebVPN</string>
+    <string name="remember_webvpn">記住 WebVPN 登入狀態</string>
     <string name="avatar_changed">頭像已更新。</string>
     <string name="avatar_save_failed">頭像儲存失敗，請重試。</string>
     <string name="avatar_size_limit">頭像圖片不能超過 10 MB。</string>
@@ -1066,4 +1068,7 @@
     <string name="course_drop_result">退課成功 %1$d 門，失敗 %2$d 門</string>
     <string name="course_preference_result">志願提交成功 %1$d 門，失敗 %2$d 門</string>
     <string name="course_result_line">%1$s：%2$s</string>
+    <string name="course_system_reopen">帳號已切換，請重新進入選課系統。</string>
+    <string name="course_round_unavailable">目前沒有可用的選課批次。</string>
+    <string name="course_round_invalid">該選課批次無法使用，請重新整理後再試一次。</string>
 </resources>

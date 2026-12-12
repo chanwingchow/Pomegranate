@@ -1,6 +1,8 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.paging.PagingSource
+import com.chow.pomegranate.repository.TimetableTestSession
+import com.chow.pomegranate.repository.memoryAcademicSnapshots
 import com.chow.pomegranate.repository.CourseSearchFilters
 import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.StudyCatalogRepository
@@ -15,7 +17,7 @@ import kotlin.test.*
 class PagedSearchTest {
     @Test
     fun switchingAndResettingOnlyAffectsTheTargetCategory() = runTest {
-        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0))
+        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0), TimetableTestSession(), memoryAcademicSnapshots())
         val general = CourseSelectCategory.General
         val cross = CourseSelectCategory.Interprofessional
         val tuesday = CourseSearchFilters(teacher = "王", weekday = 2, filterFull = true)
@@ -36,7 +38,7 @@ class PagedSearchTest {
 
     @Test
     fun categoriesRestoreTheirOwnResultsAndServerPageOnlyForMatchingFilters() = runTest {
-        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0))
+        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0), TimetableTestSession(), memoryAcademicSnapshots())
         val pages = CourseCategoryPages()
         val general = CourseSelectionUiState.Success(repository.getOverview()).withFilters(CourseSelectCategory.General, CourseSearchFilters(weekday = 2))
         val basic = general.copy(category = CourseSelectCategory.Basic)
@@ -59,7 +61,7 @@ class PagedSearchTest {
 
     @Test
     fun findsCoursesEvenWhenOnlyALaterPageMatches() = runTest {
-        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0))
+        val repository = CourseSelectionRepository(MockAcademicAffairs(0, 0), TimetableTestSession(), memoryAcademicSnapshots())
         for (category in listOf(CourseSelectCategory.Basic, CourseSelectCategory.Optional)) {
             val target = repository.searchPage("", category, page = 1).items.first()
             val pages = mutableListOf<Int>()

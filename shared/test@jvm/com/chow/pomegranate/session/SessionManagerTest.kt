@@ -6,13 +6,16 @@ import com.chow.pomegranate.Res
 import com.chow.pomegranate.data.local.AppDatabase
 import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.login_captcha_manual_entry_required
+import com.chow.pomegranate.network.ConnectionMode
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.GatewayFixture
 import com.chow.pomegranate.network.MemoryVpnPersistence
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.WebVpnLoginRequiredException
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.internal.encodeCookies
 import com.chow.pomegranate.service.academic.affairs.model.LoginParam
 import com.chow.pomegranate.service.academic.affairs.model.LoginResult
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
@@ -24,23 +27,24 @@ import com.chow.pomegranate.service.extracurricular.model.Transcript
 import com.chow.pomegranate.service.extracurricular.model.TranscriptLogs
 import com.chow.pomegranate.tool.ocr.OcrEngine
 import com.chow.pomegranate.tool.ocr.OcrUnavailableException
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.Cookie
 import io.ktor.http.Url
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 会话管理器测试。
@@ -49,7 +53,113 @@ import kotlin.test.assertNull
  */
 class SessionManagerTest {
     private var managerJob: Job? = null
-    private val clients = mutableListOf<HttpClient>()
+
+    @Test
+    fun coldStartIsLocalAndConcurrentQueriesReuseOneLoginPerService() = runBlocking {
+        val db = createDatabase()
+        try {
+            val auth = FakeAuth()
+            val second = FakeExtracurricularActivity()
+            db.userDao().save(UserEntity("student", isActive = true))
+            val store = FakeSecureStore().apply { put("student", "password") }
+            val manager = createManager(db, auth, store, second)
+            manager.autoLogin()
+            assertEquals("student", manager.userId.value)
+            assertEquals(SessionState.Inactive, manager.state.value)
+            assertEquals(0, auth.captchaCount)
+            assertEquals(0, second.loginCount)
+
+            val results = List(8) { async { manager.awaitLogin() } }.awaitAll()
+            assertEquals(1, results.count { it == true })
+            assertEquals(1, auth.loginCount)
+            assertEquals(0, second.loginCount)
+            val revision = manager.academicRevision
+            List(5) { async { manager.refreshIfCurrent("student", revision) } }.awaitAll()
+            assertEquals(2, auth.loginCount)
+            assertEquals(0, second.loginCount)
+
+            List(5) { async { manager.awaitSecondClassroomLogin() } }.awaitAll()
+            assertEquals(1, second.loginCount)
+            manager.refresh()
+            assertEquals(1, second.loginCount)
+            manager.logout()
+            manager.autoLogin()
+            assertNull(manager.awaitLogin())
+            assertNull(db.userDao().activeUser())
+            assertNull(manager.localAccount.first())
+            assertEquals(3, auth.loginCount)
+        } finally {
+            closeManager()
+            db.close()
+        }
+    }
+
+    @Test
+    fun storedCookiesAreRestoredOnDemandWithoutFetchingACaptchaOrTimetable() = runBlocking {
+        val db = createDatabase()
+        try {
+            val auth = FakeAuth()
+            val cookies = CookieStorage()
+            db.userDao().save(UserEntity("student", isActive = true))
+            val store = FakeSecureStore().apply {
+                put("student", "password")
+                put("cookies:student", encodeCookies(listOf(Cookie("sid", "saved", domain = "jwxt.gdufe.edu.cn"))))
+            }
+            val manager = createManager(db, auth, store, cookieStorage = cookies)
+            manager.autoLogin()
+            assertTrue(cookies.snapshot().isEmpty())
+            assertEquals(true, manager.awaitLogin())
+            assertEquals("saved", cookies.snapshot().single().value)
+            assertEquals(0, auth.captchaCount)
+            assertEquals(0, auth.loginCount)
+            manager.refresh()
+            assertEquals(1, auth.loginCount)
+            assertTrue(cookies.snapshot().isEmpty())
+        } finally {
+            closeManager()
+            db.close()
+        }
+    }
+
+    @Test
+    fun rejectedCredentialsStopAutomaticAttemptsUntilExplicitSignIn() = runBlocking {
+        val db = createDatabase()
+        try {
+            val auth = FakeAuth(mutableListOf(LoginResult.Fail.Unknow(IllegalStateException("用户名或密码错误"))))
+            db.userDao().save(UserEntity("student", isActive = true))
+            val manager = createManager(db, auth, FakeSecureStore().apply { put("student", "old-password") })
+            manager.autoLogin()
+            assertNull(manager.awaitLogin())
+            assertFalse(manager.isLoggedInWithWait(manual = true))
+            assertEquals(1, auth.loginCount)
+            manager.signIn(LoginRequest("student", "new-password", captcha = "abcd", target = LoginTarget.Academic))
+            assertTrue(manager.isLoggedInWithWait())
+            assertEquals(2, auth.loginCount)
+        } finally {
+            closeManager()
+            db.close()
+        }
+    }
+
+    @Test
+    fun offlineLoginBacksOffButManualRefreshCanRecoverImmediately() = runBlocking {
+        val db = createDatabase()
+        try {
+            val auth = FakeAuth(mutableListOf(LoginResult.Fail.Unknow(IOException("offline"))))
+            db.userDao().save(UserEntity("student", isActive = true))
+            val manager = createManager(db, auth, FakeSecureStore().apply { put("student", "password") })
+            manager.autoLogin()
+            repeat(3) { assertFailsWith<IOException> { manager.awaitLogin() } }
+            assertEquals(1, auth.loginCount)
+            assertEquals(SessionState.Inactive, manager.state.value)
+            assertEquals(LocalAccount("student"), manager.localAccount.first())
+            assertTrue(manager.isLoggedInWithWait(manual = true))
+            assertEquals(2, auth.loginCount)
+        } finally {
+            closeManager()
+            db.close()
+        }
+    }
 
     @Test
     fun savedAccountIsAvailableLocallyBeforeLoginAndHiddenOnExplicitLogout() = runBlocking {
@@ -94,6 +204,35 @@ class SessionManagerTest {
         } finally {
             closeManager()
             database.close()
+        }
+    }
+
+    @Test
+    fun campusCardGatewayLoginKeepsTheSavedAcademicAccountInactiveAndDirect() = runBlocking<Unit> {
+        val account = "202400000009"
+        val fixture = GatewayFixture(expectedUserId = account)
+        val vpn = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
+        val db = createDatabase()
+        try {
+            db.userDao().save(UserEntity(account, isActive = true))
+            val auth = FakeAuth()
+            val store = FakeSecureStore().apply { put(account, "campus-password") }
+            val manager = createManager(db, auth, store, webVpn = vpn)
+            manager.autoLogin()
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.CampusCard) }
+            assertTrue(manager.beginWebVpnForLogin(account, "", gatewayOnly = true))
+            vpn.submitOtp("123456")
+            assertEquals(account, manager.userId.value)
+            assertEquals(SessionState.Inactive, manager.state.value)
+            assertEquals(0, auth.loginCount)
+            assertEquals(ConnectionMode.WebVpn, vpn.connection(NetworkService.CampusCard).mode)
+            assertEquals(true, manager.awaitLogin())
+            assertEquals(1, auth.loginCount)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.Academic).mode)
+        } finally {
+            closeManager()
+            vpn.close()
+            db.close()
         }
     }
 
@@ -151,6 +290,10 @@ class SessionManagerTest {
             assertTrue(db.userDao().user("202400000009")!!.isActive)
             manager.logout()
             manager.autoLogin()
+            assertNull(manager.awaitSecondClassroomLogin())
+            manager.switchAccount("202400000009")
+            assertEquals(1, extra.loginCount)
+            assertEquals(true, manager.awaitSecondClassroomLogin())
             assertEquals(2, extra.loginCount)
             assertEquals(0, auth.loginCount)
             assertEquals(0, auth.captchaCount)
@@ -300,7 +443,7 @@ class SessionManagerTest {
             assertIs<SignInResult.SecondClassroomFailed>(result)
             assertNull(secure.get(account))
 
-            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback() }
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.SecondClassroom) }
             assertTrue(manager.beginWebVpnForLogin(account, ""))
             assertEquals(WebVpnStage.Otp, vpn.state.value.stage)
             assertEquals(SessionState.Active, manager.state.value)
@@ -647,7 +790,6 @@ class SessionManagerTest {
     ): SessionManager = SessionManagerImpl(
         auth = auth,
         extracurricularActivity = extra,
-        sessionApiClient = SessionApiClient(HttpClient(OkHttp).also(clients::add)),
         cookieStorage = cookieStorage,
         captchaSession = captchaSession,
         userDao = database.userDao(),
@@ -665,8 +807,6 @@ class SessionManagerTest {
 
     private suspend fun closeManager() {
         managerJob?.cancelAndJoin()
-        clients.forEach { it.close() }
-        clients.forEach { it.coroutineContext[Job]?.join() }
     }
 }
 

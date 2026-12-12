@@ -1,7 +1,10 @@
 package com.chow.pomegranate.service.academic.affairs.internal
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_round_invalid
 import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableFormatException
 import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableParser
+import com.chow.pomegranate.service.academic.affairs.model.CourseRoundUnavailable
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionExpiredException
 import io.ktor.client.HttpClient
@@ -35,8 +38,8 @@ class AcademicSessionApiTest {
             val courses = CourseSystemImpl(client, MutableStateFlow("student"))
             val closed = assertFailsWith<IllegalStateException> { courses.enterCourseSystem("closed") }
             assertEquals(responses.getValue("closed"), closed.message)
-            val invalid = assertFailsWith<IllegalStateException> { courses.enterCourseSystem("invalid") }
-            assertEquals("该选课批次不可用，请刷新后重试。", invalid.message)
+            val invalid = assertFailsWith<CourseRoundUnavailable> { courses.enterCourseSystem("invalid") }
+            assertEquals(Res.string.course_round_invalid, invalid.resource)
             courses.enterCourseSystem("open")
         } finally {
             client.close()

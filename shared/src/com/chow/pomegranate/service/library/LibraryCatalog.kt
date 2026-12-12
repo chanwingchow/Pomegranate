@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.library
 
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.ServiceCookieStorage
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.network.installServiceTransport
@@ -86,14 +87,7 @@ internal fun libraryCatalog(webVpn: WebVpnSession): LibraryCatalog = LibraryCata
     install(HttpCookies) {
         storage = ServiceCookieStorage(CookieStorage(), webVpn.cookies, webVpn.router)
     }
-    installServiceTransport(
-        router = webVpn.router,
-        connection = webVpn::connection,
-        currentIdentity = { webVpn.identity },
-        onDirectUnavailable = webVpn::fallback,
-        onExpired = webVpn::expired,
-        afterResponse = webVpn::saveCookies,
-    )
+    installServiceTransport(webVpn, NetworkService.Library)
     install(HttpTimeout) {
         requestTimeoutMillis = 20_000
         connectTimeoutMillis = 8_000

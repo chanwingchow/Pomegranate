@@ -48,7 +48,7 @@ class CourseDetailActionsTest {
     @Test
     fun staleSeatCountsDoNotBlockRegistrationOrFavorites() = runTest {
         val api = MockAcademicAffairs(0, 0)
-        val repository = CourseSelectionRepository(api)
+        val repository = CourseSelectionRepository(api, TimetableTestSession(), memoryAcademicSnapshots())
         val category = CourseSelectCategory.General
         val full = repository.searchPage("", category).items.first { it.isFull && it.isOpenForSelection && !it.isSelected }
         val record = full.record(category)

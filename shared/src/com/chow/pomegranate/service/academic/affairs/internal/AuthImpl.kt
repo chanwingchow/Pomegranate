@@ -11,6 +11,8 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.parameters
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Clock
 
@@ -36,15 +38,16 @@ internal class AuthImpl(
             require(param.captcha.length == 4) { captchaErrorMsg }
 
             // 提交表单
-            val text = httpClient.submitForm(
+            val response = httpClient.submitForm(
                 "jsxsd/xk/LoginToXkLdap",
                 parameters {
                     append("USERNAME", param.username)
                     append("PASSWORD", param.password)
                     append("RANDOMCODE", param.captcha)
                 },
-            ).bodyAsText()
-
+            )
+            check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
+            val text = response.bodyAsText()
             if (text.isEmpty()) {
                 // 登录成功
                 userId?.value = param.username
@@ -54,6 +57,8 @@ internal class AuthImpl(
                 val message = LoginErrorMessageParser.parse(text)
                 error(message)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             if (e.message == captchaErrorMsg) {
                 // 验证码错误

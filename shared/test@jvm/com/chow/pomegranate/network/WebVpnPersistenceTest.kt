@@ -29,13 +29,13 @@ class WebVpnPersistenceTest {
             persistence.save("demo-user", "old-cookie")
             store.locked = true
 
-            assertFailsWith<WebVpnLoginRequiredException> { vpn.connection() }
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.connection(NetworkService.Academic) }
             assertEquals(WebVpnStage.Expired, vpn.state.value.stage)
             assertNull(persistence.load().account)
 
             vpn.begin("demo-user", "fake-password")
             vpn.submitOtp("123456")
-            assertEquals(ConnectionMode.WebVpn, vpn.connection().mode)
+            assertEquals(ConnectionMode.WebVpn, vpn.connection(NetworkService.Academic).mode)
             assertNull(persistence.load().account)
             assertFailsWith<SecureStoreUnavailableException> { vpn.forgetAccount("demo-user") }
 

@@ -1,6 +1,8 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import com.chow.pomegranate.repository.TimetableTestSession
+import com.chow.pomegranate.repository.memoryAcademicSnapshots
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
@@ -34,6 +36,24 @@ class AcademicAlertViewModelTest {
     @AfterTest
     fun teardown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun failedAutomaticSyncKeepsTheSavedAlertsAndTimestamp() = runTest {
+        val snapshots = memoryAcademicSnapshots()
+        snapshots.save(LocalAccount("demo"), "academic_alert", AcademicAlert.serializer(), alertPage(1))
+        val mock = MockAcademicAffairs(0, 0)
+        val service = object : AcademicAffairs by mock {
+            override val academic = object : AcademicAffairs.Academic by mock.academic {
+                override suspend fun getAcademicAlert(pageIndex: Int): AcademicAlert = error("offline")
+            }
+        }
+        val model = AcademicAlertViewModel(service, TimetableTestSession(), snapshots)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(alertPage(1), model.uiState.value.page)
+        assertTrue(model.uiState.value.cachedAtMillis != null)
+        assertFalse(model.uiState.value.canLoadMore)
+        assertEquals(AcademicAlertLoad.Refresh, model.uiState.value.error?.load)
     }
 
     @Test
@@ -163,7 +183,7 @@ class AcademicAlertViewModelTest {
                 override suspend fun getAcademicAlert(pageIndex: Int) = load(pageIndex)
             }
         }
-        return AcademicAlertViewModel(service, TimetableTestSession())
+        return AcademicAlertViewModel(service, TimetableTestSession(), memoryAcademicSnapshots())
     }
 
     private fun alertPage(page: Int, description: String = "第 $page 页") = AcademicAlert(

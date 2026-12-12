@@ -381,6 +381,9 @@ private fun StudyCatalogScreen(
                 AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
             },
             footer = {
+                if (!isMyEventsPage) CachedAcademicTimestamp(
+                    state.cachedAtMillis, Modifier.padding(horizontal = 16.dp),
+                )
                 if (labels.size > 1) {
                     StudyTabs(
                         labels,

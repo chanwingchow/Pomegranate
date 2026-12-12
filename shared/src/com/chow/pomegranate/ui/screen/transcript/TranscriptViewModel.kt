@@ -35,6 +35,8 @@ sealed interface TranscriptUiState {
     data class Content(
         val course: Result<CourseTranscript>? = null,
         val level: Result<LevelTranscript>? = null,
+        val courseCachedAt: Long? = null,
+        val levelCachedAt: Long? = null,
     ) : TranscriptUiState
 }
 
@@ -92,7 +94,7 @@ class TranscriptViewModel(
                     try {
                         coroutineScope {
                             if (tab != TranscriptTab.Level) launch {
-                                snapshots.loadLocalFirst(sessionManager, account, "course_transcript", CourseTranscript.serializer()) {
+                                snapshots.loadLocalFirst(sessionManager, account, "course_transcript", CourseTranscript.serializer(), manual = manual) {
                                     repository.getCourseTranscript().also { check(account.isDemo || it.userId == account.userId) }
                                 }.collect { result ->
                                     when (result) {
@@ -102,31 +104,31 @@ class TranscriptViewModel(
                                                 filters.value = filters.value.copy(semester = course.items.defaultTranscriptSemester())
                                                 filtersOwner = course.userId
                                             }
-                                            updateContent { it.copy(course = Result.success(course)) }
+                                            updateContent { it.copy(course = Result.success(course), courseCachedAt = result.cachedAtMillis) }
                                         }
                                         is LocalAcademicLoad.Failure -> updateContent {
                                             if (it.course?.isSuccess == true) {
-                                                if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                                mutableRefreshFailures.tryEmit(Unit)
                                                 it
                                             } else it.copy(course = Result.failure(result.error))
                                         }
-                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(manual)
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty()
                                     }
                                 }
                             }
                             if (tab != TranscriptTab.Course) launch {
-                                snapshots.loadLocalFirst(sessionManager, account, "level_transcript", LevelTranscript.serializer()) {
+                                snapshots.loadLocalFirst(sessionManager, account, "level_transcript", LevelTranscript.serializer(), manual = manual) {
                                     repository.getLevelTranscript().also { check(account.isDemo || it.userId == account.userId) }
                                 }.collect { result ->
                                     when (result) {
-                                        is LocalAcademicLoad.Data -> updateContent { it.copy(level = Result.success(result.value)) }
+                                        is LocalAcademicLoad.Data -> updateContent { it.copy(level = Result.success(result.value), levelCachedAt = result.cachedAtMillis) }
                                         is LocalAcademicLoad.Failure -> updateContent {
                                             if (it.level?.isSuccess == true) {
-                                                if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                                mutableRefreshFailures.tryEmit(Unit)
                                                 it
                                             } else it.copy(level = Result.failure(result.error))
                                         }
-                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(manual)
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty()
                                     }
                                 }
                             }
@@ -152,10 +154,10 @@ class TranscriptViewModel(
         uiState.update { transform(it as? TranscriptUiState.Content ?: TranscriptUiState.Content()) }
     }
 
-    private fun showLoginIfEmpty(manual: Boolean) {
+    private fun showLoginIfEmpty() {
         if (uiState.value !is TranscriptUiState.Content) {
             uiState.value = TranscriptUiState.NotLoggedIn
-        } else if (manual) mutableRefreshFailures.tryEmit(Unit)
+        } else mutableRefreshFailures.tryEmit(Unit)
         isRefreshing.value = false
     }
 

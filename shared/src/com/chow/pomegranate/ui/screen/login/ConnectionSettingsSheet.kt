@@ -27,7 +27,7 @@ import com.chow.pomegranate.connection_proxy
 import com.chow.pomegranate.connection_setting_failed
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
-import com.chow.pomegranate.login
+import com.chow.pomegranate.connect_webvpn
 import com.chow.pomegranate.automatic_connection_description
 import com.chow.pomegranate.connected_as
 import com.chow.pomegranate.connection_change_sign_in_again
@@ -115,7 +115,7 @@ internal fun connectionPolicyLabel(policy: ConnectionPolicy): String = stringRes
 )
 
 @Composable
-internal fun ConnectionModeCard(modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun ConnectionModeCard(service: NetworkService, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val vpn = koinInject<WebVpnSession>()
     val state by vpn.state.collectAsState()
     val stack = LocalBackStack.current
@@ -138,13 +138,13 @@ internal fun ConnectionModeCard(modifier: Modifier = Modifier, enabled: Boolean 
             Text(
                 connectionPolicyLabel(state.policy) + when {
                     state.policy == ConnectionPolicy.Direct -> ""
-                    (state.viaProxy || state.policy == ConnectionPolicy.Proxy) && state.stage !in setOf(
+                    state.usesProxy(service) && state.stage !in setOf(
                         WebVpnStage.Connected,
                         WebVpnStage.Restoring
                     ) -> stringResource(Res.string.connection_required_suffix)
 
                     state.policy == ConnectionPolicy.Proxy -> ""
-                    state.viaProxy -> stringResource(Res.string.proxy_suffix)
+                    state.usesProxy(service) -> stringResource(Res.string.proxy_suffix)
                     else -> stringResource(Res.string.direct_suffix)
                 },
                 style = MaterialTheme.typography.labelLarge,
@@ -271,13 +271,11 @@ internal fun ConnectionSettingsSheet(viewModel: ConnectionSettingsViewModel = ko
                         Button(
                             onClick = {
                                 stack.removeLastOrNull()
-                                if (stack.lastOrNull() != LoginRoute && stack.lastOrNull() != SecondClassLoginRoute) {
-                                    stack.add(LoginRoute)
-                                }
+                                if (stack.lastOrNull() != WebVpnLoginRoute) stack.add(WebVpnLoginRoute)
                             },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(Res.string.login)) }
+                        ) { Text(stringResource(Res.string.connect_webvpn)) }
                     }
                 }
             }

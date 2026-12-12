@@ -1,5 +1,8 @@
 package com.chow.pomegranate.service.academic.affairs.internal
 
+import com.chow.pomegranate.Res
+import com.chow.pomegranate.course_round_invalid
+import com.chow.pomegranate.course_round_unavailable
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.internal.parser.CourseDropLogsParser
 import com.chow.pomegranate.service.academic.affairs.internal.parser.CourseSystemEntranceParser
@@ -13,6 +16,7 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseSearchResponse
 import com.chow.pomegranate.service.academic.affairs.model.CourseSelectCategory
 import com.chow.pomegranate.service.academic.affairs.model.CourseSelectPriority
 import com.chow.pomegranate.service.academic.affairs.model.CourseSystemEntrance
+import com.chow.pomegranate.service.academic.affairs.model.CourseRoundUnavailable
 import com.chow.pomegranate.service.academic.affairs.model.CreditSummary
 import com.chow.pomegranate.service.academic.affairs.model.SelectedCourse
 import com.chow.pomegranate.service.academic.affairs.model.courseSelectionId
@@ -25,6 +29,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.parameters
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.isoDayNumber
 
@@ -42,14 +47,14 @@ internal class CourseSystemImpl(
     }
 
     override suspend fun enterCourseSystem(id: String) {
-        val html = httpClient.get("/jsxsd/xsxk/xsxk_index") {
+        val response = httpClient.get("/jsxsd/xsxk/xsxk_index") {
             parameter("jx0502zbid", id)
-        }.bodyAsText()
-
-        when (val message = Ksoup.parse(html).body().text()) {
-            "当前未开放选课，具体请查看学校选课通知！" -> error(message)
+        }
+        check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
+        when (val message = Ksoup.parse(response.bodyAsText()).body().text().trim()) {
+            "当前未开放选课，具体请查看学校选课通知！" -> throw CourseRoundUnavailable(Res.string.course_round_unavailable, message)
             "选课操作失败！错误内容:ORA-01403: no data found" ->
-                error("该选课批次不可用，请刷新后重试。")
+                throw CourseRoundUnavailable(Res.string.course_round_invalid)
         }
     }
 

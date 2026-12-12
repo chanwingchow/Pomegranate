@@ -7,24 +7,20 @@ import com.chow.pomegranate.data.local.UserEntity
 import com.chow.pomegranate.login_captcha_invalid
 import com.chow.pomegranate.login_captcha_manual_entry_required
 import com.chow.pomegranate.network.ConnectionChangedException
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.WebVpnAccountMismatchException
 import com.chow.pomegranate.network.WebVpnLoginRequiredException
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.password_required
-import com.chow.pomegranate.please_retry
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.internal.decodeCookies
 import com.chow.pomegranate.service.academic.affairs.internal.encodeCookies
 import com.chow.pomegranate.service.academic.affairs.model.LoginParam
 import com.chow.pomegranate.service.academic.affairs.model.LoginResult
 import com.chow.pomegranate.service.extracurricular.api.ExtracurricularActivity
-import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.tool.ocr.OcrEngine
 import com.chow.pomegranate.tool.ocr.OcrUnavailableException
 import com.chow.pomegranate.username_required
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,20 +29,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 /**
  * 会话管理器实现。
  *
  * @param auth 教务系统认证模块
  * @param extracurricularActivity 第二课堂
- * @param sessionApiClient 原始 Http 客户端，绕过会话拦截，用于登出与会话校验，避免递归重登
  * @param cookieStorage Cookie 仓库
  * @param captchaSession 手填验证码的独立会话
  * @param userDao 用户 DAO
@@ -57,7 +53,6 @@ import kotlin.time.Clock
 class SessionManagerImpl(
     private val auth: AcademicAffairs.Auth,
     private val extracurricularActivity: ExtracurricularActivity,
-    private val sessionApiClient: SessionApiClient,
     private val cookieStorage: CookieStorage,
     private val captchaSession: AcademicCaptchaSession,
     private val userDao: UserDao,
@@ -89,6 +84,44 @@ class SessionManagerImpl(
         field = MutableStateFlow<SessionState>(SessionState.Inactive)
 
     private var activeLogin: LoginRequest? = null
+    private val revision = MutableStateFlow(0L)
+    override val academicRevision get() = revision.value
+    private val academicRetry = LoginBackoff()
+    private val secondRetry = LoginBackoff()
+    private val secondRevision = MutableStateFlow(0L)
+    internal val secondClassroomRevision get() = secondRevision.value
+
+    internal suspend fun refreshSecondClassroom(owner: String, expectedRevision: Long) = mutex.withLock {
+        if (owner != userId.value || secondClassroomState.value == SessionState.Expired) {
+            throw SessionExpiredException()
+        }
+        if (expectedRevision != secondClassroomRevision) return@withLock
+        secondClassroomState.value = SessionState.Inactive
+        if (restoreService(second = true, manual = false) == null) throw SessionExpiredException()
+    }
+
+    private class LoginBackoff {
+        private var failures = 0
+        private var retryAt = TimeSource.Monotonic.markNow()
+        private val lastFailure = MutableStateFlow<Exception?>(null)
+        val failure get() = lastFailure.value
+
+        fun coolingDown() = failure != null && !retryAt.hasPassedNow()
+
+        fun record(error: Exception) {
+            lastFailure.value = error
+            retryAt = TimeSource.Monotonic.markNow() + when (++failures) {
+                1 -> 1.minutes
+                2 -> 5.minutes
+                else -> 15.minutes
+            }
+        }
+
+        fun reset() {
+            failures = 0
+            lastFailure.value = null
+        }
+    }
 
     override val accounts: StateFlow<List<Account>> = userDao.observeAll()
         .map { users -> users.map { Account(it.userId, it.isActive, savedTarget(it.userId)) } }
@@ -108,9 +141,11 @@ class SessionManagerImpl(
     override suspend fun signIn(request: LoginRequest): SignInResult {
         if (request.userId.isBlank()) throw LoginInputException(Res.string.username_required)
         return mutex.withLock {
-            webVpn?.requireAccount(request.userId, saveCookies = request.saveAccount)
-            val previous = activeLogin?.takeIf { it.userId == request.userId }
+            val service = if (request.target.academic) NetworkService.Academic else NetworkService.SecondClassroom
+            webVpn?.requireAccount(request.userId, service, saveCookies = request.saveAccount)
             val saved = userDao.user(request.userId)
+            val previous = activeLogin?.takeIf { it.userId == request.userId }
+                ?: saved?.takeIf { it.isActive && request.saveAccount }?.let { credentialsFor(it) }
             val resolved = request.copy(
                 password = if (request.target.academic) request.password.ifBlank {
                     secureStore.get(
@@ -134,6 +169,8 @@ class SessionManagerImpl(
                 resolved.captcha,
                 resolved.target
             )
+            if (resolved.target.academic || previous == null) academicRetry.reset()
+            if (resolved.target.secondClassroom || previous == null) secondRetry.reset()
             val signedIn = if (result is SignInResult.SecondClassroomFailed) {
                 resolved.copy(target = LoginTarget.Academic, secondClassroomPassword = "")
             } else resolved
@@ -162,13 +199,17 @@ class SessionManagerImpl(
         }
     }
 
-    override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean {
+    override suspend fun beginWebVpnForLogin(
+        userId: String, password: String, saveAccount: Boolean, gatewayOnly: Boolean,
+    ): Boolean {
         val vpn = webVpn ?: return false
         return mutex.withLock {
+            val current = this.userId.value
+            if (gatewayOnly && current != null && current != userId) throw WebVpnAccountMismatchException()
             val activePassword = activeLogin?.takeIf { it.userId == userId }?.password.orEmpty()
             val resolvedPassword = password.ifBlank { activePassword.ifBlank { secureStore.get(userId).orEmpty() } }
             if (resolvedPassword.isBlank()) return@withLock false
-            if (this.userId.value != userId || state.value != SessionState.Active) {
+            if (!gatewayOnly && (current != userId || state.value != SessionState.Active)) {
                 logout(requireCookieRemoval = false)
             }
             vpn.begin(userId, resolvedPassword, saveCookies = saveAccount)
@@ -177,38 +218,8 @@ class SessionManagerImpl(
     }
 
     override suspend fun autoLogin() {
-        val user = userDao.activeUser() ?: return
         mutex.withLock {
-            try {
-                webVpn?.requireAccount(user.userId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                return@withLock
-            }
-            val credentials = credentialsFor(user)
-            if (this.userId.value == user.userId &&
-                (!credentials.target.academic || state.value == SessionState.Active) &&
-                (!credentials.target.secondClassroom || secondClassroomState.value == SessionState.Active)
-            ) return@withLock
-            if (credentials.target.academic && restoreAndValidate(user)) return@withLock
-            if (credentials.target.academic && credentials.password.isBlank()) return@withLock
-            try {
-                establish(
-                    user.userId,
-                    credentials.password,
-                    credentials.secondClassroomPassword,
-                    if (credentials.target.academic) cookiesFor(user) else "",
-                    target = credentials.target
-                )
-                activeLogin = credentials
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (credentials.target.academic) state.value = SessionState.Inactive
-                if (credentials.target.secondClassroom) secondClassroomState.value =
-                    SessionState.Inactive
-            }
+            if (allowSavedAccount.value && userId.value == null) userId.value = userDao.activeUser()?.userId
         }
     }
 
@@ -231,6 +242,8 @@ class SessionManagerImpl(
             state.value = SessionState.Inactive
             secondClassroomState.value = SessionState.Inactive
             cookieStorage.clear()
+            extracurricularActivity.auth.restore("", "")
+            revision.value++
             this.userId.value = null
             activeLogin = null
         }
@@ -246,36 +259,29 @@ class SessionManagerImpl(
     }
 
     override suspend fun refresh() {
+        val owner = userId.value ?: throw SessionExpiredException()
+        refreshIfCurrent(owner, academicRevision)
+    }
+
+    override suspend fun refreshIfCurrent(owner: String, revision: Long) = mutex.withLock {
+        if (owner != userId.value) throw SessionExpiredException()
+        if (revision != academicRevision && state.value == SessionState.Active) return@withLock
+        if (state.value == SessionState.Expired) throw SessionExpiredException()
+        // 已收到登录页，不能再次恢复同一份失效 Cookie。
+        state.value = SessionState.Inactive
+        if (restoreService(second = false, manual = false, force = true) == null) throw SessionExpiredException()
+    }
+
+    override suspend fun rejectAcademicSession(owner: String, revision: Long) {
         mutex.withLock {
-            // 其他请求等到锁时，前一次自动重登可能已经失败。
-            if (state.value == SessionState.Expired) throw SessionExpiredException()
-            val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) }
-            ?: throw SessionExpiredException()
-            if (!credentials.target.academic || credentials.password.isBlank()) throw SessionExpiredException()
-            try {
-                val saved = userDao.user(credentials.userId)
-                establish(
-                    credentials.userId,
-                    credentials.password,
-                    credentials.secondClassroomPassword,
-                    cookiesFor(saved),
-                    target = credentials.target
-                )
-                if (credentials.saveAccount) persist(
-                    credentials.userId,
-                    credentials.password,
-                    credentials.secondClassroomPassword,
-                    credentials.target
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                state.value = SessionState.Expired; throw SessionExpiredException()
-            }
+            if (owner == userId.value && revision == academicRevision) state.value = SessionState.Expired
         }
     }
 
-    override suspend fun logout() = logout(requireCookieRemoval = true)
+    override suspend fun logout() = mutex.withLock {
+        userDao.setActive("")
+        logout(requireCookieRemoval = true)
+    }
 
     private suspend fun logout(requireCookieRemoval: Boolean) {
         val loggedOutUserId = userId.value
@@ -293,6 +299,10 @@ class SessionManagerImpl(
         extracurricularActivity.auth.restore("", "")
         webVpn?.releaseAccount()
 
+        academicRetry.reset()
+        secondRetry.reset()
+        revision.value++
+
         // 同时清掉持久化的 Cookie：只清内存罐的话，下次启动会拿旧 Cookie
         // 直接恢复成已登录，公共设备上等于没登出。
         if (loggedOutUserId != null) {
@@ -304,33 +314,81 @@ class SessionManagerImpl(
         }
     }
 
-    override suspend fun awaitLogin(): Boolean? {
-        // 已经登录，无需等待
-        if (state.value == SessionState.Active) return false
+    override suspend fun awaitLogin() = prepareLogin(secondClassroom = false, manual = false)
 
-        // 没有任何可自动登录的账号，直接返回，由调用方提示手动登录
-        if (activeLogin?.target == LoginTarget.SecondClassroom) return null
-        val user = userDao.activeUser() ?: return null
-        if (!savedTarget(user.userId).academic || secureStore.get(user.userId)
-                .isNullOrBlank()
-        ) return null
+    override suspend fun awaitSecondClassroomLogin() = prepareLogin(secondClassroom = true, manual = false)
 
-        state.first { it == SessionState.Active }
-
-        return true
+    override suspend fun prepareLogin(secondClassroom: Boolean, manual: Boolean): Boolean? {
+        val retry = if (secondClassroom) secondRetry else academicRetry
+        val previousFailure = retry.failure
+        val owner = userId.value
+        return mutex.withLock {
+            if (owner != null && userId.value != owner) return@withLock null
+            restoreService(secondClassroom, manual && retry.failure === previousFailure)
+        }
     }
 
-    override suspend fun awaitSecondClassroomLogin(): Boolean? {
-        when (secondClassroomState.value) {
+    /** 同一把锁保护切换账号、登录和失效恢复，排队的请求复用前一次结果。 */
+    private suspend fun restoreService(second: Boolean, manual: Boolean, force: Boolean = false): Boolean? {
+        val service = if (second) secondClassroomState else state
+        when (service.value) {
             SessionState.Active -> return false
             SessionState.Expired -> return null
             SessionState.Inactive -> Unit
         }
-        val credentials =
-            activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: return null
-        if (!credentials.target.secondClassroom) return null
-        val completed = secondClassroomState.first { it != SessionState.Inactive }
-        return if (completed == SessionState.Active) true else null
+        if (!allowSavedAccount.value) return null
+        val credentials = activeLogin ?: userDao.activeUser()?.let { credentialsFor(it) } ?: return null
+        if (second && !credentials.target.secondClassroom || !second && !credentials.target.academic) return null
+        if (userId.value != null && userId.value != credentials.userId) return null
+        val owner = credentials.userId
+        val retry = if (second) secondRetry else academicRetry
+        if (!manual && retry.coolingDown()) throw checkNotNull(retry.failure)
+        try {
+            webVpn?.requireAccount(owner, if (second) NetworkService.SecondClassroom else NetworkService.Academic)
+            if (second) {
+                loginSecondClassroom(owner, credentials.secondClassroomPassword)
+                secondClassroomState.value = SessionState.Active
+            } else {
+                if (!force && retry.failure == null && credentials.saveAccount) {
+                    cookieStorage.restore(decodeCookies(cookiesFor(userDao.user(owner))))
+                } else {
+                    cookieStorage.clear()
+                }
+                // 用首次只读业务响应判断 Cookie 是否有效，避免单独请求课表。
+                if (cookieStorage.snapshot().isEmpty()) {
+                    if (credentials.password.isBlank()) {
+                        state.value = SessionState.Expired
+                        return null
+                    }
+                    attemptLogin(owner, credentials.password, retryOnCaptchaError = true)
+                    if (credentials.saveAccount) {
+                        try {
+                            secureStore.put(cookieKey(owner), encodeCookies(cookieStorage.snapshot()))
+                        } catch (_: SecureStoreUnavailableException) {
+                            // 本次登录仍可在内存中使用。
+                        }
+                    }
+                }
+                revision.value++
+                state.value = SessionState.Active
+            }
+            userId.value = owner
+            activeLogin = credentials
+            retry.reset()
+            return true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            val message = failure.message.orEmpty()
+            if (failure is LoginException || credentialRejections.any(message::contains)) {
+                if (second) secondClassroomState.value = SessionState.Expired else state.value = SessionState.Expired
+                return null
+            }
+            if (failure !is WebVpnLoginRequiredException && failure !is WebVpnAccountMismatchException &&
+                failure !is ConnectionChangedException
+            ) retry.record(failure)
+            throw failure
+        }
     }
 
     /**
@@ -384,6 +442,7 @@ class SessionManagerImpl(
         }
         this.userId.value = userId
         allowSavedAccount.value = true
+        revision.value++
         state.value = SessionState.Active
 
         if (!target.secondClassroom) return SignInResult.Complete
@@ -412,7 +471,7 @@ class SessionManagerImpl(
         captcha: String = "",
     ) {
         val resolvedCaptcha = resolveCaptcha(captcha)
-        webVpn?.requireAccount(userId)
+        webVpn?.requireAccount(userId, NetworkService.Academic)
 
         when (val result = auth.login(LoginParam(userId, password, resolvedCaptcha))) {
             is LoginResult.Success -> Unit
@@ -428,15 +487,7 @@ class SessionManagerImpl(
                 }
             }
 
-            is LoginResult.Fail.Unknow -> when (val failure = result.throwable) {
-                is WebVpnLoginRequiredException, is WebVpnAccountMismatchException,
-                is ConnectionChangedException, is LoginException -> throw failure
-
-                else -> {
-                    val detail = failure.message?.takeIf { it.isNotBlank() }
-                    throw if (detail == null) LoginException(Res.string.please_retry) else LoginException(detail)
-                }
-            }
+            is LoginResult.Fail.Unknow -> throw result.throwable
         }
     }
 
@@ -494,82 +545,33 @@ class SessionManagerImpl(
         userDao.setActive(userId)
     }
 
-    /**
-     * 复用 [user] 已保存的 Cookie 并校验登录状态。
-     *
-     * @return 校验通过返回 `true`
-     */
-    private suspend fun restoreAndValidate(user: UserEntity): Boolean {
-        val sameUser = userId.value == user.userId
-        if (!sameUser) state.value = SessionState.Inactive
-        cookieStorage.restore(decodeCookies(cookiesFor(user)))
-
-        if (!validate()) return false
-
-        userDao.setActive(user.userId)
-        if (!sameUser) extracurricularActivity.auth.restore("", "")
-        this.userId.value = user.userId
-        allowSavedAccount.value = true
-        state.value = SessionState.Active
-
-        val credentials = credentialsFor(user)
-        activeLogin = credentials
-        secondClassroomState.value = SessionState.Inactive
-        if (credentials.target.secondClassroom) {
-            try {
-                loginSecondClassroom(user.userId, credentials.secondClassroomPassword)
-                secondClassroomState.value = SessionState.Active
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                secondClassroomState.value = SessionState.Expired
-            }
-        }
-        return true
-    }
-
-    /**
-     * 登录第二课堂并保存会话。
-     *
-     * 第二课堂的接口依赖登录返回的会话 ID 与 `X-token`，重启后无法从 Cookie 恢复，
-     * 因此每次应用启动或切换账号都会重新登录一次。
-     */
+    /** 第二课堂只在本次进程持有会话，首次使用时单独登录。 */
     private suspend fun loginSecondClassroom(
         userId: String,
         password: String,
     ) {
-        webVpn?.requireAccount(userId)
+        webVpn?.requireAccount(userId, NetworkService.SecondClassroom)
         extracurricularActivity.auth.login(userId, password)
+        secondRevision.value++
 
         // 会话 ID 只在本次进程内由客户端使用，重启后仍须重新登录；不落盘。
         extracurricularSessionDao.remove(userId)
     }
 
-    /**
-     * 校验当前 Cookie 是否仍然有效。
-     *
-     * 通过原始客户端访问课表接口：未登录时服务端会重定向到登录页，
-     * 由 [isLoginPage] 识别后即视为失效。
-     */
-    private suspend fun validate(): Boolean = runCatching {
-        val response = sessionApiClient.client.get("/jsxsd/xskb/xskb_list.do") {
-            parameter("xnxq01id", Semester.now())
-        }
-
-        !response.isLoginPage()
-    }.getOrDefault(false)
-
-    /** 切换账号，供删除账号后回退使用。 */
     private suspend fun switchAccountInternal(user: UserEntity) {
-        webVpn?.requireAccount(user.userId)
-        val credentials = credentialsFor(user)
-        if (credentials.target.academic && restoreAndValidate(user)) return
-        if (credentials.target.academic && credentials.password.isBlank()) throw SessionExpiredException()
-        establish(
-            user.userId, credentials.password, credentials.secondClassroomPassword,
-            if (credentials.target.academic) cookiesFor(user) else "", target = credentials.target
-        )
-        activeLogin = credentials
+        cookieStorage.clear()
+        captchaSession.clear()
+        extracurricularActivity.auth.restore("", "")
+        webVpn?.releaseAccount()
+        activeLogin = null
+        academicRetry.reset()
+        secondRetry.reset()
+        revision.value++
+        state.value = SessionState.Inactive
+        secondClassroomState.value = SessionState.Inactive
+        userDao.setActive(user.userId)
+        userId.value = user.userId
+        allowSavedAccount.value = true
     }
 
     private fun savedTarget(userId: String): LoginTarget =
@@ -633,6 +635,11 @@ class SessionManagerImpl(
     }
 
     private companion object {
+        val credentialRejections = listOf(
+            "密码错误", "密码不正确", "密碼錯誤", "密碼不正確", "账号或密码", "帳號或密碼", "帐号或密码",
+            "账号已锁定", "帳號暫停使用", "用户名或密码", "用户名或口令", "密码有误",
+        )
+
         fun loginTargetKey(userId: String) = "login-target:$userId"
         fun cookieKey(userId: String) = "cookies:$userId"
 

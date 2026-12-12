@@ -42,21 +42,29 @@ sealed interface WebVpnMessage {
     data class Remote(val text: String) : WebVpnMessage
 }
 
+enum class NetworkService { Academic, SecondClassroom, CampusCard, Library }
+
 data class WebVpnState(
     val policy: ConnectionPolicy = ConnectionPolicy.Automatic,
     val stage: WebVpnStage = WebVpnStage.Disconnected,
     val account: String = "",
-    val viaProxy: Boolean = false,
+    val automaticProxyServices: Set<NetworkService> = emptySet(),
     val message: WebVpnMessage? = null,
     val captcha: ByteArray? = null,
     val revision: Long = 0
-)
+) {
+    fun usesProxy(service: NetworkService): Boolean = when (policy) {
+        ConnectionPolicy.Direct -> false
+        ConnectionPolicy.Proxy -> true
+        ConnectionPolicy.Automatic -> service in automaticProxyServices
+    }
+}
 
 internal class WebVpnAccountMismatchException :
     IllegalStateException("WebVPN 与登录账号不同，请先连接对应账号的 WebVPN。")
 
-internal fun WebVpnState.needsSignInFor(userId: String): Boolean =
-    policy != ConnectionPolicy.Direct && (policy == ConnectionPolicy.Proxy || viaProxy) &&
+internal fun WebVpnState.needsSignInFor(userId: String, service: NetworkService): Boolean =
+    usesProxy(service) &&
         (stage != WebVpnStage.Connected && stage != WebVpnStage.Restoring ||
             userId.isNotBlank() && account != userId)
 
@@ -75,7 +83,12 @@ class WebVpnSession(
     private var saveGatewayCookies = true
     private var pendingForm: Pair<Url, Map<String, String>>? = null
     private val json = Json { ignoreUnknownKeys = true }
-    val identity: String get() = state.value.let { "${it.revision}:${it.viaProxy}:${it.account}:${businessAccount.orEmpty()}" }
+
+    // 网关或账号变化全局失效，自动切换仅使对应业务的旧请求失效。
+    fun identity(service: NetworkService): String = state.value.let {
+        "${it.revision}:${it.usesProxy(service)}:${it.account}:${businessAccount.orEmpty()}"
+    }
+
     private val client: HttpClient
 
     init {
@@ -99,7 +112,6 @@ class WebVpnSession(
             saved.policy,
             if (saved.account == null) WebVpnStage.Disconnected else WebVpnStage.Restoring,
             saved.account.orEmpty(),
-            viaProxy = saved.policy == ConnectionPolicy.Proxy,
             revision = state.value.revision + 1
         )
         loaded = true
@@ -112,34 +124,37 @@ class WebVpnSession(
         cancelChallengeInternal()
         state.value = state.value.copy(
             policy = policy,
-            viaProxy = policy == ConnectionPolicy.Proxy,
+            automaticProxyServices = emptySet(),
             message = null,
             revision = state.value.revision + 1
         )
     }
 
-    suspend fun connection(): ServiceConnection = mutex.withLock {
+    suspend fun connection(service: NetworkService): ServiceConnection = mutex.withLock {
         load()
-        if (state.value.policy == ConnectionPolicy.Direct || state.value.policy == ConnectionPolicy.Automatic && !state.value.viaProxy)
-            return@withLock ServiceConnection(ConnectionMode.Direct, identity)
+        if (!state.value.usesProxy(service)) {
+            return@withLock ServiceConnection(ConnectionMode.Direct, identity(service))
+        }
         ensureGateway()
         checkAccount()
-        ServiceConnection(ConnectionMode.WebVpn, identity)
+        ServiceConnection(ConnectionMode.WebVpn, identity(service))
     }
 
-    suspend fun fallback(): ServiceConnection? = mutex.withLock {
+    suspend fun fallback(service: NetworkService): ServiceConnection? = mutex.withLock {
         load()
         if (state.value.policy != ConnectionPolicy.Automatic) return@withLock null
-        if (!state.value.viaProxy) state.value =
-            state.value.copy(viaProxy = true, revision = state.value.revision + 1)
+        val current = state.value
+        if (!current.usesProxy(service)) {
+            state.value = current.copy(automaticProxyServices = current.automaticProxyServices + service)
+        }
         ensureGateway()
         checkAccount()
-        ServiceConnection(ConnectionMode.WebVpn, identity)
+        ServiceConnection(ConnectionMode.WebVpn, identity(service))
     }
 
-    suspend fun requireAccount(account: String, saveCookies: Boolean? = null) = mutex.withLock {
+    suspend fun requireAccount(account: String, service: NetworkService, saveCookies: Boolean? = null) = mutex.withLock {
         load()
-        if (state.value.policy == ConnectionPolicy.Proxy || state.value.viaProxy) {
+        if (state.value.usesProxy(service)) {
             ensureGateway()
             checkAccount(account)
         }
@@ -182,7 +197,8 @@ class WebVpnSession(
             throw LoginInputException(Res.string.webvpn_credentials_required)
         }
         persistence.forget(state.value.account.takeIf(String::isNotBlank)); cookies.clear()
-        businessAccount = null; pendingForm = null
+        if (businessAccount != account.trim()) businessAccount = null
+        pendingForm = null
         saveGatewayCookies = saveCookies
         state.value = state.value.copy(
             account = account.trim(),
@@ -326,7 +342,6 @@ class WebVpnSession(
     private suspend fun accept() {
         state.value = state.value.copy(
             stage = WebVpnStage.Connected, message = null, captcha = null,
-            viaProxy = state.value.policy == ConnectionPolicy.Proxy || state.value.policy == ConnectionPolicy.Automatic && state.value.viaProxy,
             revision = state.value.revision + 1
         )
         persistGatewayCookies()
@@ -353,10 +368,12 @@ class WebVpnSession(
     }
 
     suspend fun disconnect() = mutex.withLock {
-        load(); expireInternal(); state.value = state.value.copy(
-        stage = WebVpnStage.Disconnected, message = null,
-        account = "", viaProxy = state.value.policy == ConnectionPolicy.Proxy
-    )
+        load()
+        expireInternal()
+        state.value = state.value.copy(
+            stage = WebVpnStage.Disconnected, message = null,
+            account = "", automaticProxyServices = emptySet(),
+        )
     }
 
     suspend fun forgetAccount(account: String) = mutex.withLock {

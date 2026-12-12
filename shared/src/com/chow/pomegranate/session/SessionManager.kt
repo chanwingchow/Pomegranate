@@ -11,7 +11,7 @@ sealed interface SessionState {
     /** 未登录。 */
     data object Inactive : SessionState
 
-    /** 已登录。 */
+    /** 会话可供请求使用，恢复的 Cookie 由首次业务响应确认。 */
     data object Active : SessionState
 
     /** 登录状态已过期，且自动重新登录失败。 */
@@ -62,13 +62,13 @@ sealed interface SignInResult {
  * 会话管理器。
  *
  * 统一持有登录态与本地凭据，负责：
- * - 首次登录、启动自动登录；
+ * - 首次登录、启动恢复本地账号、按需登录；
  * - 登录过期后的透明重新登录；
  * - 多账号的切换与删除；
  * - Cookie 的持久化与恢复。
  */
 interface SessionManager {
-    /** 当前登录用户，未登录时为 `null`。 */
+    /** 当前账号，未选择账号时为 `null`。 */
     val userId: StateFlow<String?>
 
     /** 当前登录状态。 */
@@ -107,18 +107,20 @@ interface SessionManager {
     suspend fun signIn(request: LoginRequest): SignInResult
 
     /** 使用本次输入或该账号已保存的教务密码连接 WebVPN。无可用凭据时返回 false。 */
-    suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean = true): Boolean = false
+    suspend fun beginWebVpnForLogin(
+        userId: String, password: String, saveAccount: Boolean = true, gatewayOnly: Boolean = false,
+    ): Boolean = false
 
     suspend fun awaitSecondClassroomLogin(): Boolean? =
         if (secondClassroomState.value == SessionState.Active) false else null
 
-    /** 使用当前账号的本地凭据自动登录；没有本地账号时不做任何事。 */
+    /** 启动只恢复本地身份，首次访问在线功能时再恢复对应服务的会话。 */
     suspend fun autoLogin()
 
     /**
      * 切换到 [userId]。
      *
-     * 优先复用该账号已保存的 Cookie；校验失败时使用本地凭据自动重新登录。
+     * 切换本地身份并清理旧会话，各服务按需恢复。
      */
     suspend fun switchAccount(userId: String)
 
@@ -128,23 +130,28 @@ interface SessionManager {
     /**
      * 重新登录以恢复登录状态。
      *
-     * 没有本地凭据、或自动登录失败时抛出 [SessionExpiredException]。
+     * 凭据缺失或需人工处理时抛出 [SessionExpiredException]，网络异常保留原始原因。
      */
     suspend fun refresh()
 
-    /** 退出登录，保留本地账号以便下次自动登录。 */
+    /** 退出后保留账号列表，直至用户主动重新选择账号或登录。 */
     suspend fun logout()
 
-    /**
-     * 挂起直到登录成功。
-     *
-     * 用于需要登录的页面：启动时若尚未登录，应先在这里等待自动登录或用户手动登录，
-     * 而不是立即请求受保护接口。
-     *
-     * 只有存在可自动登录的账号时才等待；没有任何已保存账号时立即返回 `null`，
-     * 由调用方提示用户手动登录。
-     *
-     * @return 本次调用导致了登录返回 `true`；进入时已登录返回 `false`；无法自动登录返回 `null`
-     */
+    /** 登录代次用于合并同时发现失效的请求，也用于判断是否需要重新进入选课批次。 */
+    val academicRevision: Long get() = 0
+
+    suspend fun refreshIfCurrent(owner: String, revision: Long) {
+        if (owner != userId.value) throw SessionExpiredException()
+        if (revision == academicRevision) refresh()
+    }
+
+    /** 恢复后仍被拒绝，停止继续用相同凭据重登。 */
+    suspend fun rejectAcademicSession(owner: String, revision: Long) = Unit
+
+    /** 主动刷新可以跳过暂时性网络故障的冷却期。 */
+    suspend fun prepareLogin(secondClassroom: Boolean, manual: Boolean): Boolean? =
+        if (secondClassroom) awaitSecondClassroomLogin() else awaitLogin()
+
+    /** 已就绪返回 false，本次恢复返回 true，需要用户处理时返回 null。 */
     suspend fun awaitLogin(): Boolean?
 }

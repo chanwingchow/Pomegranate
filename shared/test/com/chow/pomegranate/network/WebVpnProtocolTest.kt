@@ -10,18 +10,72 @@ import kotlin.test.*
 
 class WebVpnProtocolTest {
     @Test
+    fun automaticRoutingIsIndependentEvenWhileWaitingForGatewayLogin() = runTest {
+        val vpn = WebVpnSession(MemoryVpnPersistence())
+        try {
+            val academic = vpn.connection(NetworkService.Academic)
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.CampusCard) }
+            assertTrue(vpn.state.value.needsSignInFor("123", NetworkService.CampusCard))
+            assertFalse(vpn.state.value.needsSignInFor("123", NetworkService.Academic))
+            vpn.requireAccount("123", NetworkService.Academic)
+            vpn.requireAccount("123", NetworkService.SecondClassroom)
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.Library) }
+            assertEquals(ConnectionMode.Direct, academic.mode)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.Academic).mode)
+            assertEquals(ConnectionMode.Direct, vpn.connection(NetworkService.SecondClassroom).mode)
+            vpn.disconnect()
+            assertTrue(NetworkService.entries.none(vpn.state.value::usesProxy))
+        } finally {
+            vpn.close()
+        }
+    }
+
+    @Test
+    fun fallbackKeepsOtherRequestsValidAndManualPoliciesOverrideEveryService() = runTest {
+        val saved = MemoryVpnPersistence().apply { account = "123" }
+        var checks = 0
+        val vpn = WebVpnSession(saved, engine = MockEngine {
+            checks++
+            respond("""{"code":0}""")
+        })
+        try {
+            vpn.requireAccount("123", NetworkService.Academic)
+            val academic = vpn.connection(NetworkService.Academic)
+            val card = vpn.connection(NetworkService.CampusCard)
+            val revision = vpn.state.value.revision
+            assertEquals(ConnectionMode.WebVpn, vpn.fallback(NetworkService.SecondClassroom)?.mode)
+            assertEquals(ConnectionMode.WebVpn, vpn.fallback(NetworkService.Library)?.mode)
+            assertEquals(academic, vpn.connection(NetworkService.Academic))
+            assertEquals(card, vpn.connection(NetworkService.CampusCard))
+            assertEquals(revision, vpn.state.value.revision)
+            assertEquals(1, checks)
+            vpn.setPolicy(ConnectionPolicy.Proxy)
+            NetworkService.entries.forEach { assertEquals(ConnectionMode.WebVpn, vpn.connection(it).mode) }
+            vpn.setPolicy(ConnectionPolicy.Direct)
+            NetworkService.entries.forEach {
+                assertNull(vpn.fallback(it))
+                assertEquals(ConnectionMode.Direct, vpn.connection(it).mode)
+            }
+            vpn.setPolicy(ConnectionPolicy.Automatic)
+            assertTrue(NetworkService.entries.none(vpn.state.value::usesProxy))
+        } finally {
+            vpn.close()
+        }
+    }
+
+    @Test
     fun automaticFallbackRejectsABusinessAccountDifferentFromTheGatewayAccount() = runTest {
         val fixture = GatewayFixture()
         val session = WebVpnSession(MemoryVpnPersistence(), fixture.router, fixture.engine())
         try {
             session.begin("demo-user", "fake-password")
             session.submitOtp("123456")
-            session.requireAccount("other-user") // 直连不使用门户会话，可先正常选择其他账号。
-            val failure = assertFailsWith<IllegalStateException> { session.fallback() }
+            session.requireAccount("other-user", NetworkService.Academic) // 直连不使用门户会话，可先正常选择其他账号。
+            val failure = assertFailsWith<IllegalStateException> { session.fallback(NetworkService.Academic) }
             assertTrue(failure.message.orEmpty().contains("账号不同"))
-            assertFailsWith<IllegalStateException> { session.connection() }
-            session.requireAccount("demo-user")
-            assertEquals(ConnectionMode.WebVpn, session.connection().mode)
+            assertFailsWith<IllegalStateException> { session.connection(NetworkService.Academic) }
+            session.requireAccount("demo-user", NetworkService.Academic)
+            assertEquals(ConnectionMode.WebVpn, session.connection(NetworkService.Academic).mode)
         } finally {
             session.close()
         }
@@ -60,24 +114,24 @@ class WebVpnProtocolTest {
             assertFalse(persistence.cookies.orEmpty().contains("123456"))
             assertEquals(
                 ConnectionMode.Direct,
-                session.connection().mode,
+                session.connection(NetworkService.Academic).mode,
                 "自动模式预先连接 WebVPN 后仍优先直连"
             )
             session.setPolicy(ConnectionPolicy.Proxy)
-            session.requireAccount("demo-user")
-            assertFailsWith<IllegalStateException> { session.requireAccount("other-user") }
+            session.requireAccount("demo-user", NetworkService.Academic)
+            assertFailsWith<IllegalStateException> { session.requireAccount("other-user", NetworkService.Academic) }
             assertEquals(
                 ConnectionMode.WebVpn,
-                session.connection().mode,
+                session.connection(NetworkService.Academic).mode,
                 "错误账号不应覆盖当前绑定"
             )
-            session.requireAccount("demo-user")
+            session.requireAccount("demo-user", NetworkService.Academic)
             session.setPolicy(ConnectionPolicy.Automatic)
-            assertEquals(ConnectionMode.Direct, session.connection().mode)
-            assertEquals(ConnectionMode.WebVpn, session.fallback()?.mode)
-            val identity = session.identity
-            session.fallback()
-            assertEquals(identity, session.identity, "并发的直连失败不应反复作废代理请求")
+            assertEquals(ConnectionMode.Direct, session.connection(NetworkService.Academic).mode)
+            assertEquals(ConnectionMode.WebVpn, session.fallback(NetworkService.Academic)?.mode)
+            val identity = session.identity(NetworkService.Academic)
+            session.fallback(NetworkService.Academic)
+            assertEquals(identity, session.identity(NetworkService.Academic), "并发的直连失败不应反复作废代理请求")
         } finally {
             session.close()
         }
@@ -85,11 +139,11 @@ class WebVpnProtocolTest {
         val restored = WebVpnSession(persistence, restoredFixture.router, restoredFixture.engine())
         try {
             restored.setPolicy(ConnectionPolicy.Proxy)
-            assertEquals(ConnectionMode.WebVpn, restored.connection().mode)
+            assertEquals(ConnectionMode.WebVpn, restored.connection(NetworkService.Academic).mode)
             assertEquals(WebVpnStage.Connected, restored.state.value.stage)
             assertFalse(restoredFixture.passwordSubmitted)
             restored.forgetAccount("demo-user")
-            assertFailsWith<WebVpnLoginRequiredException> { restored.connection() }
+            assertFailsWith<WebVpnLoginRequiredException> { restored.connection(NetworkService.Academic) }
         } finally {
             restored.close()
         }
@@ -128,9 +182,9 @@ class WebVpnProtocolTest {
         val session = WebVpnSession(persistence, fixture.router, fixture.engine())
         try {
             session.setPolicy(ConnectionPolicy.Direct)
-            assertNull(session.fallback())
+            assertNull(session.fallback(NetworkService.Academic))
             session.setPolicy(ConnectionPolicy.Proxy)
-            assertFailsWith<WebVpnLoginRequiredException> { session.connection() }
+            assertFailsWith<WebVpnLoginRequiredException> { session.connection(NetworkService.Academic) }
             assertFalse(fixture.passwordSubmitted)
         } finally {
             session.close()

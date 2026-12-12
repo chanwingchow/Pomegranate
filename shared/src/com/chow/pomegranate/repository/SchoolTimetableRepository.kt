@@ -129,7 +129,7 @@ class SchoolTimetableRepository(
     suspend fun semesters(selected: Semester): List<Semester> {
         val stored = readSaved().map { it.timetable.semester }
         val account = session.localAccount.first()
-        val remote = if (account != null && session.canSync(account)) {
+        val remote = if (account != null && session.awaitSync(account)) {
             academic.enrollment.getCourseTimetableSemesters()
         } else emptyList()
         return (remote + stored + selected + Semester.now()).distinct().sortedDescending()

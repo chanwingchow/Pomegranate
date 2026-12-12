@@ -134,12 +134,14 @@ class AppModule {
     @Singleton
     fun extracurricularActivity(
         mode: DemoModeRepository,
+        session: Lazy<SessionManagerImpl>,
         webVpn: WebVpnSession
     ): ExtracurricularActivity =
         SwitchingExtracurricularActivity(
             ExtracurricularActivity(webVpn),
             MockExtracurricularActivity(),
-            mode
+            mode,
+            session,
         )
 
     @Singleton

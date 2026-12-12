@@ -1,19 +1,20 @@
 package com.chow.pomegranate.session
 
+import com.chow.pomegranate.network.*
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.CookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
-import com.chow.pomegranate.network.*
 
 /** 教务系统地址。 */
 internal const val ACADEMIC_AFFAIRS_URL = "http://jwxt.gdufe.edu.cn"
@@ -39,14 +40,7 @@ private fun HttpClientConfig<*>.configureAcademicAffairs(
             webVpn.router
         ) else cookieStorage
     }
-    if (webVpn != null) installServiceTransport(
-        webVpn.router,
-        webVpn::connection,
-        { webVpn.identity },
-        webVpn::fallback,
-        webVpn::expired,
-        webVpn::saveCookies
-    )
+    if (webVpn != null) installServiceTransport(webVpn, NetworkService.Academic)
     // 超时：Ktor 默认不设超时，慢响应或连接挂死时界面会一直转圈。
     // 教务是校园网内网服务，整体 20 秒足够；个别大接口按需单独放宽。
     install(HttpTimeout) {
@@ -116,30 +110,37 @@ fun sessionAcademicAffairsHttpClient(
  *
  * @param sessionManager 会话管理器
  */
-private fun HttpClientConfig<*>.installSessionCheck(sessionManager: Lazy<SessionManager>) {
+internal fun HttpClientConfig<*>.installSessionCheck(sessionManager: Lazy<SessionManager>) {
     val sessionPlugin = createClientPlugin("PomegranateSession") {
         on(Send) { request ->
-            // 未登录时先等待自动登录，避免发出必然无效的请求
-            val loggedIn = withTimeoutOrNull(LOGIN_WAIT_TIMEOUT_MILLIS) {
-                sessionManager.value.awaitLogin()
-            } != null
-
-            if (!loggedIn) throw SessionExpiredException()
-
+            val session = sessionManager.value
+            if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+            val owner = session.userId.value ?: throw SessionExpiredException()
+            val revision = session.academicRevision
             var call = proceed(request)
 
-            if (!call.response.isLoginPage()) return@on call
+            if (session.userId.value != owner) throw SessionExpiredException()
+            if (!call.response.requiresSignIn()) return@on call
 
             // 选退课即便使用 GET 也有副作用，不因登录态/连接变化自动重放。
             if (isCourseMutation(request.serviceUrl())) throw SessionExpiredException()
 
             // 登录已过期，重新登录后重放一次
-            runCatching { sessionManager.value.refresh() }
-                .onFailure { throw SessionExpiredException() }
+            session.refreshIfCurrent(owner, revision)
+            if (session.userId.value != owner) throw SessionExpiredException()
+            // 新教务会话没有选课上下文，交给选课仓库先恢复批次再查询。
+            val path = request.serviceUrl().encodedPath
+            if (path.startsWith("/jsxsd/xsxkkc/") || path.startsWith("/jsxsd/xsxkjg/") ||
+                path == "/jsxsd/xsxk/xsxk_tzsm"
+            ) throw SessionExpiredException()
 
+            val refreshedRevision = session.academicRevision
             call = proceed(request)
-
-            if (call.response.isLoginPage()) throw SessionExpiredException()
+            if (session.userId.value != owner) throw SessionExpiredException()
+            if (call.response.requiresSignIn()) {
+                session.rejectAcademicSession(owner, refreshedRevision)
+                throw SessionExpiredException()
+            }
 
             call
         }
@@ -148,5 +149,4 @@ private fun HttpClientConfig<*>.installSessionCheck(sessionManager: Lazy<Session
     install(sessionPlugin)
 }
 
-/** 等待自动登录的最长时间。 */
-private const val LOGIN_WAIT_TIMEOUT_MILLIS = 15_000L
+private suspend fun HttpResponse.requiresSignIn() = status.value == 401 || status.isSuccess() && isLoginPage()

@@ -142,9 +142,15 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 }
                 if (visibleResult?.isSuccess == true) key(pager.currentPage) {
                     val page = pager.currentPage
+                    CachedAcademicTimestamp(
+                        if (page == 0) content?.courseCachedAt else content?.levelCachedAt,
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                    )
                     Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Modifier.padding(
+                            start = 16.dp, end = 16.dp, top = 8.dp,
+                            bottom = if (page == 0) 0.dp else 8.dp,
+                        ),
                     ) {
                         StudySearch(
                             if (page == 0) filters.courseKeyword else filters.levelKeyword,
@@ -164,8 +170,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                             )
                         )
                         if (page == 0) FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             Box {

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.LocalAcademicLoad
+import com.chow.pomegranate.repository.SyncPolicy
 import com.chow.pomegranate.repository.loadLocalFirst
 import com.chow.pomegranate.repository.AcademicProgramRepository
 import com.chow.pomegranate.service.academic.affairs.model.AcademicProgram
@@ -69,7 +70,10 @@ class AcademicProgramViewModel(
                     val manual = request != initialRequest
                     isRefreshing.value = manual
                     try {
-                        snapshots.loadLocalFirst(sessionManager, account, "academic_program", AcademicProgram.serializer()) {
+                        snapshots.loadLocalFirst(
+                            sessionManager, account, "academic_program", AcademicProgram.serializer(),
+                            manual = manual, policy = SyncPolicy.Weekly,
+                        ) {
                             repository.getAcademicProgram().also { check(account.isDemo || it.userId == account.userId) }
                         }.collect { result ->
                             val hasData = uiState.value is AcademicProgramUiState.Success
@@ -77,12 +81,12 @@ class AcademicProgramViewModel(
                                 is LocalAcademicLoad.Data -> uiState.value = AcademicProgramUiState.Success(result.value.html)
                                 LocalAcademicLoad.NotLoggedIn -> {
                                     if (!hasData) uiState.value = AcademicProgramUiState.NotLoggedIn
-                                    else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                    else mutableRefreshFailures.tryEmit(Unit)
                                     isRefreshing.value = false
                                 }
                                 is LocalAcademicLoad.Failure -> if (!hasData) {
                                     uiState.value = AcademicProgramUiState.Error(result.error)
-                                } else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                } else mutableRefreshFailures.tryEmit(Unit)
                             }
                         }
                     } finally {

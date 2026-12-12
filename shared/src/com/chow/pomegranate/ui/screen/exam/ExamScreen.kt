@@ -55,6 +55,9 @@ import com.chow.pomegranate.no_upcoming_exams
 import com.chow.pomegranate.notice_filter_all
 import com.chow.pomegranate.original_classroom
 import com.chow.pomegranate.refresh
+import com.chow.pomegranate.login
+import com.chow.pomegranate.updating
+import com.chow.pomegranate.sync_completed
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.foundation.Campus
@@ -182,10 +185,27 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                         }
                     }
                     (state as? ExamUiState.Success)?.let { current ->
-                        CachedAcademicTimestamp(
-                            current.cachedAtMillis,
+                        Row(
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (current.cachedAtMillis != null) {
+                                CachedAcademicTimestamp(current.cachedAtMillis, Modifier.weight(1f, fill = false))
+                            }
+                            when {
+                                current.loginRequired -> TextButton(onClick = { backStack.add(LoginRoute) }) {
+                                    Text(stringResource(Res.string.login))
+                                }
+                                current.syncing -> Text(
+                                    stringResource(Res.string.updating), style = MaterialTheme.typography.labelMedium,
+                                )
+                                current.cachedAtMillis == null -> Text(
+                                    stringResource(Res.string.sync_completed), style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 },
             )

@@ -19,6 +19,29 @@ import kotlin.test.*
 
 class ServiceTransportTest {
     @Test
+    fun librarySearchStaysDirectAfterCardFallbackAndDoesNotRetryRateLimits() = runTest {
+        val vpn = WebVpnSession(MemoryVpnPersistence())
+        var calls = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("lib.gdufe.edu.cn", request.url.host)
+            calls++
+            respond("limit", HttpStatusCode.Forbidden)
+        }) {
+            installServiceTransport(vpn, NetworkService.Library)
+        }
+        try {
+            assertFailsWith<WebVpnLoginRequiredException> { vpn.fallback(NetworkService.CampusCard) }
+            val response = client.post("https://lib.gdufe.edu.cn/meta-local/opac/search/")
+            assertEquals(HttpStatusCode.Forbidden, response.status)
+            assertEquals(1, calls)
+            assertEquals(setOf(NetworkService.CampusCard), vpn.state.value.automaticProxyServices)
+        } finally {
+            client.close()
+            vpn.close()
+        }
+    }
+
+    @Test
     fun bindsAccountAfterTheSessionGateFinishesAutomaticLogin() = runTest {
         val router = WebVpnUrlRouter()
         var identity = "anonymous"

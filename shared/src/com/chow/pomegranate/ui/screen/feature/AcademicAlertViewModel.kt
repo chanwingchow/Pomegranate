@@ -1,25 +1,29 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_alert_invalid_page
 import com.chow.pomegranate.i18n.checkAcademicState
+import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.NumberedPager
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.repository.awaitSync
+import com.chow.pomegranate.repository.canSync
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlert
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertLevel
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.session.isLoggedInWithWait
+import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -38,6 +42,7 @@ internal data class AcademicAlertFilter(
 
 internal data class AcademicAlertUiState(
     val page: AcademicAlert? = null,
+    val cachedAtMillis: Long? = null,
     val loading: AcademicAlertLoad? = AcademicAlertLoad.Initial,
     val error: AcademicAlertLoadError? = null,
     val notLoggedIn: Boolean = false,
@@ -50,26 +55,45 @@ internal data class AcademicAlertUiState(
         }
     val hasMorePages: Boolean get() = page?.let { it.pageIndex < it.pageCount } == true
     val canLoadMore: Boolean
-        get() = loading == null && hasMorePages && error?.load != AcademicAlertLoad.NextPage
+        get() = loading == null && cachedAtMillis == null && hasMorePages && error?.load != AcademicAlertLoad.NextPage
 }
 
 @KoinViewModel
 internal class AcademicAlertViewModel(
     private val academic: AcademicAffairs,
     private val session: SessionManager,
+    private val snapshots: AcademicSnapshotRepository,
 ) : ViewModel() {
     val uiState: StateFlow<AcademicAlertUiState>
         field = MutableStateFlow(AcademicAlertUiState())
 
     private val pages = NumberedPager<AcademicAlert>(viewModelScope)
     private var request: Job? = null
+    private var account: LocalAccount? = null
 
     init {
         viewModelScope.launch {
-            session.userId.combine(session.state, ::Pair).collect {
-                uiState.value =
-                    AcademicAlertUiState(successfulRefreshes = uiState.value.successfulRefreshes)
+            session.localAccount.distinctUntilChanged().collectLatest { owner ->
+                request?.cancel()
+                pages.reset()
+                account = owner
+                uiState.value = AcademicAlertUiState(successfulRefreshes = uiState.value.successfulRefreshes)
+                if (owner == null) {
+                    uiState.value = AcademicAlertUiState(loading = null, notLoggedIn = true)
+                    return@collectLatest
+                }
+                snapshots.readSnapshot(owner, "academic_alert", AcademicAlert.serializer())?.let {
+                    uiState.value = uiState.value.copy(page = it.value, cachedAtMillis = it.syncedAtMillis)
+                }
                 loadPage(1, AcademicAlertLoad.Initial)
+            }
+        }
+        viewModelScope.launch {
+            session.state.collect { status ->
+                val current = uiState.value
+                if (status == SessionState.Active && (current.notLoggedIn || current.error?.cause is SessionExpiredException)) {
+                    refresh()
+                }
             }
         }
         viewModelScope.launch {
@@ -90,7 +114,8 @@ internal class AcademicAlertViewModel(
         if (current.loading == AcademicAlertLoad.Initial || current.loading == AcademicAlertLoad.Refresh) return
         loadPage(
             1,
-            if (current.page == null) AcademicAlertLoad.Initial else AcademicAlertLoad.Refresh
+            if (current.page == null) AcademicAlertLoad.Initial else AcademicAlertLoad.Refresh,
+            manual = true,
         )
     }
 
@@ -106,30 +131,39 @@ internal class AcademicAlertViewModel(
         loadPage(requireNotNull(current.page).pageIndex + 1, AcademicAlertLoad.NextPage)
     }
 
-    private fun loadPage(pageIndex: Int, load: AcademicAlertLoad) {
+    private fun loadPage(pageIndex: Int, load: AcademicAlertLoad, manual: Boolean = false) {
+        val owner = account ?: return
         request?.cancel()
         val previous = uiState.value
         uiState.value = previous.copy(loading = load, error = null, notLoggedIn = false)
         request = viewModelScope.launch {
             val result = runSuspendCatching {
                 pages.load(pageIndex, load != AcademicAlertLoad.NextPage, { key, batch -> key < batch.pageCount }) { key ->
-                    if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+                    if (!session.awaitSync(owner, manual = manual)) throw SessionExpiredException()
                     academic.academic.getAcademicAlert(key).also { page ->
+                        check(owner.isDemo || page.userId == owner.userId)
                         checkAcademicState(
                             page.pageIndex == key && page.pageCount >= key,
                             Res.string.academic_alert_invalid_page,
                         )
                     }
                 }
+            }.mapCatching { page ->
+                if (!session.canSync(owner)) throw SessionExpiredException()
+                val combined = if (load == AcademicAlertLoad.NextPage) {
+                    page.copy(items = requireNotNull(previous.page).items + page.items)
+                } else page
+                snapshots.save(owner, "academic_alert", AcademicAlert.serializer(), combined)
+                combined
             }
             currentCoroutineContext().ensureActive()
+            if (account != owner) return@launch
             val current = uiState.value
             uiState.value = result.fold(
                 onSuccess = { page ->
-                    val items =
-                        if (load == AcademicAlertLoad.NextPage) previous.page!!.items + page.items else page.items
                     current.copy(
-                        page = page.copy(items = items),
+                        page = page,
+                        cachedAtMillis = null,
                         loading = null,
                         error = null,
                         notLoggedIn = false,
@@ -137,7 +171,9 @@ internal class AcademicAlertViewModel(
                     )
                 },
                 onFailure = { cause ->
-                    if (cause is SessionExpiredException) {
+                    if (current.page != null && load == AcademicAlertLoad.Initial) {
+                        current.copy(loading = null, error = AcademicAlertLoadError(AcademicAlertLoad.Refresh, cause))
+                    } else if (cause is SessionExpiredException && current.page == null) {
                         AcademicAlertUiState(
                             loading = null,
                             notLoggedIn = true,

@@ -48,7 +48,12 @@ class CampusCalendarRepository(
     internal suspend fun get(semester: Semester, account: LocalAccount, refresh: Boolean = false): ClosedRange<LocalDate> = requests.withLock {
         if (session.localAccount.first() != account) throw SessionExpiredException()
         val key = Key(account, semester)
-        if (!refresh) synced.value[key]?.let { return@withLock it }
+        if (!refresh) {
+            snapshots.readSnapshot(account, storageKey(semester), Dates.serializer())?.let {
+                if (semester.syncPolicy(SyncPolicy.Weekly).reuse(it.syncedAtMillis)) return@withLock it.value.range()
+            }
+        }
+        if (!session.awaitSync(account, manual = refresh)) throw SessionExpiredException()
         val dates = snapshots.sync(session, account, storageKey(semester), Dates.serializer()) {
             val calendar = academic.enrollment.getCampusCalendar(semester)
             check(calendar.semester == semester && !calendar.duration.isEmpty())

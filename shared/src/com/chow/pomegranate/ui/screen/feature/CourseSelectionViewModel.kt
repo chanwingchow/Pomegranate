@@ -7,7 +7,9 @@ import com.chow.pomegranate.repository.CourseSelectionOverview
 import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.NumberedPager
 import com.chow.pomegranate.service.academic.affairs.model.*
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.session.isLoggedInWithWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -16,7 +18,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -80,6 +83,7 @@ class CourseSelectionViewModel(
     val operationNotice = repository.operationNotice
     fun consumeOperationNotice() = repository.consumeOperationNotice()
     private var request: Job? = null
+    private var pendingRefresh = false
     private var logRequest: Job? = null
     private var timetableRequest: Job? = null
     private val pages = NumberedPager<CourseSearchResponse>(viewModelScope)
@@ -102,9 +106,19 @@ class CourseSelectionViewModel(
     }
 
     init {
-        refresh()
         viewModelScope.launch {
-            session.userId.drop(1).collect {
+            var initialized = false
+            var owner: LocalAccount? = null
+            combine(session.localAccount, session.state, ::Pair).distinctUntilChanged().collect { (account, status) ->
+                if (initialized && owner == account) {
+                    if (status == SessionState.Active && uiState.value == CourseSelectionUiState.NotLoggedIn) {
+                        refresh(manual = false)
+                    }
+                    return@collect
+                }
+                owner = account
+                initialized = true
+                pendingRefresh = false
                 request?.cancelAndJoin()
                 logRequest?.cancelAndJoin()
                 timetableRequest?.cancelAndJoin()
@@ -112,13 +126,18 @@ class CourseSelectionViewModel(
                 repository.consumeOperationNotice()
                 isRefreshing.value = false
                 uiState.value = CourseSelectionUiState.Loading
-                refresh()
+                refresh(manual = false)
             }
         }
     }
 
-    fun refresh() {
-        if (isRefreshing.value) return
+    fun refresh() = refresh(manual = true)
+
+    private fun refresh(manual: Boolean) {
+        if (isRefreshing.value) {
+            pendingRefresh = true
+            return
+        }
         isRefreshing.value = true
         val previous = uiState.value as? CourseSelectionUiState.Success
         request?.cancel()
@@ -130,12 +149,12 @@ class CourseSelectionViewModel(
             uiState.value = previous?.copy(isSearching = false, loadingLogs = false)
                 ?: CourseSelectionUiState.Loading
             try {
-                if (!session.isLoggedInWithWait()) {
+                if (!session.isLoggedInWithWait(manual)) {
                     uiState.value = CourseSelectionUiState.NotLoggedIn; return@launch
                 }
                 val overview = repository.getOverview()
                 workspace.activate(overview)
-                val current = previous?.copy(
+                val current = previous?.takeIf { it.overview.entrance.id == overview.entrance.id }?.copy(
                     overview = overview,
                     logs = null,
                     logError = null,
@@ -160,6 +179,11 @@ class CourseSelectionViewModel(
                 uiState.value = CourseSelectionUiState.Error(error)
             } finally {
                 isRefreshing.value = false
+                if (pendingRefresh) {
+                    pendingRefresh = false
+                    currentCoroutineContext().ensureActive()
+                    refresh()
+                }
             }
         }
     }

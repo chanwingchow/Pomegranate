@@ -4,12 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.ExamRepository
+import com.chow.pomegranate.repository.LocalAcademicLoad
+import com.chow.pomegranate.repository.SyncPolicy
+import com.chow.pomegranate.repository.loadLocalFirst
+import com.chow.pomegranate.repository.syncPolicy
 import com.chow.pomegranate.service.academic.affairs.model.ExamSchedule
 import com.chow.pomegranate.service.foundation.Semester
-import com.chow.pomegranate.repository.LocalAcademicLoad
-import com.chow.pomegranate.repository.loadLocalFirst
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.chow.pomegranate.session.SessionManager
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -19,10 +23,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
-import com.chow.pomegranate.session.SessionManager
 
 /** 考试安排页 UI 状态。 */
 sealed interface ExamUiState {
@@ -33,7 +35,12 @@ sealed interface ExamUiState {
     data object NotLoggedIn : ExamUiState
 
     /** 加载成功。 */
-    data class Success(val examSchedule: ExamSchedule, val cachedAtMillis: Long?) : ExamUiState
+    data class Success(
+        val examSchedule: ExamSchedule,
+        val cachedAtMillis: Long?,
+        val syncing: Boolean = false,
+        val loginRequired: Boolean = false,
+    ) : ExamUiState
 
     /** 加载失败。 */
     data class Error(val throwable: Throwable) : ExamUiState
@@ -86,23 +93,32 @@ class ExamViewModel(
                         try {
                             val results = snapshots.loadLocalFirst(
                                 sessionManager, account, "exam:$semester", ExamSchedule.serializer(),
+                                manual = manual, policy = semester.syncPolicy(SyncPolicy.OnEntry),
                             ) {
                                 repository.getExamSchedule(semester).also {
                                     check(it.semester == semester && (account.isDemo || it.userId == account.userId))
                                 }
                             }
                             results.collect { result ->
-                                val hasData = uiState.value is ExamUiState.Success
+                                val displayed = uiState.value as? ExamUiState.Success
                                 when (result) {
-                                    is LocalAcademicLoad.Data -> uiState.value = ExamUiState.Success(result.value, result.cachedAtMillis)
+                                    is LocalAcademicLoad.Data -> uiState.value = ExamUiState.Success(
+                                        result.value, result.cachedAtMillis,
+                                        syncing = result.cachedAtMillis != null && (manual || semester >= Semester.now()),
+                                    )
                                     LocalAcademicLoad.NotLoggedIn -> {
-                                        if (!hasData) uiState.value = ExamUiState.NotLoggedIn
-                                        else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                        if (displayed == null) uiState.value = ExamUiState.NotLoggedIn
+                                        else uiState.value = displayed.copy(
+                                            syncing = false, loginRequired = true,
+                                        )
                                         isRefreshing.value = false
                                     }
-                                    is LocalAcademicLoad.Failure -> if (!hasData) {
+                                    is LocalAcademicLoad.Failure -> if (displayed == null) {
                                         uiState.value = ExamUiState.Error(result.error)
-                                    } else if (manual) mutableRefreshFailures.tryEmit(Unit)
+                                    } else {
+                                        uiState.value = displayed.copy(syncing = false)
+                                        mutableRefreshFailures.tryEmit(Unit)
+                                    }
                                 }
                             }
                         } finally {

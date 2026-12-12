@@ -57,6 +57,16 @@ internal class ServiceCookieStorage(
     override fun close() = Unit
 }
 
+internal fun HttpClientConfig<*>.installServiceTransport(vpn: WebVpnSession, service: NetworkService) =
+    installServiceTransport(
+        router = vpn.router,
+        connection = { vpn.connection(service) },
+        currentIdentity = { vpn.identity(service) },
+        onDirectUnavailable = { vpn.fallback(service) },
+        onExpired = vpn::expired,
+        afterResponse = vpn::saveCookies,
+    )
+
 internal fun HttpClientConfig<*>.installServiceTransport(
     router: WebVpnUrlRouter,
     connection: suspend () -> ServiceConnection,

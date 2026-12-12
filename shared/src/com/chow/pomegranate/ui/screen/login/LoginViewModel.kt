@@ -70,12 +70,15 @@ class LoginViewModel(
 
     val accounts = sessionManager.accounts
     val connectionState = webVpn.state
+    val currentUserId = sessionManager.userId
     private var target = LoginTarget.Both
+    private var gatewayOnly = false
     private var captchaJob: Job? = null
     private var captchaVersion = 0
     private var pendingLogin: PendingWebVpnLogin? = null
 
-    fun connectionChanged(target: LoginTarget = this.target) {
+    fun connectionChanged(target: LoginTarget = this.target, gatewayOnly: Boolean = false) {
+        this.gatewayOnly = gatewayOnly
         this.target = target
         clearCaptcha()
         refreshCaptcha()
@@ -97,7 +100,7 @@ class LoginViewModel(
 
     /** 刷新教务验证码，WebVPN 验证期间不发起教务请求。 */
     fun refreshCaptcha() {
-        if (!target.academic || isLoadingCaptcha.value || isLoggingIn.value || pendingLogin != null) return
+        if (gatewayOnly || !target.academic || isLoadingCaptcha.value || isLoggingIn.value || pendingLogin != null) return
         isLoadingCaptcha.value = true
         val version = ++captchaVersion
         captchaJob = viewModelScope.launch {
@@ -157,6 +160,7 @@ class LoginViewModel(
             saveAccount = saveAccount,
         )
         runLogin(onSuccess) {
+            if (gatewayOnly) return@runLogin beginWebVpn(request, password)
             try {
                 signIn(request)
             } catch (_: WebVpnLoginRequiredException) {
@@ -180,7 +184,7 @@ class LoginViewModel(
     }
 
     private suspend fun beginWebVpn(request: LoginRequest, password: String): SignInResult? {
-        if (!sessionManager.beginWebVpnForLogin(request.userId, password, request.saveAccount)) {
+        if (!sessionManager.beginWebVpnForLogin(request.userId, password, request.saveAccount, gatewayOnly)) {
             errorEvents.trySend(LoginError(Res.string.webvpn_credentials_required))
             return null
         }
@@ -217,7 +221,7 @@ class LoginViewModel(
             when (state.stage) {
                 WebVpnStage.Connected -> {
                     discardPendingWebVpnLogin()
-                    return signIn(request)
+                    return if (gatewayOnly) SignInResult.Complete else signIn(request)
                 }
 
                 WebVpnStage.Captcha, WebVpnStage.Otp -> {

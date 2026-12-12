@@ -439,6 +439,7 @@
     <string name="campus_map_zoom_in">放大地图</string>
     <string name="campus_map_zoom_out">缩小地图</string>
     <string name="campus_map_reset">重置地图视角</string>
+    <string name="sync_completed">已同步</string>
     <string name="academic_cache_timestamp">本地记录 · 上次同步 %1$s</string>
     <string name="campus_card">宿舍水电</string>
     <string name="campus_card_connect">连接校园一卡通</string>
@@ -489,7 +490,8 @@
     <string name="apply_filters">应用筛选</string>
     <string name="assignment_required">需要提交作业</string>
     <string name="audit_status_value">审核状态：%1$s</string>
-    <string name="automatic_connection_description">优先直连，连接失败时使用 WebVPN</string>
+    <string name="automatic_connection_description">各服务优先直连，仅连接失败的服务切换到 WebVPN</string>
+    <string name="remember_webvpn">记住 WebVPN 登录状态</string>
     <string name="avatar_changed">头像已更新。</string>
     <string name="avatar_save_failed">头像保存失败，请重试。</string>
     <string name="avatar_size_limit">头像图片不能超过 10 MB。</string>
@@ -1109,4 +1111,7 @@
     <string name="course_drop_result">退课成功 %1$d 门，失败 %2$d 门</string>
     <string name="course_preference_result">志愿提交成功 %1$d 门，失败 %2$d 门</string>
     <string name="course_result_line">%1$s：%2$s</string>
+    <string name="course_system_reopen">账号已切换，请重新进入选课系统。</string>
+    <string name="course_round_unavailable">当前没有可用的选课批次。</string>
+    <string name="course_round_invalid">该选课批次不可用，请刷新后重试。</string>
 </resources>

@@ -75,6 +75,7 @@ import com.chow.pomegranate.semester_load_failed
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertItem
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertLevel
 import com.chow.pomegranate.ui.component.BackToTopButton
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.InlineLoadingIndicatorSize
@@ -148,6 +149,7 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
     }
 
     AcademicQueryScaffold(title = stringResource(Res.string.academic_alert), filters = {
+        CachedAcademicTimestamp(state.cachedAtMillis)
         if (page != null) AcademicAlertFilters(
             state = state,
             semesterMenuExpanded = semesterMenuExpanded,

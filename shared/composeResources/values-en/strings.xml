@@ -396,6 +396,7 @@
     <string name="campus_map_zoom_in">Zoom in</string>
     <string name="campus_map_zoom_out">Zoom out</string>
     <string name="campus_map_reset">Reset map view</string>
+    <string name="sync_completed">Synced</string>
     <string name="academic_cache_timestamp">Saved on this device · Last synced %1$s</string>
     <string name="campus_card">Dorm utilities</string>
     <string name="campus_card_connect">Connect campus card</string>
@@ -446,7 +447,8 @@
     <string name="apply_filters">Apply filters</string>
     <string name="assignment_required">Assignment required</string>
     <string name="audit_status_value">Review status: %1$s</string>
-    <string name="automatic_connection_description">Connect directly first. Use WebVPN if the connection fails.</string>
+    <string name="automatic_connection_description">Each service connects directly first. Only services that fail to connect switch to WebVPN.</string>
+    <string name="remember_webvpn">Remember WebVPN session</string>
     <string name="avatar_changed">Profile picture updated.</string>
     <string name="avatar_save_failed">Couldn’t save the profile picture. Try again.</string>
     <string name="avatar_size_limit">Profile pictures must be smaller than 10 MB.</string>
@@ -1066,4 +1068,7 @@
     <string name="course_drop_result">Course drops · %1$d succeeded, %2$d failed</string>
     <string name="course_preference_result">Preferences · %1$d succeeded, %2$d failed</string>
     <string name="course_result_line">%1$s — %2$s</string>
+    <string name="course_system_reopen">Your account has changed. Reopen course registration.</string>
+    <string name="course_round_unavailable">No registration round is available right now.</string>
+    <string name="course_round_invalid">This registration round is unavailable. Refresh and try again.</string>
 </resources>

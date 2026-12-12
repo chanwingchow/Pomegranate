@@ -9,6 +9,8 @@ import com.chow.pomegranate.repository.TimetableCustomizationRepository
 import com.chow.pomegranate.repository.TimetableCourseCustomization
 import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.repository.currentLocalDate
+import com.chow.pomegranate.repository.SyncPolicy
+import com.chow.pomegranate.repository.syncPolicy
 import com.chow.pomegranate.repository.ownerKey
 import com.chow.pomegranate.repository.withAuditedCourses
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
@@ -235,7 +237,12 @@ class TimetableViewModel(
     fun updateDate(value: LocalDate) {
         val previous = date.value
         date.value = value
-        if (previous != value && focusedDate.value == previous) selectDate(value)
+        if (previous != value) {
+            if (focusedDate.value == previous) selectDate(value)
+            if (selection.value.loadOnSelection && selection.value.semester == Semester.now()) {
+                refreshRequests.tryEmit(false)
+            }
+        }
     }
 
     fun setShowOtherWeeks(value: Boolean) {
@@ -278,14 +285,19 @@ class TimetableViewModel(
     private suspend fun load(
         account: LocalAccount, semester: Semester, refresh: Boolean, official: MutableStateFlow<OfficialTimetable>,
     ) {
-        if (official.value.timetable == null) {
-            official.value = OfficialTimetable(emptyState = TimetableUiState.Loading)
-            runSuspendCatching { repository.readSaved(account, semester) }.getOrNull()?.let {
-                official.value = official.value.copy(timetable = it)
+        if (!refresh) {
+            repository.cachedTimetable(account, semester)?.let { saved ->
+                official.value = official.value.copy(timetable = saved.value)
+                if (semester.syncPolicy(SyncPolicy.Daily).reuse(saved.syncedAtMillis)) return
             }
         }
 
-        val loggedIn = runSuspendCatching { sessionManager.isLoggedInWithWait() }.getOrDefault(false)
+        val loggedIn = runSuspendCatching { sessionManager.isLoggedInWithWait(refresh) }.getOrElse {
+            if (official.value.timetable == null) {
+                official.value = OfficialTimetable(emptyState = TimetableUiState.Error(it))
+            } else if (refresh) mutableRefreshFailures.tryEmit(Unit)
+            return
+        }
         if (!loggedIn) {
             isRefreshing.value = false
             if (official.value.timetable == null) {

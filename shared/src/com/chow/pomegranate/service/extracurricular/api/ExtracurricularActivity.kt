@@ -33,14 +33,7 @@ fun ExtracurricularActivity(webVpn: WebVpnSession? = null): ExtracurricularActiv
                 install(HttpCookies) {
                     storage = ServiceCookieStorage(CookieStorage(), webVpn.cookies, webVpn.router)
                 }
-                installServiceTransport(
-                    webVpn.router,
-                    webVpn::connection,
-                    { webVpn.identity },
-                    webVpn::fallback,
-                    webVpn::expired,
-                    webVpn::saveCookies
-                )
+                installServiceTransport(webVpn, NetworkService.SecondClassroom)
             }
             install(HttpTimeout) {
                 requestTimeoutMillis = 20_000

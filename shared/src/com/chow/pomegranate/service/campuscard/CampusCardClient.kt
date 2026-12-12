@@ -2,6 +2,7 @@ package com.chow.pomegranate.service.campuscard
 
 import com.chow.pomegranate.network.CasPasswordForm
 import com.chow.pomegranate.network.ConnectionMode
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.network.ServiceConnection
 import com.chow.pomegranate.network.ServiceCookieStorage
 import com.chow.pomegranate.network.WebVpnLoginRequiredException
@@ -81,7 +82,7 @@ internal class CampusCardClient(
     val authenticatedAccount: String?
         get() {
             val selected = connection ?: return null
-            if (token == null || selected.identity != vpn.identity) return null
+            if (token == null || selected.identity != vpn.identity(NetworkService.CampusCard)) return null
             val userId = if (selected.mode == ConnectionMode.WebVpn) vpn.state.value.account else account
             return userId?.takeIf { it.isNotBlank() }
         }
@@ -112,19 +113,19 @@ internal class CampusCardClient(
     fun close() = client.close()
 
     suspend fun authorize(): CampusCardLogin {
-        begin(vpn.connection())
+        begin(vpn.connection(NetworkService.CampusCard))
         val initial = try {
             send(CARD_LOGIN)
         } catch (error: Exception) {
             if (connection?.mode != ConnectionMode.Direct || !error.canTryWebVpn()) throw error
-            begin(vpn.fallback() ?: throw error)
+            begin(vpn.fallback(NetworkService.CampusCard) ?: throw error)
             send(CARD_LOGIN)
         }
         return finish(follow(initial), triedPassword = false)
     }
 
     suspend fun signIn(userId: String, password: String): CampusCardLogin {
-        val selectedConnection = vpn.connection()
+        val selectedConnection = vpn.connection(NetworkService.CampusCard)
         if (selectedConnection.mode == ConnectionMode.WebVpn && vpn.state.value.account != userId) {
             fail(CampusCardFailure.ConnectionChanged)
         }
@@ -336,7 +337,7 @@ internal class CampusCardClient(
 
     private fun activeConnection(): ServiceConnection {
         val selected = checkNotNull(connection)
-        if (selected.identity != vpn.identity) fail(CampusCardFailure.ConnectionChanged)
+        if (selected.identity != vpn.identity(NetworkService.CampusCard)) fail(CampusCardFailure.ConnectionChanged)
         return selected
     }
 

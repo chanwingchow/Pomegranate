@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.campus_card
 import com.chow.pomegranate.campus_card_balance_electricity
 import com.chow.pomegranate.campus_card_balance_water
@@ -95,7 +96,7 @@ import com.chow.pomegranate.connect_webvpn
 import com.chow.pomegranate.connection_method
 import com.chow.pomegranate.login
 import com.chow.pomegranate.logging_in
-import com.chow.pomegranate.network.ConnectionPolicy
+import com.chow.pomegranate.network.NetworkService
 import com.chow.pomegranate.open_in_browser
 import com.chow.pomegranate.otp_code
 import com.chow.pomegranate.refresh
@@ -129,7 +130,7 @@ import com.chow.pomegranate.ui.component.withoutBottom
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
 import com.chow.pomegranate.ui.screen.login.ConnectionSettingsRoute
-import com.chow.pomegranate.ui.screen.login.LoginRoute
+import com.chow.pomegranate.ui.screen.login.WebVpnLoginRoute
 import com.chow.pomegranate.username
 import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.webvpn_otp_unavailable
@@ -155,7 +156,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val connection by viewModel.vpnState.collectAsStateWithLifecycle()
     val vpnAccount = connection.account.takeIf {
-        connection.policy == ConnectionPolicy.Proxy || connection.viaProxy
+        connection.usesProxy(NetworkService.CampusCard)
     }.orEmpty()
     val account = vpnAccount.ifEmpty { accounts.firstOrNull { it.isActive && !it.isDemo }?.userId.orEmpty() }
     val backStack = LocalBackStack.current
@@ -250,8 +251,9 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                             CampusCardBalance(
                                 fee = fee,
                                 balance = result?.balance,
-                                loading = active && state.busy && !state.refreshing,
+                                loading = active && state.busy && !state.refreshing && result == null,
                             )
+                            CachedAcademicTimestamp(result?.cachedAtMillis)
                         }
                         item {
                             DormSummary(
@@ -273,7 +275,7 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                     ) {
                         FlowRow(horizontalArrangement = Arrangement.Center) {
                             if (state.needsWebVpn) {
-                                TextButton(onClick = { backStack.add(LoginRoute) }) {
+                                TextButton(onClick = { backStack.add(WebVpnLoginRoute) }) {
                                     Text(stringResource(Res.string.connect_webvpn))
                                 }
                             }

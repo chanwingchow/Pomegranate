@@ -45,8 +45,11 @@ internal object CourseSystemEntranceParser {
         for (rowIndex in 1..rowLastIndex) {
             val tr = tbody.child(rowIndex)
 
+            // 未公布入口链接的轮次不能阻止其他批次被读取。
+            val link = tr.children().getOrNull(6)?.children()?.firstOrNull()?.attr("href") ?: continue
+            val id = URLBuilder(link).parameters["jx0502zbid"]?.takeIf { it.isNotBlank() } ?: continue
             entrances += CourseSystemEntrance(
-                id = URLBuilder(tr.child(6).child(0).attr("href")).parameters["jx0502zbid"]!!,
+                id = id,
                 userId = userId,
                 semester = Semester.parse(tr.child(0).text()),
                 name = tr.child(1).text(),

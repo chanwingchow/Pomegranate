@@ -44,6 +44,8 @@ import com.chow.pomegranate.refresh_failed
 import com.chow.pomegranate.repository.AcademicSnapshotRepository
 import com.chow.pomegranate.repository.LocalAcademicLoad
 import com.chow.pomegranate.repository.loadLocalFirst
+import com.chow.pomegranate.repository.SyncPolicy
+import com.chow.pomegranate.repository.syncPolicy
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
@@ -99,7 +101,7 @@ internal fun <T : Any> AcademicQueryContent(
     refreshToken: Int = 0,
     onRefresh: (() -> Unit)? = null,
     snapshot: AcademicQuerySnapshot<T>? = null,
-    showCacheTime: Boolean = false,
+    showCacheTime: Boolean = true,
     load: suspend () -> T,
     content: @Composable (T) -> Unit,
 ) {
@@ -134,20 +136,23 @@ internal fun <T : Any> AcademicQueryContent(
                     !accountChecked -> value = null
                     owner == null -> value = LocalAcademicLoad.NotLoggedIn
                     snapshot != null -> snapshots.loadLocalFirst(
-                        session, owner, snapshot.key, snapshot.serializer, secondClassroom, load,
+                        session, owner, snapshot.key, snapshot.serializer, secondClassroom, manual = manual,
+                        policy = (request as? Semester)?.syncPolicy(SyncPolicy.OnEntry) ?: SyncPolicy.OnEntry,
+                        fetch = load,
                     ).collect { next ->
                         if (value !is LocalAcademicLoad.Data || next is LocalAcademicLoad.Data) {
                             value = next
-                        } else if (manual && next is LocalAcademicLoad.Failure) {
+                        } else if (next is LocalAcademicLoad.Failure) {
                             refreshFailure = next.error
                         }
+                        if (next is LocalAcademicLoad.Data) refreshFailure = null
                         if (next is LocalAcademicLoad.NotLoggedIn) {
                             refreshing = false
-                            if (manual && value is LocalAcademicLoad.Data) refreshFailure = SessionExpiredException()
+                            if (value is LocalAcademicLoad.Data) refreshFailure = SessionExpiredException()
                         }
                     }
                     else -> value = runSuspendCatching {
-                        if (!session.isLoggedInWithWait()) throw SessionExpiredException()
+                        if (!session.isLoggedInWithWait(manual)) throw SessionExpiredException()
                         load()
                     }.fold(
                         onSuccess = { LocalAcademicLoad.Data(it) },

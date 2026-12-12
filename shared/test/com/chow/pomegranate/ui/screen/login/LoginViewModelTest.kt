@@ -7,6 +7,8 @@ import com.chow.pomegranate.login_failed
 import com.chow.pomegranate.network.ConnectionPolicy
 import com.chow.pomegranate.network.GatewayFixture
 import com.chow.pomegranate.network.MemoryVpnPersistence
+import com.chow.pomegranate.network.NetworkService
+import com.chow.pomegranate.network.WebVpnLoginRequiredException
 import com.chow.pomegranate.network.WebVpnSession
 import com.chow.pomegranate.network.WebVpnStage
 import com.chow.pomegranate.second_classroom_login_missing_session
@@ -38,6 +40,26 @@ class LoginViewModelTest {
     fun teardown() {
         vpn.close()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun gatewayOnlyLoginNeverRequestsAcademicCaptchaOrSignsInToOtherServices() = runTest {
+        val session = FakeLoginSession(vpn)
+        val model = LoginViewModel(session, vpn)
+        assertFailsWith<WebVpnLoginRequiredException> {
+            vpn.fallback(NetworkService.CampusCard)
+        }
+        model.connectionChanged(LoginTarget.Academic, gatewayOnly = true)
+        model.login("20240000001", "campus-password", "", "") { error("OTP is still required") }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(model.isVerifyingWebVpn.value)
+        var completed = false
+        model.submitWebVpnVerification("123456") { completed = true }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(completed)
+        assertEquals(0, session.captchaRequests)
+        assertNull(session.request)
+        assertEquals(setOf(NetworkService.CampusCard), vpn.state.value.automaticProxyServices)
     }
 
     @Test
@@ -139,7 +161,7 @@ class LoginViewModelTest {
         model.login("20240000001", "campus-password", "", "") { error("OTP is still required") }
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(vpn.state.value.viaProxy)
+        assertTrue(vpn.state.value.usesProxy(NetworkService.Academic))
         assertTrue(model.isVerifyingWebVpn.value)
         var completed = false
         model.submitWebVpnVerification("123456") { completed = true }
@@ -304,16 +326,19 @@ private class FakeLoginSession(private val vpn: WebVpnSession? = null) : Session
     override suspend fun signIn(request: LoginRequest): SignInResult {
         if (fallBackOnNextLogin) {
             fallBackOnNextLogin = false
-            vpn?.fallback()
+            vpn?.fallback(NetworkService.Academic)
         }
-        vpn?.requireAccount(request.userId, saveCookies = request.saveAccount)
+        val service = if (request.target.academic) NetworkService.Academic else NetworkService.SecondClassroom
+        vpn?.requireAccount(request.userId, service, saveCookies = request.saveAccount)
         this.request = request
         failure?.let { throw it }
         if (fail) error("登录失败")
         return result
     }
 
-    override suspend fun beginWebVpnForLogin(userId: String, password: String, saveAccount: Boolean): Boolean {
+    override suspend fun beginWebVpnForLogin(
+        userId: String, password: String, saveAccount: Boolean, gatewayOnly: Boolean,
+    ): Boolean {
         if (vpn == null || password.isBlank()) return false
         vpnCredentials = userId to password
         vpn.begin(userId, password, saveCookies = saveAccount)

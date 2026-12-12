@@ -33,6 +33,44 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamLocalFirstTest {
     @Test
+    fun currentExamsSyncOnEntryAndKeepSavedDataOnFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val demo = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession()
+        val owner = LocalAccount("demo")
+        val term = Semester.now()
+        val saved = demo.enrollment.getExamSchedule(term).copy(userId = owner.userId)
+        val snapshots = memoryAcademicSnapshots()
+        snapshots.save(owner, "exam:$term", ExamSchedule.serializer(), saved)
+        val remote = CompletableDeferred<ExamSchedule>()
+        var calls = 0
+        val service = object : AcademicAffairs by demo {
+            override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
+                override suspend fun getExamSchedule(semester: Semester): ExamSchedule {
+                    calls++
+                    return remote.await()
+                }
+            }
+        }
+        val model = ExamViewModel(ExamRepository(service), session, snapshots)
+        try {
+            runCurrent()
+            assertEquals(1, calls)
+            val initial = assertIs<ExamUiState.Success>(model.uiState.value)
+            assertEquals(saved, initial.examSchedule)
+            assertEquals(true, initial.syncing)
+            remote.completeExceptionally(IllegalStateException("offline"))
+            runCurrent()
+            assertEquals(initial.copy(syncing = false), model.uiState.value)
+            assertEquals(saved, snapshots.read(owner, "exam:$term", ExamSchedule.serializer()))
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun showsOnlyTheSelectedSemesterAndKeepsCachedExamsWhileSyncingSilently() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val demo = MockAcademicAffairs(0, 0)
@@ -78,9 +116,12 @@ class ExamLocalFirstTest {
             loggedIn.userId.value = account.userId
             loggedIn.state.value = SessionState.Active
             runCurrent()
-            assertEquals(listOf(previous), calls)
+            assertEquals(emptyList(), calls)
             assertSame(cached, model.uiState.value)
             assertFalse(model.isRefreshing.value)
+            model.refresh()
+            runCurrent()
+            assertEquals(listOf(previous), calls)
 
             val updated = saved.copy(exams = emptyList())
             remote.complete(updated)

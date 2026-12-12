@@ -26,6 +26,7 @@ import com.chow.pomegranate.service.campuscard.DormChoice
 import com.chow.pomegranate.service.campuscard.DormLevel
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.session.SessionManager
+import com.chow.pomegranate.utils.runSuspendCatching
 import com.chow.pomegranate.webvpn_required
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -42,6 +43,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.annotation.KoinViewModel
 
@@ -57,7 +60,12 @@ internal data class DormSelection(
     }.toMap()
 }
 
-internal data class CampusFeeResult(val dorm: DormSelection, val balance: CampusFeeBalance)
+internal data class CampusFeeResult(
+    val dorm: DormSelection, val balance: CampusFeeBalance, val cachedAtMillis: Long? = null,
+)
+
+@Serializable
+private data class SavedFeeBalance(val amount: String, val timestamp: Long)
 
 internal data class CampusCardState(
     val demo: Boolean = false,
@@ -259,9 +267,24 @@ internal class CampusCardViewModel(
     private suspend fun loadBalance(dorm: DormSelection) {
         state.value = state.value.copy(dorm = dorm)
         val room = DormAddress.from(dorm.selection) ?: return
+        val key = savedDormKey()?.let {
+            "fee_balance:" + Json.encodeToString(listOf(it, dorm.fee.name, room.campusId, room.buildingId, room.roomId))
+        }
+        if (key != null) {
+            runSuspendCatching {
+                preferences.get(key)?.let { Json.decodeFromString<SavedFeeBalance>(it) }
+            }.getOrNull()?.let { saved ->
+                val cached = CampusFeeResult(dorm, CampusFeeBalance(dorm.fee, saved.amount), saved.timestamp)
+                state.value = state.value.copy(feeResults = state.value.feeResults + (dorm.fee to cached))
+            }
+        }
         val balance = queries.balance(dorm.fee, room)
         val current = state.value
         state.value = current.copy(feeResults = current.feeResults + (dorm.fee to CampusFeeResult(dorm, balance)))
+        if (key != null) runSuspendCatching {
+            val saved = SavedFeeBalance(balance.amount, Clock.System.now().toEpochMilliseconds())
+            preferences.set(key, Json.encodeToString(saved))
+        }
     }
 
     private fun savedDormKey(): String? =
