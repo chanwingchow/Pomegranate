@@ -148,6 +148,15 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         }
     }
 
+    private val majorAudit = GraduationAuditItem(
+        semester.year.toString(), "计算机科学与技术毕业预审", "主修", "自动审核",
+        3.72, "92.5%", "100%", "演示数据，尚有毕业设计学分待录入", "demo:graduation-report",
+    )
+    private val minorAudit = GraduationAuditItem(
+        semester.year.toString(), "金融学辅修资格审核", "辅修", "自主申请",
+        3.46, "75%", "87.5%", "演示数据，尚有选修学分待修读", "demo:minor-graduation-report",
+    )
+
     override val auth = object : AcademicAffairs.Auth {
         override suspend fun getCaptcha(): ByteArray = Base64.decode(
             "iVBORw0KGgoAAAANSUhEUgAAAGgAAAAoCAIAAACdJiiaAAAAq0lEQVR4nO3VQQrCMBgF4V7ItXfp/e+hC6EUQiBv2ugfmSHbPOO36fYy1PbrB6yacDDhYMLBhIMFcI/nfhx2q3e+uXD9H30STrj85cLVg2MPHen6mnDCJQkH+3O4u35mxppwwiUJBxMuuMU+NRUW2oQTbuZCm3ArwKWPm70snHBJwsGEgwkHEw4mHKw03Hm6d+ovjCynd4UTLk+4enDWSziYcDDhYMLBhIO9AYb61KgeN5QvAAAAAElFTkSuQmCC",
@@ -439,25 +448,13 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
 
         override suspend fun searchAcademicProgram(params: AcademicProgramSearchParams) = programs.search(params)
 
-        override suspend fun getGraduationAudit(isPrimary: Boolean) = GraduationAudit(
-            USER_ID, listOf(
-                GraduationAuditItem(
-                    semester.year.toString(),
-                    "演示毕业审核",
-                    if (isPrimary) "主修" else "辅修",
-                    "自动审核",
-                    3.72,
-                    "85%",
-                    "100%",
-                    "演示报告，无实际审核效力",
-                    "demo:graduation-report"
-                ),
-            )
-        )
+        override suspend fun getGraduationAudit(isPrimary: Boolean) =
+            GraduationAudit(USER_ID, listOf(if (isPrimary) majorAudit else minorAudit))
 
-        override suspend fun getGraduationAuditReport(urlString: String): ByteArray {
-            require(urlString == "demo:graduation-report") { "演示报告不存在。" }
-            return demoReport()
+        override suspend fun getGraduationAuditReport(urlString: String): ByteArray = when (urlString) {
+            majorAudit.reportUrlString -> demoReport("Computer Science - Major", majorAudit)
+            minorAudit.reportUrlString -> demoReport("Finance - Minor", minorAudit)
+            else -> throw IllegalArgumentException("演示报告不存在。")
         }
     }
 
@@ -792,9 +789,12 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
 }
 
 /** 单页 ASCII PDF，供现有报告阅读器演示使用。 */
-private fun demoReport(): ByteArray {
-    val content =
-        "BT /F1 18 Tf 50 760 Td (Demo Graduation Audit) Tj 0 -30 Td /F1 12 Tf (Fictional data - for demonstration only.) Tj ET"
+private fun demoReport(program: String, item: GraduationAuditItem): ByteArray {
+    val content = "BT /F1 18 Tf 50 760 Td (Demo Graduation Audit) Tj " +
+        "0 -30 Td /F1 12 Tf ($program) Tj " +
+        "0 -22 Td (Degree GPA: ${item.degreeGpa}) Tj " +
+        "0 -22 Td (Completion: ${item.completionRate}    Registration: ${item.enrollmentRate}) Tj " +
+        "0 -32 Td (Fictional data - for demonstration only.) Tj ET"
     val objects = listOf(
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

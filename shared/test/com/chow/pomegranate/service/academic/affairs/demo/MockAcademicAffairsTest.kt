@@ -63,6 +63,23 @@ class MockAcademicAffairsTest {
     }
 
     @Test
+    fun majorAndMinorShowDifferentResultsAndMatchingReports() = runTest {
+        val academic = MockAcademicAffairs(0, 0).academic
+        val major = academic.getGraduationAudit(true).items.single()
+        val minor = academic.getGraduationAudit(false).items.single()
+        assertNotEquals(major.degreeGpa, minor.degreeGpa)
+        assertNotEquals(major.completionRate, minor.completionRate)
+        assertNotEquals(major.enrollmentRate, minor.enrollmentRate)
+        assertNotEquals(major.reportUrlString, minor.reportUrlString)
+        for (item in listOf(major, minor)) {
+            val report = academic.getGraduationAuditReport(item.reportUrlString).decodeToString()
+            assertTrue(report.contains(item.degreeGpa.toString()))
+            assertTrue(report.contains(item.completionRate))
+            assertTrue(report.contains(item.enrollmentRate))
+        }
+    }
+
+    @Test
     fun timetableIncludesStandaloneOddWeekAndAlternatingCoursesInTheSameSlot() = runTest {
         val courses = MockAcademicAffairs(0, 0).enrollment.getTimetable(Semester.now()).courses
         val odd = TimetableDisplay.of(courses, week = 1)

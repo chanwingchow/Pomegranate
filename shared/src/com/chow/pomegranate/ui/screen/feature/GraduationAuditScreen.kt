@@ -1,33 +1,20 @@
 package com.chow.pomegranate.ui.screen.feature
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
@@ -46,12 +33,14 @@ import com.chow.pomegranate.service.academic.affairs.model.GraduationAudit
 import com.chow.pomegranate.service.academic.affairs.model.GraduationAuditItem
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.ui.component.EmptyContent
+import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.view_audit_report
 import com.conamobile.pdfkmp.viewer.PdfSource
 import com.conamobile.pdfkmp.viewer.PdfViewer
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -64,44 +53,69 @@ internal data class GraduationReportRoute(val url: String, val owner: String) : 
 
 @Composable
 internal fun GraduationAuditScreen() {
-    val academic = koinInject<AcademicAffairs>()
-    val backStack = LocalBackStack.current
     val owner by koinInject<SessionManager>().userId.collectAsState()
-    var primary by rememberSaveable { mutableStateOf(true) }
-    var refresh by remember { mutableIntStateOf(0) }
+    val labels = listOf(stringResource(Res.string.major), stringResource(Res.string.minor))
+    val pager = rememberPagerState { labels.size }
+    val scope = rememberCoroutineScope()
+    val refresh = remember(owner) { mutableStateListOf(0, 0) }
     AcademicQueryScaffold(
         title = stringResource(Res.string.graduation_audit),
-        actions = { AcademicRefreshAction { refresh++ } },
+        actions = { AcademicRefreshAction { refresh[pager.currentPage]++ } },
         filters = {
-            StudyTabs(
-                listOf(stringResource(Res.string.major), stringResource(Res.string.minor)),
-                selected = if (primary) 0 else 1
-            ) { primary = it == 0 }
-        }) {
-        AcademicQueryContent(
-            primary,
-            refreshToken = refresh,
-            onRefresh = { refresh++ },
-            snapshot = AcademicQuerySnapshot("graduation_audit:$primary", GraduationAudit.serializer()),
-            load = { academic.academic.getGraduationAudit(primary) },
-        ) { audit ->
-            if (audit.items.isEmpty()) {
-                EmptyContent(
-                    message = if (primary) stringResource(Res.string.no_major_graduation_audits) else stringResource(
-                        Res.string.no_minor_graduation_audits
-                    )
-                )
-            } else {
-                LazyColumn(
-                    Modifier.widthIn(max = 760.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(audit.items) { item ->
-                        val report = owner?.takeIf { item.reportUrlString.isNotBlank() }
-                            ?.let { GraduationReportRoute(item.reportUrlString, it) }
-                        GraduationAuditCard(item, report?.let { route -> { backStack.add(route) } })
-                    }
+            StudyTabs(labels, pager.currentPage) { index ->
+                scope.launch { pager.animateScrollToPage(index) }
+            }
+        },
+    ) {
+        // 保留已访问的两页，避免来回切换时重复请求。预排版和未完成的滑动不触发另一页查询。
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            var visited by remember(owner) { mutableStateOf(false) }
+            LaunchedEffect(owner, pager.settledPage) {
+                if (page == pager.settledPage) visited = true
+            }
+            if (visited) {
+                GraduationAuditPage(page == 0, refresh[page], { refresh[page]++ }, owner)
+            } else LoadingContent()
+        }
+    }
+}
+
+internal fun graduationAuditSnapshot(primary: Boolean) =
+    AcademicQuerySnapshot("graduation_audit:$primary", GraduationAudit.serializer())
+
+@Composable
+private fun GraduationAuditPage(primary: Boolean, refresh: Int, onRefresh: () -> Unit, owner: String?) {
+    val academic = koinInject<AcademicAffairs>()
+    val backStack = LocalBackStack.current
+    AcademicQueryContent(
+        primary,
+        refreshToken = refresh,
+        onRefresh = onRefresh,
+        snapshot = graduationAuditSnapshot(primary),
+        load = { academic.academic.getGraduationAudit(primary) },
+    ) { audit ->
+        if (audit.items.isEmpty()) {
+            EmptyContent(message = stringResource(
+                if (primary) Res.string.no_major_graduation_audits else Res.string.no_minor_graduation_audits
+            ))
+        } else {
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Adaptive(340.dp * scale),
+                modifier = Modifier.widthIn(max = if (audit.items.size == 1) 680.dp else 1100.dp).fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
+                verticalItemSpacing = 12.dp,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(audit.items) { item ->
+                    val route = owner?.takeIf { item.reportUrlString.isNotBlank() }
+                        ?.let { GraduationReportRoute(item.reportUrlString, it) }
+                    GraduationAuditCard(item, route?.let { report -> { backStack.add(report) } })
                 }
             }
         }
@@ -110,64 +124,82 @@ internal fun GraduationAuditScreen() {
 
 @Composable
 private fun GraduationAuditCard(item: GraduationAuditItem, openReport: (() -> Unit)?) {
-    val metrics = buildList {
-        item.degreeGpa?.let { add(stringResource(Res.string.degree_gpa) to it.toString()) }
-        if (item.completionRate.isNotBlank()) add(stringResource(Res.string.completion_credit_ratio) to item.completionRate)
-        if (item.enrollmentRate.isNotBlank()) add(stringResource(Res.string.registration_credit_ratio) to item.enrollmentRate)
-    }
-    AcademicQueryCard(item.batchName.ifBlank { stringResource(Res.string.graduation_audit) }) {
-        val subtitle =
-            listOf(item.year, item.category, item.enrollmentMethod).filter(String::isNotBlank)
-                .joinToString(" · ")
-        if (subtitle.isNotBlank()) Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (metrics.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                metrics.forEach { (label, value) ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val title = item.batchName.ifBlank { stringResource(Res.string.graduation_audit) }
+    val subtitle = listOf(item.year, item.category, item.enrollmentMethod)
+        .filter { it.isNotBlank() && it !in title }.distinct().joinToString(" · ")
+    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, Modifier.semantics { heading() }, style = type.titleMedium)
+                if (subtitle.isNotEmpty()) Text(subtitle, style = type.bodySmall, color = colors.onSurfaceVariant)
+            }
+            AuditMetrics(item)
+            val note = item.note?.takeIf(String::isNotBlank)
+            if (note != null || openReport != null) {
+                val stackedFooter = LocalDensity.current.fontScale > 1.15f || (note?.length ?: 0) > 22
+                Column {
+                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = .6f))
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(
-                            Modifier.widthIn(min = 92.dp).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                value,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (note != null) Text(
+                            note, (if (stackedFooter) Modifier.fillMaxWidth() else Modifier.weight(1f)).padding(vertical = 6.dp),
+                            style = type.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                        if (openReport != null) TextButton(onClick = openReport) {
+                            Icon(Icons.Rounded.Description, null, Modifier.size(16.dp))
+                            Text(stringResource(Res.string.view_audit_report), Modifier.padding(start = 6.dp))
                         }
                     }
                 }
             }
         }
-        item.note?.takeIf(String::isNotBlank)?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (openReport != null) {
-            FilledTonalButton(onClick = openReport, modifier = Modifier.align(Alignment.End)) {
-                Icon(Icons.Rounded.Description, null, Modifier.size(18.dp))
-                Text(
-                    stringResource(Res.string.view_audit_report),
-                    Modifier.padding(start = ButtonDefaults.IconSpacing)
-                )
+    }
+}
+
+@Composable
+private fun AuditMetrics(item: GraduationAuditItem) {
+    val metrics = buildList {
+        item.degreeGpa?.let { add(stringResource(Res.string.degree_gpa) to it.toString()) }
+        if (item.completionRate.isNotBlank()) add(stringResource(Res.string.completion_credit_ratio) to item.completionRate)
+        if (item.enrollmentRate.isNotBlank()) add(stringResource(Res.string.registration_credit_ratio) to item.enrollmentRate)
+    }
+    if (metrics.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val inline = metrics.size > 1 && maxWidth >= 90.dp * metrics.size * scale &&
+            metrics.all { (label, value) -> label.length <= 12 && value.length <= 7 }
+        if (inline) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                metrics.forEachIndexed { index, (label, value) ->
+                    if (index > 0) VerticalDivider(Modifier.height(32.dp), color = colors.outlineVariant)
+                    Column(
+                        Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(value, style = type.titleLarge, color = colors.primary)
+                        Text(label, style = type.labelMedium, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                metrics.forEach { (label, value) ->
+                    FlowRow(
+                        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, Modifier.weight(1f), style = type.bodyMedium, color = colors.onSurfaceVariant)
+                        Text(value, style = type.titleMedium, color = colors.primary)
+                    }
+                }
             }
         }
     }
