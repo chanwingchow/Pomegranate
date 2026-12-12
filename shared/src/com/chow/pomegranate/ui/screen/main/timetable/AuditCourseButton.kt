@@ -1,7 +1,13 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.audit_course_add
@@ -50,22 +56,18 @@ internal fun AuditCourseButton(
     semester: Semester,
     course: TimetableCourse,
     added: Boolean,
-    customization: TimetableCourseCustomization? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
     if (added) {
         val stack = LocalBackStack.current
-        TextButton(
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            onClick = {
-                if (stack.lastOrNull() !is AuditCourseRemoveRoute) {
-                    stack.add(
-                        AuditCourseRemoveRoute(
-                            account.userId, account.isDemo, semester, course.copy(isAudited = true),
-                            customization?.name, customization?.classroom,
-                        )
-                    )
-                }
-            },
+        FilledTonalButton(
+            contentPadding = padding,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = colors.errorContainer,
+                contentColor = colors.onErrorContainer,
+            ),
+            onClick = { stack.confirmAuditRemoval(account, semester, course) },
         ) { Text(stringResource(Res.string.audit_course_remove)) }
         return
     }
@@ -77,7 +79,12 @@ internal fun AuditCourseButton(
     val failure = stringResource(Res.string.audit_course_update_failed)
     val alreadyEnrolled = stringResource(Res.string.audit_course_already_enrolled)
     var busy by remember(account, semester, course) { mutableStateOf(false) }
-    TextButton(
+    FilledTonalButton(
+        contentPadding = padding,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ),
         enabled = !busy,
         onClick = {
             busy = true
@@ -96,6 +103,39 @@ internal fun AuditCourseButton(
             }
         },
     ) { Text(stringResource(Res.string.audit_course_add)) }
+}
+
+@Composable
+internal fun RemoveAuditIconButton(
+    account: LocalAccount,
+    semester: Semester,
+    course: TimetableCourse,
+    customization: TimetableCourseCustomization?,
+) {
+    val stack = LocalBackStack.current
+    val colors = MaterialTheme.colorScheme
+    FilledTonalIconButton(
+        onClick = { stack.confirmAuditRemoval(account, semester, course, customization) },
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = colors.errorContainer, contentColor = colors.onErrorContainer,
+        ),
+    ) {
+        Icon(Icons.Outlined.Delete, stringResource(Res.string.audit_course_remove), Modifier.size(18.dp))
+    }
+}
+
+private fun MutableList<NavKey>.confirmAuditRemoval(
+    account: LocalAccount,
+    semester: Semester,
+    course: TimetableCourse,
+    customization: TimetableCourseCustomization? = null,
+) {
+    if (lastOrNull() !is AuditCourseRemoveRoute) add(
+        AuditCourseRemoveRoute(
+            account.userId, account.isDemo, semester, course.copy(isAudited = true),
+            customization?.name, customization?.classroom,
+        )
+    )
 }
 
 @Composable

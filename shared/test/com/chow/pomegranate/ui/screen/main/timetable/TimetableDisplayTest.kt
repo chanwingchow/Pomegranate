@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
+import com.chow.pomegranate.repository.lesson
 import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableParser
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
@@ -9,10 +10,63 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** 课表展示模型测试。 */
 class TimetableDisplayTest {
+    @Test
+    fun parsedThreeAndFourPeriodMeetingsEachOccupyOneContinuousBlock() = runTest {
+        fun cell(sections: String) =
+            """<td><div class="kbcontent">实验课<br><font title="周次(节次)">1-16周</font>[$sections]节</div></td>"""
+        val html = """<table id="kbtable"><tr>
+            ${cell("1,2,3")}${cell("01-04")}${cell("1，2，3，4")}${cell("1,3")}${"<td></td>".repeat(3)}
+            </tr></table>"""
+        val table = TimetableParser.parse(html, "student", Semester(2026, Semester.Term.First))
+        val display = TimetableDisplay.of(table.courses)
+        fun ranges(day: DayOfWeek) = display.blocksFor(day, 1).map { it.first..it.last }
+        assertEquals(listOf(1..3), ranges(DayOfWeek.MONDAY))
+        assertEquals(listOf(1..4), ranges(DayOfWeek.TUESDAY))
+        assertEquals(listOf(1..4), ranges(DayOfWeek.WEDNESDAY))
+        assertEquals(listOf(1..1, 3..3), ranges(DayOfWeek.THURSDAY))
+        assertEquals("08:00–10:45", table.courses.first().lesson("student").meetingTime(Campus.Canton).clock)
+    }
+
+    @Test
+    fun halfRowsOnlyGroupMeetingsThatActuallyShareAPeriod() {
+        val day = DayOfWeek.MONDAY
+        val first = course("实验课", day, setOf(1, 2, 3))
+        val second = course("单节课", day, setOf(4))
+        val audit = course("旁听", day, setOf(3)).copy(isAudited = true)
+        val display = TimetableDisplay.of(listOf(first, second, audit))
+        assertEquals(
+            listOf(
+                TimetableBlock(1, 2, listOf(first)),
+                TimetableBlock(3, 3, listOf(first, audit)),
+                TimetableBlock(4, 4, listOf(second)),
+            ),
+            display.blocksFor(day, 1),
+        )
+        val contiguous = TimetableDisplay.of(listOf(first, second))
+        assertEquals(
+            listOf(TimetableBlock(1, 3, listOf(first)), TimetableBlock(4, 4, listOf(second))),
+            contiguous.blocksFor(day, 1),
+        )
+    }
+
+    @Test
+    fun overlappingCoursesShareTimeOnlyWhenDayPeriodsAndCampusHoursAgree() {
+        val enrolled = course("数据库原理", DayOfWeek.WEDNESDAY, setOf(1, 2), "1-18周").lesson("student")
+        val audited = enrolled.copy(name = "中国传统文化", weeks = "1-16周", isAudited = true, classroom = "广州校区 206")
+        val time = enrolled.meetingTime(Campus.Canton)
+        assertEquals(time, audited.meetingTime(Campus.Canton))
+        assertNotEquals(time, audited.copy(day = 1).meetingTime(Campus.Canton))
+        assertNotEquals(time, audited.copy(sections = listOf(2)).meetingTime(Campus.Canton))
+        val otherCampus = audited.copy(classroom = "佛山校区 206").meetingTime(Campus.Canton)
+        assertNotEquals(time, otherCampus)
+        assertEquals("08:30–10:00", otherCampus.clock)
+    }
+
     @Test
     fun increasingTheWeekMovesDatesForwardAcrossMonthBoundaries() {
         val today = LocalDate(2026, 11, 29)

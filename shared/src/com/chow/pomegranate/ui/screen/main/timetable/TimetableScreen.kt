@@ -8,11 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -46,7 +47,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -886,19 +886,6 @@ private fun TimetableDateChip(
     }
 }
 
-/** 节次栏保持可读宽度，其余空间由七天等分；不随屏幕变窄而裁掉 11–12。 */
-private data class TimetableCells(val periodGutter: Dp) : GridCells {
-    override fun Density.calculateCrossAxisCellSizes(
-        availableSize: Int,
-        spacing: Int
-    ): List<Int> {
-        val usable = (availableSize - spacing * 7).coerceAtLeast(0)
-        val gutter = periodGutter.roundToPx().coerceAtMost(usable)
-        val remaining = usable - gutter
-        return listOf(gutter) + List(7) { remaining / 7 + if (it < remaining % 7) 1 else 0 }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TimetableWeek(
@@ -917,7 +904,7 @@ private fun TimetableWeek(
     campus: Campus,
     onClick: (List<TimetableCourse>, Int, Int) -> Unit
 ) {
-    val grid = rememberLazyGridState()
+    val blocks = remember(display, week) { DayOfWeek.entries.map { display.blocksFor(it, week) } }
     val showSeparatePeriods = campus == Campus.Canton
     val rowTimes = remember(campus) { sectionTimeRanges(campus).chunked(2) }
     val typography = MaterialTheme.typography
@@ -931,25 +918,27 @@ private fun TimetableWeek(
     val selection =
         (LocalBackStack.current.lastOrNull() as? TimetableCourseRoute)?.lessons.orEmpty()
             .map { it.key }.toSet()
-    LazyVerticalGrid(
-        TimetableCells(periodGutter),
+    // 一行两节。跨行连堂只画一张卡，分隔线从卡片下方穿过。
+    val rowGap = 8.dp
+    val stride = rowHeight + rowGap
+    val totalHeight = stride * TIMETABLE_ROW_COUNT - rowGap
+    val half = (rowHeight - 2.dp) / 2
+    Row(
         Modifier.fillMaxSize().floatingToolbarVerticalNestedScroll(
             toolbarExpanded,
             onExpand = { onToolbarExpandedChange(true) },
-            onCollapse = { onToolbarExpandedChange(false) }),
-        state = grid,
-        contentPadding = PaddingValues(top = 6.dp, bottom = bottom + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(columnSpacing)
+            onCollapse = { onToolbarExpandedChange(false) },
+        ).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = bottom + 16.dp)
+            .height(totalHeight).drawBehind {
+                for (row in 1 until TIMETABLE_ROW_COUNT) {
+                    val y = (stride * row - rowGap / 2).toPx()
+                    drawLine(timelineColor.copy(alpha = .45f), Offset(0f, y), Offset(size.width, y), .5.dp.toPx())
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(columnSpacing),
     ) {
-        repeat(TIMETABLE_ROW_COUNT) { row ->
-            if (row > 0) item(key = "divider:$row", span = { GridItemSpan(maxLineSpan) }) {
-                HorizontalDivider(
-                    thickness = .5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f)
-                )
-            }
-            item(key = "time:$row") {
+        Column(Modifier.width(periodGutter), verticalArrangement = Arrangement.spacedBy(rowGap)) {
+            repeat(TIMETABLE_ROW_COUNT) { row ->
                 val times = rowTimes[row]
                 val displayedTimes = if (showSeparatePeriods) times else listOf(times.first().first to times.last().second)
                 Column(
@@ -986,25 +975,27 @@ private fun TimetableWeek(
                     }
                 }
             }
-            items(7, key = { "slot:$row:$it" }) { day ->
-                val courses =
-                    display.coursesAt(row, DayOfWeek.entries[day]).sortedBy { !it.isInWeek(week) }
-                if (courses.isEmpty()) Spacer(Modifier.height(rowHeight))
-                else {
-                    val first = courses.first()
+        }
+        blocks.forEachIndexed { day, slots ->
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                slots.forEach { slot ->
+                    val startRow = (slot.first - 1) / 2
+                    val endRow = (slot.last - 1) / 2
+                    val top = stride * startRow + if (slot.first % 2 == 0) half + 2.dp else 0.dp
+                    val end = stride * endRow + if (slot.last % 2 == 0) rowHeight else half
+                    val first = slot.courses.first()
                     val key = first.lesson(timetable.ownerKey()).key
                     CourseCell(
                         first,
-                        first.name,
-                        first.classroom,
-                        courses.size,
-                        rowHeight,
+                        slot.courses.size,
+                        Modifier.fillMaxWidth().offset(y = top).height(end - top),
+                        slot.first == slot.last,
                         wide,
-                        (LocalTimetableDetailPane.current && key in selection),
+                        LocalTimetableDetailPane.current && key in selection,
                         !first.isInWeek(week),
                         customizations[key],
                         courseColors[first.name],
-                    ) { onClick(courses, row, day) }
+                    ) { onClick(slot.courses, startRow, day) }
                 }
             }
         }
@@ -1014,10 +1005,9 @@ private fun TimetableWeek(
 @Composable
 private fun CourseCell(
     course: TimetableCourse,
-    name: String,
-    classroom: String?,
     count: Int,
-    height: Dp,
+    modifier: Modifier,
+    singlePeriod: Boolean,
     wide: Boolean,
     selected: Boolean,
     otherWeek: Boolean,
@@ -1026,15 +1016,16 @@ private fun CourseCell(
     onClick: () -> Unit
 ) {
     TimetableCourseCard(
-        name,
-        classroom,
-        Modifier.fillMaxWidth().height(height),
+        course.name,
+        course.classroom,
+        modifier,
         teacher = course.teacher,
         colorKey = course.name,
         wide = wide,
         selected = selected,
         otherWeek = otherWeek,
         count = count,
+        compactMetadata = singlePeriod,
         compactWeek = !wide,
         nameOverride = customization?.name,
         classroomOverride = customization?.classroom,

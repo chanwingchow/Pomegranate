@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,7 +23,6 @@ import com.chow.pomegranate.class_group
 import com.chow.pomegranate.classroom
 import com.chow.pomegranate.classroom_example
 import com.chow.pomegranate.collapse_course_details
-import com.chow.pomegranate.course_details
 import com.chow.pomegranate.course_edits_local
 import com.chow.pomegranate.course_info_saved
 import com.chow.pomegranate.course_name
@@ -39,9 +37,9 @@ import com.chow.pomegranate.displayed_as
 import com.chow.pomegranate.edit_course_information
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.i18n.text
-import com.chow.pomegranate.instructor
 import com.chow.pomegranate.no_notes
 import com.chow.pomegranate.not_set
+import com.chow.pomegranate.original_field_value
 import com.chow.pomegranate.original_name
 import com.chow.pomegranate.overlapping_courses
 import com.chow.pomegranate.please_retry
@@ -51,13 +49,16 @@ import com.chow.pomegranate.save
 import com.chow.pomegranate.save_failed_reason
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
-import com.chow.pomegranate.time
 import com.chow.pomegranate.timetable_notes
 import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
+import com.chow.pomegranate.ui.screen.campusmap.CampusMapLocationText
 import com.chow.pomegranate.ui.screen.campusmap.campusInLocation
+import com.chow.pomegranate.ui.screen.feature.schoolPeriods
 import com.chow.pomegranate.week
 import com.chow.pomegranate.weekday_and_period
 import kotlinx.coroutines.CancellationException
@@ -134,10 +135,10 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
     val campusOrdinal by remember(preferences) { preferences.observe(com.chow.pomegranate.data.local.PreferenceKeys.CAMPUS) }.collectAsState(
         initial = null
     )
-    val campus = com.chow.pomegranate.service.foundation.Campus.entries.getOrNull(
+    val campus = Campus.entries.getOrNull(
         campusOrdinal?.toIntOrNull() ?: -1
     )
-        ?: com.chow.pomegranate.service.foundation.Campus.Canton
+        ?: Campus.Canton
     val owner = route.lessons.firstOrNull()?.owner
     val account = if (route.lessons.any { it.isAudited }) {
         val session = koinInject<SessionManager>()
@@ -149,213 +150,173 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
     }
         .collectAsState(initial = emptyMap())
     val pane = LocalTimetableDetailPane.current
-    val weekdays = stringArrayResource(Res.array.days_of_week_abbr)
-    Column(
-        Modifier.fillMaxSizeIf(pane).verticalScroll(rememberScrollState())
-            .then(
-                if (pane) Modifier.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.End
-                    )
-                ) else Modifier
-            )
-            .padding(horizontal = 24.dp).padding(top = if (pane) 16.dp else 0.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        if (pane) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(Res.string.course_details),
+    val lessons = remember(current, route.lessons) {
+        val live = current?.takeIf { it.ownerKey() == owner }?.courses.orEmpty()
+            .map { it.lesson(owner.orEmpty()) }.associateBy { it.key }
+        route.lessons.map { live[it.key] ?: it }
+    }
+    val times = remember(lessons, campus) { lessons.map { it.meetingTime(campus) } }
+    val sharedTime = times.distinct().singleOrNull()
+    val header = sharedTime?.label() ?: if (lessons.isEmpty()) route.detail.title
+        else stringResource(Res.string.overlapping_courses, lessons.size)
+    val modifier = if (pane) Modifier.fillMaxSize().windowInsetsPadding(
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom)
+    ) else Modifier.fillMaxWidth()
+    Column(modifier.padding(horizontal = 16.dp).padding(top = if (pane) 12.dp else 0.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowRow(
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            IconButton(
-                onClick = { backStack.removeLastOrNull() },
-                modifier = Modifier.size(32.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Outlined.Close,
-                    stringResource(Res.string.collapse_course_details),
-                    Modifier.size(20.dp)
-                )
-            }
-        }
-        if (route.lessons.size != 1) {
-            val title = if (route.lessons.isEmpty()) route.detail.title else stringResource(
-                Res.string.overlapping_courses,
-                route.lessons.size
-            )
-            Text(title, style = MaterialTheme.typography.titleLarge)
-        }
-        if (route.lessons.isEmpty()) {
-            route.detail.sections.forEach { StudySectionContent(it) }
-        }
-        route.lessons.forEach { snapshot ->
-            val lesson = current?.takeIf { it.ownerKey() == snapshot.owner }?.courses
-                ?.map { it.lesson(snapshot.owner) }?.firstOrNull { it.key == snapshot.key }
-                ?: snapshot
-            val customization = customizations[lesson.key]
-            val original = TimetableCourse(
-                lesson.name,
-                lesson.teacher,
-                lesson.weeks,
-                lesson.classroom,
-                DayOfWeek.entries[lesson.day],
-                lesson.sections.toSet(),
-                lesson.clazz,
-                lesson.isAudited,
-            )
-            if (!original.isInWeek(route.week)) Text(
-                stringResource(Res.string.course_outside_selected_week),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    courseNameText(lesson.name, customization?.name),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                IconButton(onClick = {
-                    backStack.add(
-                        TimetableEditRoute(
-                            lesson,
-                            customization
-                        )
-                    )
-                }) { Icon(Icons.Outlined.Edit, stringResource(Res.string.edit_course_information)) }
-            }
-            if (courseNameText(lesson.name, customization?.name) != lesson.name) Text(
-                stringResource(Res.string.original_name, lesson.name),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (lesson.isAudited || lesson.isFromSelection) Text(
-                stringResource(if (lesson.isFromSelection) Res.string.selection_generated else Res.string.audit_course),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                stringResource(
-                    Res.string.weekday_and_period,
-                    weekdays[lesson.day],
-                    lesson.sections.joinToString("、")
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val lessonCampus = if (lesson.isAudited) lesson.classroom?.let(::campusInLocation) ?: campus else campus
-                val time = timetableTimeFor(lesson.sections, lessonCampus)
-                if (time != null) DetailRow(
-                    StudyField(stringResource(Res.string.time), time),
-                    Icons.Outlined.Schedule
-                )
-                DetailRow(
-                    StudyField(
-                        stringResource(Res.string.classroom),
-                        (customization?.classroom
-                            ?: lesson.classroom.orEmpty()).ifBlank { stringResource(Res.string.not_set) },
-                        originalValue = lesson.classroom.orEmpty()
-                            .ifBlank { stringResource(Res.string.not_set) },
-                        applyReplacements = customization?.classroom == null,
-                        classroomLocation = true,
-                    ), Icons.Outlined.LocationOn
-                )
-                lesson.teacher?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(
-                        StudyField(
-                            stringResource(Res.string.instructor),
-                            it,
-                            teacherQuery = it
-                        ), Icons.Outlined.PersonOutline
-                    )
+                Text(header, style = MaterialTheme.typography.titleMedium)
+                sharedTime?.clock?.let { clock ->
+                    Text(clock, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DetailRow(
-                    StudyField(stringResource(Res.string.week), lesson.weeks),
-                    Icons.Outlined.DateRange
-                )
-                lesson.clazz?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(
-                        StudyField(stringResource(Res.string.class_group), it),
-                        Icons.Outlined.Groups
+            }
+            if (pane) IconButton(onClick = { if (backStack.lastOrNull() == route) backStack.removeLastOrNull() }) {
+                Icon(Icons.Outlined.Close, stringResource(Res.string.collapse_course_details), Modifier.size(20.dp))
+            }
+        }
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (lessons.isEmpty()) route.detail.sections.forEach { StudySectionContent(it) }
+            lessons.forEachIndexed { index, lesson ->
+                key(lesson.key) {
+                    PersonalLessonCard(
+                        lesson, customizations[lesson.key], route.week, route.semester, account,
+                        time = if (sharedTime == null) times[index] else null,
                     )
                 }
             }
-            customization?.note?.takeIf { it.isNotBlank() }?.let { note ->
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.Notes,
-                                null,
-                                Modifier.size(20.dp)
-                            ); Text(
-                            stringResource(Res.string.course_notes),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        }
-                        SelectionContainer {
-                            Text(
-                                note,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                    }
-                }
-            }
-            if (lesson.isAudited && account != null && route.semester != null) {
-                AuditCourseButton(account, route.semester, original, added = true, customization = customization)
-            }
-            if (route.lessons.size > 1) HorizontalDivider()
         }
-        if (pane) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
-private fun Modifier.fillMaxSizeIf(pane: Boolean): Modifier =
-    if (pane) fillMaxSize() else fillMaxWidth()
+// 同一格可能包含不同节次，校区不同也会导致实际钟点不同。
+internal data class LessonTime(val day: Int, val sections: Set<Int>, val clock: String?)
+
+internal fun TimetableLesson.meetingTime(campus: Campus): LessonTime {
+    val location = if (isAudited) classroom?.let(::campusInLocation) ?: campus else campus
+    return LessonTime(day, sections.toSet(), timetableTimeFor(sections, location))
+}
 
 @Composable
-private fun DetailRow(field: StudyField, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    if (largeText) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(icon, null, Modifier.size(20.dp)); Text(
-            field.label,
-            style = MaterialTheme.typography.labelLarge
-        )
+private fun LessonTime.label(): String = stringResource(
+    Res.string.weekday_and_period, stringArrayResource(Res.array.days_of_week_abbr)[day], sections.schoolPeriods(),
+)
+
+@Composable
+private fun PersonalLessonCard(
+    lesson: TimetableLesson,
+    customization: TimetableCourseCustomization?,
+    week: Int,
+    semester: Semester?,
+    account: LocalAccount?,
+    time: LessonTime?,
+) {
+    val stack = LocalBackStack.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val name = courseNameText(lesson.name, customization?.name)
+    val original = TimetableCourse(
+        lesson.name, lesson.teacher, lesson.weeks, lesson.classroom, DayOfWeek.entries[lesson.day],
+        lesson.sections.toSet(), lesson.clazz, lesson.isAudited, lesson.isFromSelection,
+    )
+    Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp, end = 4.dp)) {
+                FlowRow(
+                    Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(name, style = type.titleMedium)
+                    if (lesson.isAudited || lesson.isFromSelection) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = if (lesson.isAudited) colors.tertiaryContainer else colors.primaryContainer,
+                            contentColor = if (lesson.isAudited) colors.onTertiaryContainer else colors.onPrimaryContainer,
+                        ) {
+                            Text(
+                                stringResource(if (lesson.isAudited) Res.string.audit_course else Res.string.selection_generated),
+                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp), style = type.labelSmall,
+                            )
+                        }
+                    }
+                    if (!original.isInWeek(week)) Text(
+                        stringResource(Res.string.course_outside_selected_week),
+                        style = type.labelMedium, color = colors.onSurfaceVariant,
+                    )
+                }
+                if (lesson.isAudited && account != null && semester != null) {
+                    RemoveAuditIconButton(account, semester, original, customization)
+                }
+                IconButton(onClick = { stack.add(TimetableEditRoute(lesson, customization)) }) {
+                    Icon(Icons.Outlined.Edit, stringResource(Res.string.edit_course_information), Modifier.size(18.dp))
+                }
+            }
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (name != lesson.name) Text(
+                    stringResource(Res.string.original_name, lesson.name), style = type.bodySmall, color = colors.onSurfaceVariant,
+                )
+                if (time != null) Text(
+                    listOfNotNull(time.label(), time.clock).joinToString("  ·  "),
+                    style = type.titleSmall,
+                )
+                LessonLocation(lesson, customization)
+                if (!lesson.teacher.isNullOrBlank() || lesson.weeks.isNotBlank()) FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    lesson.teacher?.takeIf(String::isNotBlank)?.let { StudyTeacherLinks(it, style = type.bodyMedium) }
+                    if (lesson.weeks.isNotBlank()) LessonInfo(Icons.Outlined.DateRange, stringResource(Res.string.week), lesson.weeks)
+                }
+                lesson.clazz?.takeIf(String::isNotBlank)?.let {
+                    LessonInfo(Icons.Outlined.Groups, stringResource(Res.string.class_group), it)
+                }
+                customization?.note?.takeIf(String::isNotBlank)?.let { note ->
+                    HorizontalDivider(color = colors.outlineVariant)
+                    LessonInfo(Icons.AutoMirrored.Outlined.Notes, stringResource(Res.string.course_notes), note)
+                }
+            }
         }
-        StudyFieldValue(field, Modifier.padding(start = 28.dp))
-    } else Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = if (field.isClassroomLocation) Alignment.Top else Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            field.label,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        StudyFieldValue(field, Modifier.weight(2.4f))
+    }
+}
+
+@Composable
+private fun LessonLocation(lesson: TimetableLesson, customization: TimetableCourseCustomization?) {
+    val unset = stringResource(Res.string.not_set)
+    val original = lesson.classroom.orEmpty().ifBlank { unset }
+    val display = classroomText(original, customization?.classroom).ifBlank { unset }
+    SelectionContainer {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            CampusMapLocationText(display, customization?.classroom ?: original, style = MaterialTheme.typography.bodyMedium)
+            if (display != original) Text(
+                stringResource(Res.string.original_field_value, stringResource(Res.string.classroom), original),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LessonInfo(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, label, Modifier.size(16.dp), tint = color)
+        SelectionContainer { Text(value, style = MaterialTheme.typography.bodySmall, color = color) }
     }
 }
 

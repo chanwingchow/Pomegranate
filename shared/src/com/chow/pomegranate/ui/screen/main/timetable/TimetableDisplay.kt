@@ -13,6 +13,9 @@ internal const val TIMETABLE_MAX_WEEK = com.chow.pomegranate.repository.MAX_ACAD
 /** 每行包含的节数。 */
 private const val SECTIONS_PER_ROW = 2
 
+/** 起止节次均从 1 开始，包含最后一节。 */
+internal data class TimetableBlock(val first: Int, val last: Int, val courses: List<TimetableCourse>)
+
 /**
  * 课表展示模型。
  *
@@ -28,6 +31,27 @@ class TimetableDisplay(
         row: Int,
         dayOfWeek: DayOfWeek,
     ): List<TimetableCourse> = courses[row]?.get(dayOfWeek).orEmpty()
+
+    /** 只合并课程完全相同的连续节次，避免半格课和另一半的课被当成冲突。 */
+    internal fun blocksFor(day: DayOfWeek, week: Int): List<TimetableBlock> {
+        val blocks = mutableListOf<TimetableBlock>()
+        for (row in 0 until TIMETABLE_ROW_COUNT) {
+            val items = coursesAt(row, day).sortedBy { !it.isInWeek(week) }
+            if (items.isEmpty()) continue
+            for (period in 1..SECTIONS_PER_ROW) {
+                val section = row * SECTIONS_PER_ROW + period
+                val active = items.filter { section in it.sections }
+                if (active.isEmpty()) continue
+                val previous = blocks.lastOrNull()
+                if (previous != null && previous.last + 1 == section && previous.courses == active) {
+                    blocks[blocks.lastIndex] = previous.copy(last = section)
+                } else {
+                    blocks += TimetableBlock(section, section, active)
+                }
+            }
+        }
+        return blocks
+    }
 
     companion object {
         /**

@@ -2,6 +2,7 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.academic.affairs.model.parseSections
 import com.chow.pomegranate.service.foundation.Semester
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
@@ -119,7 +120,7 @@ internal object TimetableParser {
                     // 节次：[03-04]节
                     if (text.startsWith("[") && text.endsWith("]节")) {
                         val raw = text.substring(1, text.length - 2) // 去掉 '[' 和 "]节"
-                        sections = raw.split('-').mapNotNull { it.trim().toIntOrNull() }.toSet()
+                        sections = raw.parseSections()
                         continue
                     }
                     // 课程名：段内第一个非空、非节次的 TextNode

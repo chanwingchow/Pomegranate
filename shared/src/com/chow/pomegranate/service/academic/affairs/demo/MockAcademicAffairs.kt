@@ -97,6 +97,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             setOf(5, 6)
         ),
         TimetableCourse("大学体育", "王晨", "1-18周", "体育馆", DayOfWeek.FRIDAY, setOf(3, 4)),
+        TimetableCourse("交互设计实践", "程晓", "1-18周", "博学楼306", DayOfWeek.THURSDAY, setOf(1, 2, 3)),
+        TimetableCourse("数字媒体实验", "宋宁", "1-18周", "敏学楼312", DayOfWeek.SATURDAY, setOf(1, 2, 3, 4)),
     )
     private val extraSchoolCourses = listOf(
         TimetableCourse(

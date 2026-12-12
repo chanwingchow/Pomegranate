@@ -51,12 +51,16 @@ private val meetingPattern = Regex(
     """(?:星期|周)([一二三四五六日天])\s*第?\s*[\[【]?\s*(${sectionPattern.pattern})\s*[\]】]?\s*节?""",
 )
 
-private fun String.parseSections(): Set<Int> {
+internal fun String.parseSections(): Set<Int> {
     val label = trim().removeSuffix("节").trim()
     if (!sectionPattern.matches(label)) return emptySet()
     val numbers = numberPattern.findAll(label).map { it.value.toInt() }.toList()
     if (numbers.any { it !in 1..12 } || numbers.zipWithNext().any { (a, b) -> a >= b }) return emptySet()
-    return (numbers.first()..numbers.last()).toSet()
+    // 逗号分隔的是明确列出的节次，只有区间才补全中间节次。
+    return label.split(',', '，', '、').flatMapTo(linkedSetOf()) { part ->
+        val values = numberPattern.findAll(part).map { it.value.toInt() }.toList()
+        if (values.size == 2) values.first()..values.last() else values
+    }
 }
 
 /** 以选课网格定位课次，已选明细补充周次和精确节次（单节、跨行连堂）。 */
