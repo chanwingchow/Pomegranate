@@ -616,6 +616,8 @@
     <string name="audit_course_add">加入我的课表</string>
     <string name="audit_course_already_enrolled">已在个人课表</string>
     <string name="audit_course_remove">移除蹭课</string>
+    <string name="audit_course_remove_hint">仅移出本机课表，不影响教务选课。</string>
+    <string name="confirm_remove">确认移除</string>
     <string name="audit_course_local_hint">选择要蹭的课次。安排只保存在本机课表里。</string>
     <string name="audit_course_added">已加入 %1$s 的个人课表</string>
     <string name="audit_course_removed">已从 %1$s 的个人课表移除</string>

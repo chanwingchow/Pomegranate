@@ -17,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -27,18 +26,14 @@ import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.all_instructors_shown
 import com.chow.pomegranate.all_semesters
-import com.chow.pomegranate.all_timetable_sessions
 import com.chow.pomegranate.class_group
 import com.chow.pomegranate.class_session_index
 import com.chow.pomegranate.classroom
-import com.chow.pomegranate.clear_timetable_filters
 import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.course_timetable
 import com.chow.pomegranate.details
 import com.chow.pomegranate.events
 import com.chow.pomegranate.extracurricular
-import com.chow.pomegranate.filter_university_timetable
-import com.chow.pomegranate.filtered_timetable_sessions
 import com.chow.pomegranate.i18n.AppLanguage
 import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.instructor
@@ -57,7 +52,6 @@ import com.chow.pomegranate.score
 import com.chow.pomegranate.search
 import com.chow.pomegranate.search_instructor_name
 import com.chow.pomegranate.search_teaching_plan
-import com.chow.pomegranate.search_timetable
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.teachers
@@ -209,7 +203,13 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
         if (route.detail.isSelectionCourse) CourseSelectionDetail(route)
         else AdaptiveStudyDetailScreen(route)
     }
-    entry<StudyDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) { StudyDetailScreen(it) }
+    entry<StudyDetailRoute>(metadata = { route ->
+        if (route.schoolTimetable != null) ListDetailSceneStrategy.detailPane() + BottomSheetSceneStrategy.adaptiveDetail()
+        else ListDetailSceneStrategy.detailPane()
+    }) { route ->
+        if (route.schoolTimetable != null) SchoolTimetableDetail(route, route.schoolTimetable)
+        else StudyDetailScreen(route)
+    }
     entry<FeatureDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
         StudyDetailScreen(
             StudyDetailRoute(
@@ -394,22 +394,35 @@ private fun StudyCatalogScreen(
                         scope.launch { pager.animateScrollToPage(i) }
                     }
                 }
-                if (showSearch) {
+                if (feature == AcademicFeature.CourseTimetable) {
+                    SchoolTimetableSearch(
+                        query = query,
+                        filters = schoolFilters,
+                        source = state.catalog?.schoolTimetable,
+                        onQuery = {
+                            query = it
+                            viewModel.setLocalQuery(it)
+                            gridStates[0]?.requestScrollToItem(0)
+                            if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
+                        },
+                        onClearFilters = {
+                            viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
+                            gridStates[0]?.requestScrollToItem(0)
+                            if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
+                        },
+                    )
+                } else if (showSearch) {
                     StudySearch(
                         if (isMyEventsPage) personalQuery else query, { newQuery ->
                             if (isMyEventsPage) personalQuery = newQuery else query = newQuery
                             if (secondClassroom) gridState?.requestScrollToItem(0)
-                            if (feature == AcademicFeature.CourseTimetable) {
-                                viewModel.setLocalQuery(newQuery)
-                                gridStates[0]?.requestScrollToItem(0)
-                            } else if (feature == AcademicFeature.AcademicPlan) {
+                            if (feature == AcademicFeature.AcademicPlan) {
                                 gridState?.requestScrollToItem(0)
                             }
                         }, when (feature) {
                             AcademicFeature.Extracurricular -> stringResource(Res.string.search)
                             AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
-                            AcademicFeature.AcademicPlan -> stringResource(Res.string.search_teaching_plan)
-                            else -> stringResource(Res.string.search_timetable)
+                            else -> stringResource(Res.string.search_teaching_plan)
                         },
                         Modifier.padding(
                             start = 16.dp,
@@ -418,70 +431,6 @@ private fun StudyCatalogScreen(
                             bottom = 8.dp
                         )
                     )
-                }
-                if (feature == AcademicFeature.CourseTimetable) state.catalog?.schoolTimetable?.let { source ->
-                    Surface(
-                        onClick = {
-                            backStack.add(
-                                SchoolTimetableFiltersRoute(
-                                    schoolFilters,
-                                    SchoolTimetableFilterOptions.from(source.courses)
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        Row(
-                            Modifier.padding(
-                                start = 16.dp,
-                                end = if (schoolFilters.isActive) 4.dp else 16.dp,
-                                top = 10.dp,
-                                bottom = 10.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Tune,
-                                stringResource(Res.string.filter_university_timetable)
-                            )
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    if (schoolFilters.isActive) stringResource(Res.string.filtered_timetable_sessions) else stringResource(
-                                        Res.string.all_timetable_sessions
-                                    ), style = MaterialTheme.typography.labelLarge
-                                )
-                                Text(
-                                    schoolFilters.copy(
-                                        classroom = classroomRules.format(
-                                            schoolFilters.classroom
-                                        )
-                                    ).summary(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (schoolFilters.isActive) IconButton(onClick = {
-                                viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
-                                gridStates[0]?.requestScrollToItem(0)
-                                if ((backStack.lastOrNull() as? StudyDetailRoute)?.id?.startsWith("timetable:") == true) backStack.removeLastOrNull()
-                            }) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    stringResource(Res.string.clear_timetable_filters)
-                                )
-                            }
-                            else Icon(Icons.Rounded.ExpandMore, null)
-                        }
-                    }
                 }
             },
         )
@@ -565,12 +514,18 @@ private fun StudyCatalogScreen(
                                         top = ToolbarContentSpacing,
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (feature == AcademicFeature.CourseTimetable) 8.dp else 10.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     itemsIndexed(
                                         records,
                                         key = { _, record -> record.id }) { index, record ->
+                                        if (schoolText != null) {
+                                            SchoolTimetableRow(record, schoolText.separator) {
+                                                backStack.openStudyDetail(record.detail)
+                                            }
+                                            return@itemsIndexed
+                                        }
                                         val categoryIcon = if (feature == AcademicFeature.Extracurricular) {
                                             record.secondClassroomCategoryIcon()
                                         } else null

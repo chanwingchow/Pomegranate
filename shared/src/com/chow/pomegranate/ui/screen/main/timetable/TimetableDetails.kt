@@ -318,13 +318,7 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                 }
             }
             if (lesson.isAudited && account != null && route.semester != null) {
-                AuditCourseButton(account, route.semester, original, added = true) {
-                    if (backStack.lastOrNull() == route) {
-                        val remaining = route.lessons - snapshot
-                        if (remaining.isEmpty()) backStack.removeLastOrNull()
-                        else backStack[backStack.lastIndex] = route.copy(lessons = remaining)
-                    }
-                }
+                AuditCourseButton(account, route.semester, original, added = true, customization = customization)
             }
             if (route.lessons.size > 1) HorizontalDivider()
         }

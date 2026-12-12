@@ -67,6 +67,8 @@ import com.chow.pomegranate.ui.screen.main.me.MeRoute
 import com.chow.pomegranate.ui.screen.main.me.MeScreen
 import com.chow.pomegranate.ui.screen.main.modules.ModulesRoute
 import com.chow.pomegranate.ui.screen.main.modules.ModulesScreen
+import com.chow.pomegranate.ui.screen.main.timetable.AuditCourseRemoveDialog
+import com.chow.pomegranate.ui.screen.main.timetable.AuditCourseRemoveRoute
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteDialog
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteRoute
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersRoute
@@ -121,6 +123,9 @@ fun EntryProviderScope<NavKey>.mainEntry(onBottomNavigationHeightChanged: (Int) 
     }
     entry<PersonalTimetableDeleteRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
         PersonalTimetableDeleteDialog(it)
+    }
+    entry<AuditCourseRemoveRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
+        AuditCourseRemoveDialog(it)
     }
     entry<TimetableWeekRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
         TimetableWeekSheet(

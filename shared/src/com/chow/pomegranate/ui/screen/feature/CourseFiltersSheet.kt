@@ -188,19 +188,23 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
 }
 
 @Composable
-private fun CourseFilterOptions(
+internal fun CourseFilterOptions(
     label: String,
     options: List<String>,
     selected: Int?,
     columns: Int,
     descriptions: List<String> = options,
     round: Boolean = false,
+    compact: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val type = MaterialTheme.typography
+    val height = if (compact) 32.dp else 40.dp
+    val optionStyle = if (compact) type.labelMedium else type.labelLarge
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(label, Modifier.weight(1f), style = if (compact) type.labelLarge else type.titleSmall)
             if (selected == null) Text(
                 stringResource(Res.string.no_filter),
                 style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
@@ -216,11 +220,11 @@ private fun CourseFilterOptions(
                             shape = if (round) CircleShape else MaterialTheme.shapes.medium,
                             color = if (active) colors.primary else colors.surfaceContainerHigh,
                             contentColor = if (active) colors.onPrimary else colors.onSurface,
-                            modifier = (if (round) Modifier.widthIn(max = 48.dp) else Modifier.fillMaxWidth())
+                            modifier = (if (round) Modifier.widthIn(max = if (compact) height else 48.dp) else Modifier.fillMaxWidth())
                                 .semantics { contentDescription = descriptions[index] },
                         ) {
-                            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-                                Text(options[index], style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                            Box(Modifier.fillMaxWidth().heightIn(min = height), contentAlignment = Alignment.Center) {
+                                Text(options[index], style = optionStyle, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -251,13 +255,19 @@ internal fun FilterChoice(
     onSelect: (Int) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
         Box {
-            FilledTonalButton(onClick = { expanded = true }) {
-                Text(value); Spacer(Modifier.width(8.dp)); Icon(Icons.Rounded.ExpandMore, null)
-            }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            AssistChip(
+                onClick = { expanded = true },
+                label = { Text(value, style = MaterialTheme.typography.labelMedium) },
+                trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(16.dp)) },
+            )
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 280.dp)) {
                 options.forEachIndexed { index, option ->
                     DropdownMenuItem(
                         text = { Text(option) },

@@ -428,10 +428,8 @@ fun StudySectionContent(section: StudySection) {
 }
 
 
-/** 接口只给姓名时保留候选列表，让用户辨别重名教师。 */
 @Composable
 internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
-    val backStack = LocalBackStack.current
     if (field.classroomSchedule) ClassroomDetailValue(
         field.value,
         modifier,
@@ -452,10 +450,21 @@ internal fun StudyFieldValue(field: StudyField, modifier: Modifier = Modifier) {
             }, style = MaterialTheme.typography.bodyLarge
         )
     }
-    else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        field.teacherQuery.split(Regex("[、,，;；/\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
+    else StudyTeacherLinks(field.teacherQuery, modifier)
+}
+
+/** 接口只给姓名时保留候选列表，让用户辨别重名教师。 */
+@Composable
+internal fun StudyTeacherLinks(
+    query: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+) {
+    val backStack = LocalBackStack.current
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        query.split(Regex("[、,，;；/\\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
             .distinct().forEach { name ->
-                StudyTextLink(name, Icons.Rounded.Search, onClick = { backStack.add(TeacherSearchRoute(name)) })
+                StudyTextLink(name, Icons.Rounded.Search, onClick = { backStack.add(TeacherSearchRoute(name)) }, style = style)
             }
     }
 }

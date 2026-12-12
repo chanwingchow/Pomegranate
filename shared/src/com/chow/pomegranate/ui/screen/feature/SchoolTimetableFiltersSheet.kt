@@ -8,20 +8,21 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.chow.pomegranate.Res
-import com.chow.pomegranate.any_period
 import com.chow.pomegranate.any_week
-import com.chow.pomegranate.any_weekday
 import com.chow.pomegranate.apply_filters
 import com.chow.pomegranate.choose_named_item
 import com.chow.pomegranate.class_group
 import com.chow.pomegranate.class_period
 import com.chow.pomegranate.classroom
 import com.chow.pomegranate.days_of_week
+import com.chow.pomegranate.days_of_week_abbr
 import com.chow.pomegranate.displayed_as
 import com.chow.pomegranate.enter_or_choose
 import com.chow.pomegranate.filter_timetable
@@ -61,85 +62,75 @@ internal fun SchoolTimetableFiltersSheet(route: SchoolTimetableFiltersRoute) {
     var sectionName by rememberSaveable { mutableStateOf(route.filters.section?.name) }
     var week by rememberSaveable { mutableStateOf(route.filters.week) }
     val weekdays = stringArrayResource(Res.array.days_of_week)
-    Column(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
-        Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text(
-                stringResource(Res.string.filter_timetable),
-                style = MaterialTheme.typography.titleLarge
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
+        val inset = if (maxWidth < 360.dp) 16.dp else 24.dp
+        val available = (maxWidth - inset * 2) / LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(horizontal = inset).padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChoice(
-                    stringResource(Res.string.weekday),
-                    weekday?.let { weekdays[it - 1] } ?: stringResource(Res.string.any_weekday),
-                    listOf(stringResource(Res.string.any_weekday)) + weekdays,
-                    onSelect = { weekday = it.takeIf { it > 0 } })
-                FilterChoice(
-                    stringResource(Res.string.periods),
-                    sectionName?.let {
-                        stringResource(
-                            Res.string.class_period,
-                            Section.valueOf(it)
-                        )
-                    } ?: stringResource(Res.string.any_period),
-                    listOf(stringResource(Res.string.any_period)) + Section.entries.map {
-                        stringResource(
-                            Res.string.class_period,
-                            it
-                        )
+                Text(stringResource(Res.string.filter_timetable), style = MaterialTheme.typography.titleLarge)
+                SchoolFilterText(Res.string.instructor, teacher, route.options.teachers) { teacher = it }
+                SchoolFilterText(Res.string.classroom, classroom, route.options.classrooms) { classroom = it }
+                SchoolFilterText(Res.string.class_group, clazz, route.options.classes) { clazz = it }
+                CourseFilterOptions(
+                    label = stringResource(Res.string.weekday),
+                    options = stringArrayResource(Res.array.days_of_week_abbr),
+                    descriptions = weekdays,
+                    selected = weekday?.minus(1),
+                    columns = if (available >= 304.dp) 7 else 4,
+                    round = true,
+                    compact = true,
+                ) { index -> weekday = (index + 1).takeUnless { it == weekday } }
+                CourseFilterOptions(
+                    label = stringResource(Res.string.periods),
+                    options = Section.entries.map { it.toString() },
+                    descriptions = Section.entries.map { stringResource(Res.string.class_period, it) },
+                    selected = sectionName?.let { Section.valueOf(it).ordinal },
+                    columns = when {
+                        available >= 288.dp -> 6
+                        available >= 160.dp -> 3
+                        else -> 2
                     },
-                    onSelect = { sectionName = Section.entries.getOrNull(it - 1)?.name })
+                    compact = true,
+                ) { index -> sectionName = Section.entries[index].name.takeUnless { it == sectionName } }
                 FilterChoice(
                     stringResource(Res.string.week),
-                    week?.let { stringResource(Res.string.week_number, it) }
-                        ?: stringResource(Res.string.any_week),
+                    week?.let { stringResource(Res.string.week_number, it) } ?: stringResource(Res.string.any_week),
                     listOf(stringResource(Res.string.any_week)) + (1..route.options.maxWeek).map {
-                        stringResource(
-                            Res.string.week_number,
-                            it
-                        )
+                        stringResource(Res.string.week_number, it)
                     },
-                    onSelect = { week = it.takeIf { it > 0 } })
-            }
-            SchoolFilterText(Res.string.instructor, teacher, route.options.teachers) {
-                teacher = it
-            }
-            SchoolFilterText(
-                Res.string.classroom,
-                classroom,
-                route.options.classrooms
-            ) { classroom = it }
-            SchoolFilterText(Res.string.class_group, clazz, route.options.classes) { clazz = it }
-            Spacer(Modifier.height(4.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            TextButton(onClick = {
-                teacher = ""; classroom = ""; clazz = ""; weekday = null; sectionName = null; week =
-                null
-            }) { Text(stringResource(Res.string.reset)) }
-            Button(onClick = {
-                results.sendResult(
-                    SchoolTimetableFilterResult(
-                        SchoolTimetableFilters(
-                            teacher, classroom, clazz, weekday,
-                            sectionName?.let(Section::valueOf), week
-                        ).normalized()
-                    )
+                    onSelect = { week = it.takeIf { it > 0 } },
                 )
-                backStack.removeLastOrNull()
-                // 旧详情包含未筛选的课次，应用后先回到列表，重新选择时只展示匹配课次。
-                val detail = backStack.lastOrNull() as? StudyDetailRoute
-                if (detail?.id?.startsWith("timetable:") == true) backStack.removeLastOrNull()
-            }, Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(onClick = {
+                    teacher = ""
+                    classroom = ""
+                    clazz = ""
+                    weekday = null
+                    sectionName = null
+                    week = null
+                }) { Text(stringResource(Res.string.reset)) }
+                Button(onClick = {
+                    val filters = SchoolTimetableFilters(
+                        teacher, classroom, clazz, weekday, sectionName?.let(Section::valueOf), week
+                    ).normalized()
+                    results.sendResult(SchoolTimetableFilterResult(filters))
+                    backStack.removeLastOrNull()
+                    // 旧详情包含筛选前的课次。
+                    if ((backStack.lastOrNull() as? StudyDetailRoute)?.schoolTimetable != null) {
+                        backStack.removeLastOrNull()
+                    }
+                }, Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
+            }
         }
     }
 }

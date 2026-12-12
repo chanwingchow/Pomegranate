@@ -573,6 +573,8 @@
     <string name="audit_course_add">Add to my timetable</string>
     <string name="audit_course_already_enrolled">Already in your timetable</string>
     <string name="audit_course_remove">Remove audited class</string>
+    <string name="audit_course_remove_hint">This only changes your timetable on this device. Your enrollment won’t change.</string>
+    <string name="confirm_remove">Remove</string>
     <string name="audit_course_local_hint">Choose a class to audit. It’s saved to your timetable on this device only.</string>
     <string name="audit_course_added">Added to your timetable for %1$s</string>
     <string name="audit_course_removed">Removed from your timetable for %1$s</string>

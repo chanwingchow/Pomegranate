@@ -58,8 +58,12 @@ class MockAcademicAffairsTest {
         advanceTimeBy(1)
         runCurrent()
         assertEquals(1_500L, currentTime)
-        assertEquals(8 * 20 + 3, request.await().courses.size)
-        assertTrue(request.await().courses.any { "毛泽东思想" in it.name })
+        val courses = request.await().courses
+        assertEquals(163, courses.size)
+        assertEquals(courses.size, courses.distinctBy { it.copy(clazz = null) }.size)
+        assertEquals(courses.size, courses.distinctBy { Triple(it.name, it.dayOfWeek, it.sections) }.size)
+        assertTrue(courses.map { it.name }.distinct().size >= 60)
+        assertTrue(courses.any { "毛泽东思想" in it.name })
     }
 
     @Test

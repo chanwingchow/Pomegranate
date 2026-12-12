@@ -573,6 +573,8 @@
     <string name="audit_course_add">加入我的課表</string>
     <string name="audit_course_already_enrolled">已在個人課表</string>
     <string name="audit_course_remove">移除旁聽課次</string>
+    <string name="audit_course_remove_hint">僅從本機課表移除，不影響教務選課。</string>
+    <string name="confirm_remove">確認移除</string>
     <string name="audit_course_local_hint">選擇要旁聽的課次。安排只儲存在此裝置的課表中。</string>
     <string name="audit_course_added">已加入 %1$s 的個人課表</string>
     <string name="audit_course_removed">已從 %1$s 的個人課表移除</string>

@@ -106,7 +106,7 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             "电影赏析", "李若溪", "1-18周", "乐学楼503", DayOfWeek.WEDNESDAY, setOf(5, 6), "通识演示 2 班",
         ),
         TimetableCourse(
-            "大学英语", "周明", "1-18周", "博学楼405", DayOfWeek.TUESDAY, setOf(3, 4), "外语演示 1 班",
+            "大学英语", "赵知行", "1-16周", "博学楼405", DayOfWeek.WEDNESDAY, setOf(7, 8), "外语演示 1 班",
         ),
     )
     private val classrooms = mapOf(
@@ -148,6 +148,41 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         }
     }
 
+    // 保留与个人课表的真实对应关系，其他教学班分配独立的时间、教师和教室。
+    private fun schoolCourses(term: Semester): List<TimetableCourse> {
+        val enrolled = courses.map { course ->
+            course.copy(clazz = course.clazz ?: "${course.name} 1 班")
+        }
+        val fixed = enrolled + extraSchoolCourses
+        val subjects = demoCourseNames - fixed.map { it.name }.toSet()
+        val instructors = teachers.filterNot { teacher -> fixed.any { it.teacher == teacher.name } }
+        val rooms = classrooms.values.flatten()
+        val weekRanges = listOf("1-16周", "1-17周(单)", "2-18周(双)", "3-16周", "1-18周")
+        val offset = term.year * 2 + term.term.ordinal
+        val meetings = fixed.toMutableList()
+        // 五个工作日，每天五个时段。按时段轮流排课，并排除同一时间已占用的教室。
+        repeat(163 - fixed.size) { index ->
+            val subject = subjects[index % subjects.size]
+            val slot = (index + offset) % 25
+            val day = DayOfWeek.entries[slot % 5]
+            val start = (slot / 5) * 2 + 1
+            val taken = meetings.filter { it.dayOfWeek == day && start in it.sections }.map { it.classroom }
+            val room = rooms.indices.firstNotNullOf { shift ->
+                rooms[(index + slot + shift) % rooms.size].takeUnless { it in taken }
+            }
+            meetings += TimetableCourse(
+                name = subject,
+                teacher = instructors[index % instructors.size].name,
+                weeksString = weekRanges[(index + index / subjects.size) % weekRanges.size],
+                classroom = room,
+                dayOfWeek = day,
+                sections = setOf(start, start + 1),
+                clazz = "$subject ${index / subjects.size + 1} 班",
+            )
+        }
+        return meetings
+    }
+
     private val majorAudit = GraduationAuditItem(
         semester.year.toString(), "计算机科学与技术毕业预审", "主修", "自动审核",
         3.72, "92.5%", "100%", "演示数据，尚有毕业设计学分待录入", "demo:graduation-report",
@@ -181,16 +216,8 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
         override suspend fun getTimetable(semester: Semester) =
             Timetable(USER_ID, semester, courses, "演示数据，非真实教务记录。")
 
-        override suspend fun getCourseTimetable(semester: Semester) = CourseTimetable(
-            semester,
-            (1..20).flatMap { classIndex ->
-                courses.map { course ->
-                    course.copy(
-                        clazz = "计算机演示 ${classIndex} 班",
-                    )
-                }
-            } + extraSchoolCourses,
-        )
+        override suspend fun getCourseTimetable(semester: Semester) =
+            CourseTimetable(semester, schoolCourses(semester))
 
         override suspend fun getExamSchedule(semester: Semester): ExamSchedule {
             val year = semester.year + 1
