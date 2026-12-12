@@ -23,6 +23,8 @@ import com.chow.pomegranate.periods
 import com.chow.pomegranate.repository.CourseWorkspaceState
 import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AppPreferenceRepository
+import com.chow.pomegranate.service.academic.affairs.model.SelectionTimetableEntry
+import com.chow.pomegranate.service.academic.affairs.model.selectionTimetableEntries
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.ui.component.*

@@ -1,5 +1,7 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import com.chow.pomegranate.service.academic.affairs.model.SelectionTimetableEntry
+import com.chow.pomegranate.service.academic.affairs.model.selectionTimetableEntries
 import com.chow.pomegranate.service.academic.affairs.model.SelectedCourse
 import com.chow.pomegranate.ui.component.AdaptiveStudyDetailRoute
 import com.chow.pomegranate.ui.component.StudyDetailRoute

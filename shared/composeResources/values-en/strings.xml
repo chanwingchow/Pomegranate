@@ -566,7 +566,9 @@
     <string name="course_notes">Course notes</string>
     <string name="course_notes_hint">Add a note</string>
     <string name="audit_course">Auditing</string>
-    <string name="audit_course_badge">Audit</string>
+    <string name="selection_course_badge">S</string>
+    <string name="selection_generated">From course selection</string>
+    <string name="audit_course_badge">A</string>
     <string name="overlapping_audit_course">Includes an audited class</string>
     <string name="audit_course_add">Add to my timetable</string>
     <string name="audit_course_already_enrolled">Already in your timetable</string>
@@ -941,6 +943,10 @@
     <string name="set_selected_course_preferences">Rank selected courses</string>
     <string name="share_pdf">Share PDF</string>
     <string name="show_courses_outside_week">Show courses outside this week</string>
+    <string name="show_selection_badge">Show course selection badges</string>
+    <string name="auto_generate_selection_timetable">Auto-generate from course selection</string>
+    <string name="selection_timetable_refresh_hint">Tap %2$s in %1$s to sync your registered courses.</string>
+    <string name="show_audit_badge">Show audit badges</string>
     <string name="sign_in_all_services">All services</string>
     <string name="sign_in_through_webvpn">When required, the app connects to WebVPN before continuing sign-in.</string>
     <string name="sign_in_and_save">Sign in and save account</string>
@@ -1093,4 +1099,5 @@
     <string name="course_system_reopen">Your account has changed. Reopen course registration.</string>
     <string name="course_round_unavailable">No registration round is available right now.</string>
     <string name="course_round_invalid">This registration round is unavailable. Refresh and try again.</string>
+    <string name="selection_timetable_account_mismatch">This registration timetable belongs to a different account.</string>
 </resources>

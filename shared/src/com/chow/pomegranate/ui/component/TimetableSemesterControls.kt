@@ -30,6 +30,7 @@ import com.chow.pomegranate.delete_offline_timetable_message
 import com.chow.pomegranate.delete_offline_timetable_title
 import com.chow.pomegranate.offline_timetable_saved
 import com.chow.pomegranate.selected_semester
+import com.chow.pomegranate.selection_generated
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.this_semester
 import org.jetbrains.compose.resources.stringResource
@@ -42,6 +43,7 @@ internal fun TimetableSemesterRow(
     saved: Boolean,
     onSelect: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    hasSelection: Boolean = false,
 ) {
     Surface(
         onClick = onSelect,
@@ -62,7 +64,7 @@ internal fun TimetableSemesterRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 if (saved) Text(
-                    stringResource(Res.string.offline_timetable_saved),
+                    stringResource(if (hasSelection) Res.string.selection_generated else Res.string.offline_timetable_saved),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

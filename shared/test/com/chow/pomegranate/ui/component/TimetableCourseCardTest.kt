@@ -2,10 +2,21 @@ package com.chow.pomegranate.ui.component
 
 import com.chow.pomegranate.repository.ClassroomReplacementRule
 import com.chow.pomegranate.repository.ClassroomReplacements
+import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import kotlinx.datetime.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TimetableCourseCardTest {
+    @Test
+    fun courseHasAtMostOneBadgeAndSelectionWinsOverAudit() {
+        val course = TimetableCourse("高数", null, "1-16周", null, DayOfWeek.MONDAY, setOf(1, 2))
+        assertEquals(null, course.badge)
+        assertEquals(CourseBadge.Audit, course.copy(isAudited = true).badge)
+        assertEquals(CourseBadge.Selection, course.copy(isFromSelection = true).badge)
+        assertEquals(CourseBadge.Selection, course.copy(isFromSelection = true, isAudited = true).badge)
+    }
+
     @Test
     fun compactClassroomsGiveRoomNumbersTheirOwnLine() {
         assertEquals("一教\n409", compactTimetableClassroom("一教(SJ1)409"))

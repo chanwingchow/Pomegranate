@@ -9,6 +9,9 @@ import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.*
+import com.chow.pomegranate.ui.component.CourseBadge
+import com.chow.pomegranate.ui.screen.feature.CourseSelectionUiState
+import com.chow.pomegranate.ui.screen.feature.CourseSelectionViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -54,6 +57,33 @@ class TimetableViewModelTest {
             assertEquals(today, reopened.focusedDate.value)
             assertEquals(today.dayOfWeek.ordinal, reopened.selectedDay.value)
             assertEquals(8, AcademicWeekRepository(preferences).get(today))
+        }
+    }
+
+    @Test
+    fun badgeVisibilityIsIndependentAndRestoredAlongsideOtherWeeks() = runTest(dispatcher) {
+        withFixture { _, _, _, model ->
+            val first = model()
+            advanceUntilIdle()
+            assertEquals(setOf(CourseBadge.Selection, CourseBadge.Audit), first.visibleBadges.value)
+            first.setBadgeVisible(CourseBadge.Selection, false)
+            first.setShowOtherWeeks(true)
+            advanceUntilIdle()
+            assertEquals(setOf(CourseBadge.Audit), first.visibleBadges.value)
+
+            val reopened = model()
+            advanceUntilIdle()
+            assertEquals(setOf(CourseBadge.Audit), reopened.visibleBadges.value)
+            assertTrue(reopened.showOtherWeeks.value)
+            reopened.setBadgeVisible(CourseBadge.Audit, false)
+            advanceUntilIdle()
+            assertTrue(reopened.visibleBadges.value.isEmpty())
+            reopened.setBadgeVisible(CourseBadge.Selection, true)
+            advanceUntilIdle()
+            val restored = model()
+            advanceUntilIdle()
+            assertEquals(setOf(CourseBadge.Selection), restored.visibleBadges.value)
+            assertTrue(restored.showOtherWeeks.value)
         }
     }
 
@@ -117,6 +147,59 @@ class TimetableViewModelTest {
                 assertEquals(8, AcademicWeekRepository(preferences).get(today))
             }
         }
+
+    @Test
+    fun selectionGridIsViewableWithoutGeneratingUntilEnabled() = runTest(dispatcher) {
+        withFixture { preferences, service, repository, model ->
+            val timetable = model()
+            val initial = timetable.uiState.first { it is TimetableUiState.Success } as TimetableUiState.Success
+            val session = LoggedInTimetableSession()
+            val selection = CourseSelectionRepository(service, session, memoryAcademicSnapshots())
+            val workspace = CourseSelectionWorkspace(preferences, session, DemoModeRepository(preferences), selection)
+            val screen = CourseSelectionViewModel(selection, session, repository, workspace)
+            try {
+                val owner = LocalAccount(MockAcademicAffairs.USER_ID)
+                assertEquals(false, timetable.autoGenerateTimetable.first { it != null })
+                screen.uiState.first { it is CourseSelectionUiState.Success && !it.isSearching }
+                assertNull(assertIs<CourseSelectionUiState.Success>(screen.uiState.value).timetable)
+                screen.loadTimetable()
+                screen.uiState.first { it is CourseSelectionUiState.Success && it.timetable != null }
+                advanceUntilIdle()
+                assertTrue(repository.observeSelectionSemesters(owner).first().isEmpty())
+                assertEquals(initial.timetable, repository.readSaved(owner, initial.timetable.semester))
+
+                timetable.setAutoGenerateTimetable(true)
+                timetable.autoGenerateTimetable.first { it == true }
+                assertEquals(true, model().autoGenerateTimetable.first { it != null })
+                advanceUntilIdle()
+                assertTrue(repository.observeSelectionSemesters(owner).first().isEmpty())
+                assertEquals(initial.timetable, assertIs<TimetableUiState.Success>(timetable.uiState.value).timetable)
+                screen.refresh()
+                val updated = timetable.uiState.first {
+                    it is TimetableUiState.Success && it.timetable.courses.any { course -> course.isFromSelection }
+                } as TimetableUiState.Success
+                assertEquals(initial.timetable.courses, updated.timetable.courses.filterNot { it.isFromSelection })
+                assertEquals(initial.timetable, repository.readSaved(owner, initial.timetable.semester))
+                timetable.setAutoGenerateTimetable(false)
+                timetable.uiState.first { it is TimetableUiState.Success && it.timetable == initial.timetable }
+                val reopened = model().uiState.first { it is TimetableUiState.Success } as TimetableUiState.Success
+                assertEquals(initial.timetable, reopened.timetable)
+                timetable.setAutoGenerateTimetable(true)
+                timetable.uiState.first { it is TimetableUiState.Success && it.timetable == updated.timetable }
+
+                val selected = service.courseSystem.getSelectedCourses()
+                for (course in selected) assertTrue(selection.drop(course.id).isSuccess)
+                screen.refresh()
+                timetable.uiState.first { it is TimetableUiState.Success && it.timetable == initial.timetable }
+                assertTrue(repository.observeSelectionSemesters(owner).first().isEmpty())
+                timetable.setAutoGenerateTimetable(false)
+                timetable.autoGenerateTimetable.first { it == false }
+                assertEquals(false, model().autoGenerateTimetable.first { it != null })
+            } finally {
+                screen.viewModelScope.cancel()
+            }
+        }
+    }
 
     @Test
     fun anOpenPersonalTimetableShowsAndRemovesAnAuditedMeetingWithoutRefreshing() = runTest(dispatcher) {

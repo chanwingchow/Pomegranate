@@ -8,6 +8,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -279,7 +281,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
     }
 }
 
-@OptIn(InternalSerializationApi::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(InternalSerializationApi::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 @Preview
 fun App(
@@ -312,6 +314,7 @@ fun App(
                 if (!isPreview) updateViewModel.checkAtStartup(updateInstaller)
             }
             val snackbarHostState = remember { SnackbarHostState() }
+            val mainNavigationInsets = remember { MutableWindowInsets() }
             val feedbackScope = rememberCoroutineScope()
             LaunchedEffect(Unit) { demoModeRepository.isEnabled() }
             if (demoEnabled == null) {
@@ -445,7 +448,9 @@ fun App(
                         ),
                         entryProvider = entryProvider {
                             // 主页
-                            mainEntry()
+                            mainEntry { height ->
+                                mainNavigationInsets.insets = WindowInsets(bottom = height)
+                            }
                             meDialogEntries()
                             // 设置页
                             settingsEntry(updateInstaller)
@@ -542,9 +547,13 @@ fun App(
                     }
 
                     if (!imagePreviewActive && backStack.lastOrNull() !is AppUpdateRoute) {
+                        // 主页导航占用的高度已包含系统导航栏，与提示自身的安全区取较大值。
+                        val snackbarAlignment = Modifier.align(Alignment.BottomCenter)
                         AppSnackbarHost(
                             hostState = snackbarHostState,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier = if (backStack.lastOrNull() == MainRoute) {
+                                snackbarAlignment.windowInsetsPadding(mainNavigationInsets)
+                            } else snackbarAlignment,
                         )
                     }
                 }

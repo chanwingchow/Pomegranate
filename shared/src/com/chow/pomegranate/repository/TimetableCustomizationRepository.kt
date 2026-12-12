@@ -31,6 +31,7 @@ data class TimetableLesson(
     val sections: List<Int>,
     val clazz: String?,
     val isAudited: Boolean = false,
+    val isFromSelection: Boolean = false,
 )
 
 internal fun Timetable.ownerKey(): String = timetableOwnerKey(userId, semester)
@@ -46,9 +47,13 @@ internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
             dayOfWeek.ordinal.toString(),
             sections.sorted().joinToString(","),
             clazz.orEmpty().trim()
-        ) + if (isAudited) listOf("audit", teacher.orEmpty(), classroom.orEmpty(), weeksString) else emptyList()
+        ) + when {
+            isAudited -> listOf("audit", teacher.orEmpty(), classroom.orEmpty(), weeksString)
+            isFromSelection -> listOf("selection", teacher.orEmpty(), classroom.orEmpty(), weeksString)
+            else -> emptyList()
+        }
     ),
-    name, teacher, classroom, weeksString, dayOfWeek.ordinal, sections.sorted(), clazz, isAudited
+    name, teacher, classroom, weeksString, dayOfWeek.ordinal, sections.sorted(), clazz, isAudited, isFromSelection
 )
 
 @Single

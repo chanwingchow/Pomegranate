@@ -566,6 +566,8 @@
     <string name="course_notes">課程備註</string>
     <string name="course_notes_hint">新增需要記住的事項</string>
     <string name="audit_course">旁聽</string>
+    <string name="selection_course_badge">選</string>
+    <string name="selection_generated">選課產生</string>
     <string name="audit_course_badge">旁</string>
     <string name="overlapping_audit_course">含旁聽</string>
     <string name="audit_course_add">加入我的課表</string>
@@ -941,6 +943,10 @@
     <string name="set_selected_course_preferences">設定選中課程志願</string>
     <string name="share_pdf">分享 PDF</string>
     <string name="show_courses_outside_week">顯示非本週課程</string>
+    <string name="show_selection_badge">顯示選課角標</string>
+    <string name="auto_generate_selection_timetable">選課自動產生課表</string>
+    <string name="selection_timetable_refresh_hint">請在「%1$s」中點選「%2$s」，同步已選課程。</string>
+    <string name="show_audit_badge">顯示旁聽角標</string>
     <string name="sign_in_all_services">全部登入</string>
     <string name="sign_in_through_webvpn">需要 WebVPN 時，應用程式會先連線 WebVPN，再繼續登入。</string>
     <string name="sign_in_and_save">登入並儲存帳號</string>
@@ -1093,4 +1099,5 @@
     <string name="course_system_reopen">帳號已切換，請重新進入選課系統。</string>
     <string name="course_round_unavailable">目前沒有可用的選課批次。</string>
     <string name="course_round_invalid">該選課批次無法使用，請重新整理後再試一次。</string>
+    <string name="selection_timetable_account_mismatch">選課課表與目前帳號不符。</string>
 </resources>

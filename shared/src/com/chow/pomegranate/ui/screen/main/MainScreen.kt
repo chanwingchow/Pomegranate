@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -34,6 +33,7 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -109,7 +110,7 @@ import org.koin.compose.koinInject
 /**
  * 主页导航入口。
  */
-fun EntryProviderScope<NavKey>.mainEntry() {
+fun EntryProviderScope<NavKey>.mainEntry(onBottomNavigationHeightChanged: (Int) -> Unit) {
     entry<TimetableNotesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
         TimetableNotesSheet(
             it
@@ -144,7 +145,7 @@ fun EntryProviderScope<NavKey>.mainEntry() {
         )
     ) { TimetableCourseSheet(it) }
     entry<MainRoute>(metadata = mapOf(TIMETABLE_MAIN_METADATA to true)) {
-        MainScreen()
+        MainScreen(onBottomNavigationHeightChanged)
     }
 }
 
@@ -169,8 +170,8 @@ private val config = SavedStateConfiguration {
  * 主页。
  */
 @Composable
-private fun MainScreen() {
-    MainContent()
+private fun MainScreen(onBottomNavigationHeightChanged: (Int) -> Unit) {
+    MainContent(onBottomNavigationHeightChanged = onBottomNavigationHeightChanged)
 }
 
 @Preview
@@ -188,6 +189,7 @@ private fun MainContentPreview() {
 @Composable
 private fun MainContent(
     modifier: Modifier = Modifier,
+    onBottomNavigationHeightChanged: (Int) -> Unit = {},
 ) {
     // 悬浮工具栏展开状态
     var floatingToolbarExpanded by rememberSaveable { mutableStateOf(true) }
@@ -286,6 +288,9 @@ private fun MainContent(
                 )
 
                 if (!isWideNavigation) {
+                    DisposableEffect(Unit) {
+                        onDispose { onBottomNavigationHeightChanged(0) }
+                    }
                     FloatingToolbar(
                         expanded = floatingToolbarExpanded,
                         onExpandedChange = { floatingToolbarExpanded = it },
@@ -295,8 +300,10 @@ private fun MainContent(
                         liquidState = liquidState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            // 一起测量导航栏、悬浮间距和系统栏，供根布局的 Snackbar 避让。
+                            .onSizeChanged { onBottomNavigationHeightChanged(it.height) }
                             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                            .offset(y = -FloatingToolbarDefaults.ScreenOffset),
+                            .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
                     )
                 }
             }

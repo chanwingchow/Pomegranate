@@ -6,11 +6,13 @@ import com.chow.pomegranate.repository.CourseSearchFilters
 import com.chow.pomegranate.repository.CourseSelectionOverview
 import com.chow.pomegranate.repository.CourseSelectionRepository
 import com.chow.pomegranate.repository.NumberedPager
+import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.service.academic.affairs.model.*
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.session.isLoggedInWithWait
+import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -74,6 +77,7 @@ enum class CourseSelectionNotice { SearchFailed }
 class CourseSelectionViewModel(
     private val repository: CourseSelectionRepository,
     private val session: SessionManager,
+    private val timetables: TimetableRepository,
     val workspace: com.chow.pomegranate.repository.CourseSelectionWorkspace
 ) : ViewModel() {
     val uiState: StateFlow<CourseSelectionUiState>
@@ -165,14 +169,19 @@ class CourseSelectionViewModel(
                     appendError = false
                 ) ?: CourseSelectionUiState.Success(overview)
                 val effective = current.withFilters(current.category, preferenceMode = workspace.state.value.preferenceMode)
+                uiState.value = effective.copy(isSearching = true)
+                val account = session.localAccount.first()
+                if (previous?.loadingTimetable == true ||
+                    account != null && timetables.isAutoGenerationEnabled(account)
+                ) loadTimetable()
                 val results = findCourses(effective)
-                uiState.value = effective.copy(
+                val latest = uiState.value as? CourseSelectionUiState.Success ?: return@launch
+                uiState.value = latest.copy(
                     searchResults = results.items,
                     hasMore = results.hasMore,
                     isSearching = false
                 )
                 if (previous?.logs != null || previous?.loadingLogs == true) loadLogs()
-                if (previous?.timetable != null || previous?.loadingTimetable == true) loadTimetable()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -281,9 +290,16 @@ class CourseSelectionViewModel(
         uiState.value = current.copy(loadingTimetable = true, timetableError = null)
         timetableRequest = viewModelScope.launch {
             try {
-                val timetable = repository.getTimetable()
+                val account = session.localAccount.first() ?: return@launch
+                val overview = current.overview
+                val timetable = repository.getTimetable(account, overview.entrance)
+                currentCoroutineContext().ensureActive()
+                if (session.localAccount.first() != account) return@launch
                 val latest = uiState.value as? CourseSelectionUiState.Success ?: return@launch
+                if (latest.overview !== overview) return@launch
                 uiState.value = latest.copy(timetable = timetable, loadingTimetable = false)
+                // 本地生成失败不阻断选退课和原始网格的查看。
+                runSuspendCatching { timetables.saveSelection(account, overview, timetable) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

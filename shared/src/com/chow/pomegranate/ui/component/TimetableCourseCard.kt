@@ -2,10 +2,10 @@ package com.chow.pomegranate.ui.component
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -26,11 +26,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.audit_course
 import com.chow.pomegranate.audit_course_badge
-import com.chow.pomegranate.overlapping_audit_course
 import com.chow.pomegranate.course_outside_selected_week
 import com.chow.pomegranate.overlapping_courses_hint
+import com.chow.pomegranate.selection_course_badge
+import com.chow.pomegranate.selection_generated
+import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import org.jetbrains.compose.resources.stringResource
+
+internal enum class CourseBadge { Selection, Audit }
+
+internal val LocalVisibleCourseBadges = compositionLocalOf { CourseBadge.entries.toSet() }
+
+/** 角标只说明卡片上显示的课程，其他重叠课次在详情中分别标注。 */
+internal val TimetableCourse.badge: CourseBadge?
+    get() = when {
+        isFromSelection -> CourseBadge.Selection
+        isAudited -> CourseBadge.Audit
+        else -> null
+    }
 
 /** 首页和选课总表共用课程配色、圆角及名称/地点层级。 */
 @Composable
@@ -49,8 +64,7 @@ internal fun TimetableCourseCard(
     nameOverride: String? = null,
     classroomOverride: String? = null,
     colorOverride: Color? = null,
-    isAudited: Boolean = false,
-    hasOverlappingAudit: Boolean = false,
+    badge: CourseBadge? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -67,25 +81,22 @@ internal fun TimetableCourseCard(
     val shape = MaterialTheme.shapes.medium
     val containerColor = when {
         otherWeek -> colors.surfaceContainerLow
-        isAudited -> mutedAuditCardColor(color, colors.surface)
+        badge == CourseBadge.Audit -> mutedAuditCardColor(color, colors.surface)
         else -> color
     }
     val darkTheme = colors.surface.luminance() < .5f
     val description = listOfNotNull(
         stringResource(Res.string.course_outside_selected_week).takeIf { otherWeek },
         stringResource(Res.string.overlapping_courses_hint, count).takeIf { count > 1 },
-        stringResource(Res.string.overlapping_audit_course).takeIf { hasOverlappingAudit },
+        stringResource(Res.string.audit_course).takeIf { badge == CourseBadge.Audit },
+        stringResource(Res.string.selection_generated).takeIf { badge == CourseBadge.Selection },
     ).joinToString(", ")
     Box(modifier.semantics(mergeDescendants = true) { stateDescription = description }) {
-        // 叠层只在卡片外缘画提示，不占名称或教室的布局空间。
-        for (layer in minOf(count - 1, 2) downTo 1) {
-            val shift = (layer + 1).dp
-            val layerColor = if (darkTheme) lerp(containerColor, colors.onSurface, .12f) else containerColor
+        // 灰边直接贴着前卡外沿，偏移量就是露出的宽度。角标始终裁剪在前卡内。
+        if (count > 1) {
+            val edgeWidth = 1.dp
             val layerOutline = if (darkTheme) colors.outline else colors.outlineVariant
-            Box(
-                Modifier.matchParentSize().offset(x = shift, y = -shift)
-                    .background(layerColor, shape).border(1.dp, layerOutline, shape)
-            )
+            Box(Modifier.matchParentSize().offset(x = edgeWidth, y = -edgeWidth).background(layerOutline, shape))
         }
         Surface(
             onClick = onClick, modifier = Modifier.fillMaxSize(), shape = shape,
@@ -133,7 +144,6 @@ internal fun TimetableCourseCard(
                     else -> typography.labelSmall
                 }
                 val density = LocalDensity.current
-                val showAuditBadge = isAudited || hasOverlappingAudit
                 val textAlign = if (compactWeek) TextAlign.Center else TextAlign.Start
                 val nameLineHeight = with(density) { nameStyle.lineHeight.toDp() }
                 val roomLines = if (compactWeek) {
@@ -182,9 +192,7 @@ internal fun TimetableCourseCard(
                         )
                     }
                 }
-                if (showAuditBadge) {
-                    TimetableAuditBadge(Modifier.align(Alignment.TopEnd))
-                }
+                badge?.let { TimetableCourseBadge(it, Modifier.align(Alignment.TopEnd)) }
             }
         }
     }
@@ -193,18 +201,21 @@ internal fun TimetableCourseCard(
 internal fun mutedAuditCardColor(base: Color, surface: Color): Color = lerp(base, surface, .35f)
 
 @Composable
-internal fun TimetableAuditBadge(modifier: Modifier = Modifier) {
+internal fun TimetableCourseBadge(badge: CourseBadge, modifier: Modifier = Modifier) {
+    if (badge !in LocalVisibleCourseBadges.current) return
+    val colors = MaterialTheme.colorScheme
+    val selected = badge == CourseBadge.Selection
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = if (selected) colors.primary else colors.tertiaryContainer,
+        contentColor = if (selected) colors.onPrimary else colors.onTertiaryContainer,
     ) {
         Text(
-            stringResource(Res.string.audit_course_badge),
-            Modifier.padding(start = 3.dp, end = 4.dp, top = 2.dp, bottom = 1.dp),
+            stringResource(if (selected) Res.string.selection_course_badge else Res.string.audit_course_badge),
+            Modifier.padding(start = 1.5.dp, end = 4.dp, top = 1.dp, bottom = 0.5.dp),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 8.5.sp, lineHeight = 10.5.sp, letterSpacing = 0.sp,
+                fontSize = 7.sp, lineHeight = 8.sp, letterSpacing = 0.sp,
             ),
             maxLines = 1,
         )

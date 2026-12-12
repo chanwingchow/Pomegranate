@@ -5,23 +5,33 @@ import com.chow.pomegranate.academic_account_changed
 import com.chow.pomegranate.i18n.AcademicStateException
 import com.chow.pomegranate.i18n.checkAcademicState
 import com.chow.pomegranate.login_required
+import com.chow.pomegranate.selection_timetable_account_mismatch
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
+import com.chow.pomegranate.service.academic.affairs.model.SelectedCourseTimetable
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.academic.affairs.model.parseWeekRanges
 import com.chow.pomegranate.service.academic.affairs.model.sameTeachingWeeks
+import com.chow.pomegranate.service.academic.affairs.model.toTimetable
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.timetable_account_mismatch
 import com.chow.pomegranate.timetable_account_required
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import org.koin.core.annotation.Single
 
 /** 课表数据仓库。 */
@@ -33,7 +43,9 @@ class TimetableRepository(
 ) {
     private val storagePrefix = "personal_timetable:"
     private val auditPrefix = "audited_courses:"
-    private val auditSerializer = ListSerializer(TimetableCourse.serializer())
+    private val selectionPrefix = "selection_courses:"
+    private val autoGenerateKey = "auto_generate_selection_timetable"
+    private val courseSerializer = ListSerializer(TimetableCourse.serializer())
     private val mutex = Mutex()
     private val auditMutex = Mutex()
     private val synced = mutableMapOf<Pair<LocalAccount, Semester>, Timetable>()
@@ -55,27 +67,85 @@ class TimetableRepository(
 
     internal fun observeAuditedSemesters(account: LocalAccount) = snapshots.observeSemesters(account, auditPrefix)
 
+    internal fun observeSelectionSemesters(account: LocalAccount) =
+        visibleSelection(account, snapshots.observeSemesters(account, selectionPrefix))
+
+    internal fun observeSelectionCourses(account: LocalAccount, semester: Semester) =
+        visibleSelection(
+            account,
+            snapshots.observe(account, "$selectionPrefix$semester", courseSerializer).map { it.orEmpty() },
+        )
+
+    /** 关闭后不读取选课缓存，重新开启时恢复尚未正式排课的课次。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> visibleSelection(account: LocalAccount, cached: Flow<List<T>>) =
+        observeAutoGeneration(account).flatMapLatest { enabled ->
+            if (enabled) cached else flowOf(emptyList())
+        }
+
+    internal fun observeAutoGeneration(account: LocalAccount) =
+        snapshots.observe(account, autoGenerateKey, Boolean.serializer()).map { it == true }
+
+    internal suspend fun isAutoGenerationEnabled(account: LocalAccount) =
+        snapshots.read(account, autoGenerateKey, Boolean.serializer()) == true
+
+    internal suspend fun setAutoGeneration(account: LocalAccount, enabled: Boolean) = mutex.withLock {
+        if (session.localAccount.first() != account) return@withLock
+        snapshots.save(account, autoGenerateKey, Boolean.serializer(), enabled)
+    }
+
+    /** 学期取自选课批次。每次用整张选课表替换上一次的结果，退课不会留下旧课次。 */
+    internal suspend fun saveSelection(
+        account: LocalAccount,
+        overview: CourseSelectionOverview,
+        grid: SelectedCourseTimetable,
+    ) = mutex.withLock {
+        requireActive(account)
+        checkAcademicState(
+            account.isDemo || overview.entrance.userId == account.userId,
+            Res.string.selection_timetable_account_mismatch,
+        )
+        // 手动查看网格或请求期间关闭自动生成，都不能改动已保存的课次。
+        if (!isAutoGenerationEnabled(account)) return@withLock
+        val timetable = grid.toTimetable(overview.entrance, overview.selectedCourses)
+        // 仅在已选列表与有效的七列课表都为空时，才视为已退掉全部课程。
+        if (timetable.courses.isEmpty() && (overview.selectedCourses.isNotEmpty() || grid.rows.isEmpty() ||
+                grid.rows.any { it.days.size != 7 || it.days.any(String::isNotBlank) })
+        ) return@withLock
+        val official = readSaved(account, timetable.semester)
+        val pending = timetable.courses.filterNot { it.coveredBy(official) }
+        storeSelection(account, timetable.semester, pending)
+    }
+
+    private suspend fun storeSelection(account: LocalAccount, semester: Semester, pending: List<TimetableCourse>) {
+        val key = "$selectionPrefix$semester"
+        if (pending.isEmpty()) snapshots.delete(account, key)
+        else snapshots.save(account, key, courseSerializer, pending)
+    }
+
     internal fun observeAuditedCourses(account: LocalAccount, semester: Semester) =
-        snapshots.observe(account, "$auditPrefix$semester", auditSerializer).map { it.orEmpty() }
+        snapshots.observe(account, "$auditPrefix$semester", courseSerializer).map { it.orEmpty() }
 
-    internal fun observeEnrolledCourses(account: LocalAccount, semester: Semester) =
-        snapshots.observe(account, "$storagePrefix$semester", Timetable.serializer()).map { it?.courses.orEmpty() }
+    internal fun observeEnrolledCourses(account: LocalAccount, semester: Semester) = combine(
+        snapshots.observe(account, "$storagePrefix$semester", Timetable.serializer()),
+        observeSelectionCourses(account, semester),
+    ) { official, selected -> official.withSelectionCourses(account, semester, selected)?.courses.orEmpty() }
 
-    /** 仅当添加的课次已在正式课表中时返回 false。 */
+    /** 已正式排课或由选课生成的同一课次不能重复添加为蹭课。 */
     internal suspend fun setCourseAudited(
         account: LocalAccount, semester: Semester, course: TimetableCourse, added: Boolean,
     ): Boolean = auditMutex.withLock {
         checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
-        if (added && readSaved(account, semester)?.courses?.any(course::matchesEnrolledMeeting) == true) {
+        if (added && observeEnrolledCourses(account, semester).first().any(course::matchesEnrolledMeeting)) {
             return@withLock false
         }
         val key = "$auditPrefix$semester"
-        val entry = course.copy(isAudited = true)
-        val saved = snapshots.observe(account, key, auditSerializer).first().orEmpty()
+        val entry = course.copy(isAudited = true, isFromSelection = false)
+        val saved = snapshots.observe(account, key, courseSerializer).first().orEmpty()
         val updated = if (added) (saved + entry).distinct() else saved - entry
         if (updated != saved) {
             if (updated.isEmpty()) snapshots.delete(account, key)
-            else snapshots.save(account, key, auditSerializer, updated)
+            else snapshots.save(account, key, courseSerializer, updated)
         }
         true
     }
@@ -83,6 +153,7 @@ class TimetableRepository(
     internal suspend fun deleteSaved(account: LocalAccount, semester: Semester) = mutex.withLock {
         checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
         snapshots.delete(account, "$storagePrefix$semester")
+        snapshots.delete(account, "$selectionPrefix$semester")
         synced.remove(account to semester)
         val visible = current.value
         if (visible?.semester == semester && (account.isDemo || visible.userId == account.userId)) current.value = null
@@ -110,6 +181,9 @@ class TimetableRepository(
             requireActive(owner)
             snapshots.save(owner, "$storagePrefix$semester", Timetable.serializer(), timetable)
             synced[key] = timetable
+            val selected = snapshots.read(owner, "$selectionPrefix$semester", courseSerializer).orEmpty()
+            val pending = selected.filterNot { it.coveredBy(timetable) }
+            if (pending.size != selected.size) storeSelection(owner, semester, pending)
             timetable
         }
         current.value = result
@@ -123,6 +197,28 @@ class TimetableRepository(
             Res.string.timetable_account_required,
         )
     }
+}
+
+/** 同一课次以正式排课为准。教室、老师可在发布时调整，互不相交的单双周仍分别保留。 */
+private fun TimetableCourse.coveredBy(official: Timetable?): Boolean {
+    val weeks = parseWeekRanges(weeksString)
+    val covered = official?.courses.orEmpty().filter { course ->
+        if (course.name.trim() != name.trim() || course.dayOfWeek != dayOfWeek) return@filter false
+        val published = parseWeekRanges(course.weeksString)
+        weeks.isEmpty() || published.isEmpty() || (1..MAX_ACADEMIC_WEEK).any { week ->
+            weeks.any { week in it } && published.any { week in it }
+        }
+    }
+    return sections.all { section -> covered.any { section in it.sections } }
+}
+
+internal fun Timetable?.withSelectionCourses(
+    account: LocalAccount, semester: Semester, selected: List<TimetableCourse>,
+): Timetable? {
+    val pending = selected.filterNot { it.coveredBy(this) }
+    if (pending.isEmpty()) return this
+    val timetable = this ?: Timetable(account.userId, semester, emptyList(), null)
+    return timetable.copy(courses = timetable.courses + pending)
 }
 
 internal fun Timetable?.withAuditedCourses(

@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.selection_generated
 import com.chow.pomegranate.audit_course
 import com.chow.pomegranate.class_group
 import com.chow.pomegranate.classroom
@@ -233,8 +234,8 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (lesson.isAudited) Text(
-                stringResource(Res.string.audit_course),
+            if (lesson.isAudited || lesson.isFromSelection) Text(
+                stringResource(if (lesson.isFromSelection) Res.string.selection_generated else Res.string.audit_course),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

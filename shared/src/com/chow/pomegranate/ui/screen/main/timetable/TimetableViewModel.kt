@@ -13,6 +13,7 @@ import com.chow.pomegranate.repository.SyncPolicy
 import com.chow.pomegranate.repository.syncPolicy
 import com.chow.pomegranate.repository.ownerKey
 import com.chow.pomegranate.repository.withAuditedCourses
+import com.chow.pomegranate.repository.withSelectionCourses
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
@@ -20,6 +21,7 @@ import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionState
 import com.chow.pomegranate.session.isLoggedInWithWait
+import com.chow.pomegranate.ui.component.CourseBadge
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -104,6 +106,18 @@ class TimetableViewModel(
         field = MutableStateFlow(0)
     val showOtherWeeks: StateFlow<Boolean>
         field = MutableStateFlow(false)
+    internal val autoGenerateTimetable: StateFlow<Boolean?>
+        field = MutableStateFlow<Boolean?>(null)
+    internal val visibleBadges = combine(
+        preferenceRepository.observe(PreferenceKeys.TIMETABLE_SHOW_SELECTION_BADGE),
+        preferenceRepository.observe(PreferenceKeys.TIMETABLE_SHOW_AUDIT_BADGE),
+    ) { selection, audit ->
+        buildSet {
+            if (selection != "false") add(CourseBadge.Selection)
+            if (audit != "false") add(CourseBadge.Audit)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CourseBadge.entries.toSet())
+
     val dayView: StateFlow<Boolean?>
         field = MutableStateFlow(null)
     internal val weekCardStyle: StateFlow<TimetableCardStyle?>
@@ -147,6 +161,14 @@ class TimetableViewModel(
                 .collect { showOtherWeeks.value = it == "true" }
         }
         viewModelScope.launch {
+            sessionManager.localAccount.distinctUntilChanged().collectLatest { account ->
+                autoGenerateTimetable.value = null
+                if (account != null) {
+                    repository.observeAutoGeneration(account).collect { autoGenerateTimetable.value = it }
+                }
+            }
+        }
+        viewModelScope.launch {
             var saved = preferenceRepository.get(PreferenceKeys.TIMETABLE_DAY_VIEW)?.toBooleanStrictOrNull()
             dayView.compareAndSet(null, saved)
             dayView.filterNotNull().collect { value ->
@@ -171,8 +193,13 @@ class TimetableViewModel(
                         val official = MutableStateFlow(OfficialTimetable(emptyState = uiState.value))
                         coroutineScope {
                             launch {
-                                combine(official, repository.observeAuditedCourses(account, selected.semester)) { data, audited ->
-                                    data.timetable.withAuditedCourses(account, selected.semester, audited) to data.emptyState
+                                combine(
+                                    official,
+                                    repository.observeSelectionCourses(account, selected.semester),
+                                    repository.observeAuditedCourses(account, selected.semester),
+                                ) { data, pending, audited ->
+                                    data.timetable.withSelectionCourses(account, selected.semester, pending)
+                                        .withAuditedCourses(account, selected.semester, audited) to data.emptyState
                                 }.collect { (timetable, emptyState) ->
                                     if (timetable == null) {
                                         loadedTimetable = null
@@ -253,6 +280,21 @@ class TimetableViewModel(
                 value.toString()
             )
         }
+    }
+
+    internal fun setAutoGenerateTimetable(enabled: Boolean) {
+        viewModelScope.launch {
+            val account = sessionManager.localAccount.first() ?: return@launch
+            repository.setAutoGeneration(account, enabled)
+        }
+    }
+
+    internal fun setBadgeVisible(badge: CourseBadge, visible: Boolean) {
+        val key = when (badge) {
+            CourseBadge.Selection -> PreferenceKeys.TIMETABLE_SHOW_SELECTION_BADGE
+            CourseBadge.Audit -> PreferenceKeys.TIMETABLE_SHOW_AUDIT_BADGE
+        }
+        viewModelScope.launch { preferenceRepository.set(key, visible.toString()) }
     }
 
     fun setDayView(value: Boolean) {

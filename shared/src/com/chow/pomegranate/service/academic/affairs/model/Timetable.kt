@@ -41,4 +41,5 @@ data class TimetableCourse(
     val sections: Set<Int>,
     val clazz: String? = null,
     val isAudited: Boolean = false,
+    val isFromSelection: Boolean = false,
 )

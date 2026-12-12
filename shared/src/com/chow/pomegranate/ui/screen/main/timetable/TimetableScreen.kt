@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.twotone.EventSeat
 import androidx.compose.material3.*
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
 import androidx.compose.runtime.*
@@ -39,6 +40,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -51,6 +56,7 @@ import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.auto_generate_selection_timetable
 import com.chow.pomegranate.personal_timetable_invalid_response
 import com.chow.pomegranate.service.academic.affairs.internal.parser.TimetableFormatException
 import com.chow.pomegranate.back_to_current_week
@@ -68,17 +74,22 @@ import com.chow.pomegranate.months_abbr
 import com.chow.pomegranate.outside_week
 import com.chow.pomegranate.previous_day
 import com.chow.pomegranate.previous_week
+import com.chow.pomegranate.refresh
 import com.chow.pomegranate.refresh_timetable
 import com.chow.pomegranate.repository.*
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.select_date
 import com.chow.pomegranate.select_week
+import com.chow.pomegranate.selection_generated
+import com.chow.pomegranate.selection_timetable_refresh_hint
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.service.academic.affairs.model.Timetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.show_audit_badge
 import com.chow.pomegranate.show_courses_outside_week
+import com.chow.pomegranate.show_selection_badge
 import com.chow.pomegranate.timetable_card_style
 import com.chow.pomegranate.timetable_day_view
 import com.chow.pomegranate.timetable_notes
@@ -89,6 +100,7 @@ import com.chow.pomegranate.ui.component.*
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.campusmap.campusInLocation
 import com.chow.pomegranate.ui.screen.login.LoginRoute
+import com.chow.pomegranate.ui.screen.main.modules.Module
 import com.chow.pomegranate.week_number
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -109,6 +121,18 @@ fun TimetableScreen(
     toolbarExpanded: Boolean, onToolbarExpandedChange: (Boolean) -> Unit,
     viewModel: TimetableViewModel = koinViewModel()
 ) {
+    val visibleBadges by viewModel.visibleBadges.collectAsState()
+    CompositionLocalProvider(LocalVisibleCourseBadges provides visibleBadges) {
+        TimetableContent(toolbarExpanded, onToolbarExpandedChange, viewModel)
+    }
+}
+
+@Composable
+private fun TimetableContent(
+    toolbarExpanded: Boolean,
+    onToolbarExpandedChange: (Boolean) -> Unit,
+    viewModel: TimetableViewModel,
+) {
     val backStack = LocalBackStack.current
     AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
@@ -120,6 +144,20 @@ fun TimetableScreen(
     val campus by viewModel.campus.collectAsState()
     val currentWeek by viewModel.currentWeek.collectAsState()
     val showOtherWeeks by viewModel.showOtherWeeks.collectAsState()
+    val autoGenerateTimetable by viewModel.autoGenerateTimetable.collectAsState()
+    var showSelectionHint by remember(autoGenerateTimetable != null) { mutableStateOf(false) }
+    if (showSelectionHint && autoGenerateTimetable == true) {
+        val snackbar = LocalSnackbarHostState.current
+        val message = stringResource(
+            Res.string.selection_timetable_refresh_hint,
+            stringResource(Module.CourseSelection.label),
+            stringResource(Res.string.refresh),
+        )
+        LaunchedEffect(snackbar, message) {
+            snackbar.showSnackbar(message)
+            showSelectionHint = false
+        }
+    }
     val savedDayView by viewModel.dayView.collectAsState()
     val weekCardStyle by viewModel.weekCardStyle.collectAsState()
     val dayCardStyle by viewModel.dayCardStyle.collectAsState()
@@ -237,6 +275,7 @@ fun TimetableScreen(
             success?.timetable,
             useDayView,
             showOtherWeeks,
+            autoGenerateTimetable,
             canGoPrevious = pager.currentPage > 0,
             canGoNext = pager.currentPage < pager.pageCount - 1,
             onPrevious = {
@@ -259,6 +298,11 @@ fun TimetableScreen(
             },
             onPickWeek = { backStack.add(TimetableWeekRoute(displayedWeek)) },
             onShowOtherWeeks = viewModel::setShowOtherWeeks,
+            onAutoGenerateTimetable = { enabled ->
+                showSelectionHint = enabled
+                viewModel.setAutoGenerateTimetable(enabled)
+            },
+            onBadgeVisibilityChange = viewModel::setBadgeVisible,
             onPickCardStyle = { showCardStyleDialog = true },
             onNotes = { success?.let { backStack.add(TimetableNotesRoute(it.timetable.note.orEmpty())) } },
             onRefresh = viewModel::refresh
@@ -391,6 +435,7 @@ private fun TimetableHeader(
     timetable: Timetable?,
     dayView: Boolean,
     showOtherWeeks: Boolean,
+    autoGenerateTimetable: Boolean?,
     canGoPrevious: Boolean,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
@@ -402,6 +447,8 @@ private fun TimetableHeader(
     onDayView: (Boolean) -> Unit,
     onPickWeek: () -> Unit,
     onShowOtherWeeks: (Boolean) -> Unit,
+    onAutoGenerateTimetable: (Boolean) -> Unit,
+    onBadgeVisibilityChange: (CourseBadge, Boolean) -> Unit,
     onPickCardStyle: () -> Unit,
     onNotes: () -> Unit,
     onRefresh: () -> Unit
@@ -414,6 +461,10 @@ private fun TimetableHeader(
     val compact = density.fontScale <= 1.3f || height < 480.dp && width >= 600.dp
     val narrow = width < 360.dp
     val compactActionSize = if (narrow) 32.dp else 36.dp
+    val generated = timetable?.courses?.firstOrNull()?.isFromSelection == true
+    val semesterLabel = if (generated) {
+        "${timetable.semester} · ${stringResource(Res.string.selection_generated)}"
+    } else archivedSemester?.toString()
     val options: @Composable () -> Unit = {
         Box {
             IconButton(
@@ -447,12 +498,33 @@ private fun TimetableHeader(
                     leadingIcon = { Icon(Icons.Rounded.Palette, null) },
                     onClick = { menu = false; onPickCardStyle() },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.show_courses_outside_week)) },
-                    leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
-                    trailingIcon = { Switch(showOtherWeeks, onCheckedChange = null) },
-                    onClick = { onShowOtherWeeks(!showOtherWeeks) }
+                TimetableCheckboxItem(
+                    stringResource(Res.string.show_courses_outside_week),
+                    Icons.Rounded.Visibility,
+                    showOtherWeeks,
+                    onShowOtherWeeks,
                 )
+                val visibleBadges = LocalVisibleCourseBadges.current
+                TimetableCheckboxItem(
+                    stringResource(Res.string.show_selection_badge),
+                    Module.CourseSelection.icon,
+                    CourseBadge.Selection in visibleBadges,
+                ) { onBadgeVisibilityChange(CourseBadge.Selection, it) }
+                TimetableCheckboxItem(
+                    stringResource(Res.string.show_audit_badge),
+                    Icons.TwoTone.EventSeat,
+                    CourseBadge.Audit in visibleBadges,
+                ) { onBadgeVisibilityChange(CourseBadge.Audit, it) }
+                if (autoGenerateTimetable != null) {
+                    TimetableCheckboxItem(
+                        stringResource(Res.string.auto_generate_selection_timetable),
+                        Icons.Rounded.EventRepeat,
+                        autoGenerateTimetable,
+                    ) { enabled ->
+                        if (enabled) menu = false
+                        onAutoGenerateTimetable(enabled)
+                    }
+                }
             }
         }
     }
@@ -513,9 +585,9 @@ private fun TimetableHeader(
                     ) { Icon(Icons.Outlined.Info, stringResource(Res.string.timetable_notes)) }
                     options()
                 }
-                archivedSemester?.let { semester ->
+                semesterLabel?.let { label ->
                     Text(
-                        semester.toString(),
+                        label,
                         Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -550,9 +622,9 @@ private fun TimetableHeader(
             }
             options()
         }, footer = {
-            archivedSemester?.let { semester ->
+            semesterLabel?.let { label ->
                 Text(
-                    semester.toString(),
+                    label,
                     Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -580,6 +652,25 @@ private fun TimetableHeader(
             }
         })
     }
+}
+
+@Composable
+private fun TimetableCheckboxItem(
+    label: String,
+    icon: ImageVector,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { Icon(icon, null) },
+        trailingIcon = { Checkbox(checked, onCheckedChange = null) },
+        modifier = Modifier.semantics {
+            role = Role.Checkbox
+            toggleableState = ToggleableState(checked)
+        },
+        onClick = { onCheckedChange(!checked) },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -913,7 +1004,6 @@ private fun TimetableWeek(
                         !first.isInWeek(week),
                         customizations[key],
                         courseColors[first.name],
-                        hasOverlappingAudit = !first.isAudited && courses.any { it.isAudited && it.isInWeek(week) },
                     ) { onClick(courses, row, day) }
                 }
             }
@@ -933,7 +1023,6 @@ private fun CourseCell(
     otherWeek: Boolean,
     customization: TimetableCourseCustomization?,
     courseColor: Color?,
-    hasOverlappingAudit: Boolean,
     onClick: () -> Unit
 ) {
     TimetableCourseCard(
@@ -950,8 +1039,7 @@ private fun CourseCell(
         nameOverride = customization?.name,
         classroomOverride = customization?.classroom,
         colorOverride = courseColor,
-        isAudited = course.isAudited,
-        hasOverlappingAudit = hasOverlappingAudit,
+        badge = course.badge,
         onClick = onClick
     )
 }
@@ -1019,7 +1107,7 @@ private fun TimetableDayCourseCard(
         onClick = onClick,
         containerColor = when {
             otherWeek -> Color.Unspecified
-            course.isAudited -> mutedAuditCardColor(courseColor ?: colors.surfaceContainerLow, colors.surface)
+            course.badge == CourseBadge.Audit -> mutedAuditCardColor(courseColor ?: colors.surfaceContainerLow, colors.surface)
             else -> courseColor ?: Color.Unspecified
         },
     ) { _ ->
@@ -1072,7 +1160,7 @@ private fun TimetableDayCourseCard(
                     )
                 }
             }
-            if (course.isAudited) TimetableAuditBadge(Modifier.align(Alignment.TopEnd))
+            course.badge?.let { TimetableCourseBadge(it, Modifier.align(Alignment.TopEnd)) }
         }
     }
 }

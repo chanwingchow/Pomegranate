@@ -609,6 +609,8 @@
     <string name="course_notes">课程备注</string>
     <string name="course_notes_hint">添加需要记住的事项</string>
     <string name="audit_course">蹭课</string>
+    <string name="selection_course_badge">选</string>
+    <string name="selection_generated">选课生成</string>
     <string name="audit_course_badge">蹭</string>
     <string name="overlapping_audit_course">含蹭课</string>
     <string name="audit_course_add">加入我的课表</string>
@@ -984,6 +986,10 @@
     <string name="set_selected_course_preferences">设置选中课程志愿</string>
     <string name="share_pdf">分享 PDF</string>
     <string name="show_courses_outside_week">显示非本周课程</string>
+    <string name="show_selection_badge">显示选课角标</string>
+    <string name="auto_generate_selection_timetable">选课自动生成课表</string>
+    <string name="selection_timetable_refresh_hint">请在「%1$s」中点击「%2$s」，同步已选课程。</string>
+    <string name="show_audit_badge">显示蹭课角标</string>
     <string name="sign_in_all_services">全部登录</string>
     <string name="sign_in_through_webvpn">需要 WebVPN 时，应用会先连接 WebVPN，再继续登录。</string>
     <string name="sign_in_and_save">登录并保存账号</string>
@@ -1136,4 +1142,5 @@
     <string name="course_system_reopen">账号已切换，请重新进入选课系统。</string>
     <string name="course_round_unavailable">当前没有可用的选课批次。</string>
     <string name="course_round_invalid">该选课批次不可用，请刷新后重试。</string>
+    <string name="selection_timetable_account_mismatch">选课课表与当前账号不一致。</string>
 </resources>

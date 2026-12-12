@@ -144,7 +144,14 @@ class CourseSelectionRepository(
     suspend fun getDropLogs(): List<CourseDropLog> =
         readInRound { getCourseDropLogs() }
 
-    suspend fun getTimetable() = readInRound { getSelectedCourseTimetable() }
+    internal suspend fun getTimetable(account: LocalAccount, entrance: CourseSystemEntrance) = entranceLock.withLock {
+        val active = entered.value
+        checkAcademicState(
+            active?.account == account && active.round == entrance,
+            Res.string.course_round_changed,
+        )
+        readInRound { getSelectedCourseTimetable() }
+    }
 
     suspend fun search(query: String): List<SelectableCourse> = searchPage(query).items
 
