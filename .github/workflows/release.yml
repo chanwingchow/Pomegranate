@@ -105,15 +105,21 @@ jobs:
         run: |
           test -n "$WIX"
           printf '%s\n' "${WIX}bin" >> "$GITHUB_PATH"
-      - name: Build desktop installer
+      - name: Build Linux installer
+        if: runner.os == 'Linux'
         run: ./kotlin do packageDesktop -m desktopApp
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call .\kotlin.bat do packageDesktop -m desktopApp
       - name: Collect installer
         run: python .github/scripts/collect_installer.py
       - name: Build Windows portable application
         if: runner.os == 'Windows'
+        shell: cmd
         env:
           PACKAGE_FORMAT: app-image
-        run: ./kotlin do packageDesktop -m desktopApp
+        run: call .\kotlin.bat do packageDesktop -m desktopApp
       - name: Package Windows portable ZIP
         if: runner.os == 'Windows'
         run: python .github/scripts/package_windows_portable.py

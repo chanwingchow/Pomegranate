@@ -20,5 +20,10 @@ runs:
           ~/AppData/Local/JetBrains/Kotlin
         key: kotlin-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('kotlin', 'kotlin.bat', '**/module.yaml', '**/*.module-template.yaml', 'gradle/libs.versions.toml') }}
         restore-keys: kotlin-toolchain-${{ runner.os }}-${{ runner.arch }}-
-    - shell: bash
+    # The Windows wrapper runs the launcher with bundled BusyBox, including unzip.
+    - if: runner.os == 'Windows'
+      shell: cmd
+      run: call .\kotlin.bat --version
+    - if: runner.os != 'Windows'
+      shell: bash
       run: chmod +x kotlin && ./kotlin --version
