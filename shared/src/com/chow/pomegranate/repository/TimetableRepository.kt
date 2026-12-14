@@ -134,15 +134,22 @@ class TimetableRepository(
     /** 已正式排课或由选课生成的同一课次不能重复添加为蹭课。 */
     internal suspend fun setCourseAudited(
         account: LocalAccount, semester: Semester, course: TimetableCourse, added: Boolean,
+    ): Boolean = setCoursesAudited(account, semester, listOf(course), added)
+
+    internal suspend fun setCoursesAudited(
+        account: LocalAccount, semester: Semester, courses: List<TimetableCourse>, added: Boolean,
     ): Boolean = auditMutex.withLock {
         checkAcademicState(session.localAccount.first() == account, Res.string.academic_account_changed)
-        if (added && observeEnrolledCourses(account, semester).first().any(course::matchesEnrolledMeeting)) {
-            return@withLock false
-        }
+        val enrolled = if (added) observeEnrolledCourses(account, semester).first() else emptyList()
+        val entries = courses.asSequence()
+            .filterNot { course -> enrolled.any(course::matchesEnrolledMeeting) }
+            .map { it.copy(isAudited = true, isFromSelection = false) }
+            .toSet()
+        if (entries.isEmpty()) return@withLock false
+
         val key = "$auditPrefix$semester"
-        val entry = course.copy(isAudited = true, isFromSelection = false)
-        val saved = snapshots.observe(account, key, courseSerializer).first().orEmpty()
-        val updated = if (added) (saved + entry).distinct() else saved - entry
+        val saved = observeAuditedCourses(account, semester).first()
+        val updated = if (added) (saved + entries).distinct() else saved - entries
         if (updated != saved) {
             if (updated.isEmpty()) snapshots.delete(account, key)
             else snapshots.save(account, key, courseSerializer, updated)

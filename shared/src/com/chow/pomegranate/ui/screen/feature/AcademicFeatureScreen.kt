@@ -1,5 +1,10 @@
 package com.chow.pomegranate.ui.screen.feature
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -17,11 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.audit_batch_operations
 import com.chow.pomegranate.academic_plan
 import com.chow.pomegranate.academic_progress
 import com.chow.pomegranate.all_instructors_shown
@@ -44,6 +52,8 @@ import com.chow.pomegranate.no_matching_records
 import com.chow.pomegranate.no_matching_sessions
 import com.chow.pomegranate.no_records
 import com.chow.pomegranate.records
+import com.chow.pomegranate.refresh
+import com.chow.pomegranate.timetable_more_actions
 import com.chow.pomegranate.repository.AcademicFeature
 import com.chow.pomegranate.repository.SchoolTimetableText
 import com.chow.pomegranate.repository.toStudyCatalog
@@ -103,6 +113,7 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     val listMetadata =
         ListDetailSceneStrategy.listPane(detailPlaceholder = { StudyDetailPlaceholder() })
     entry<CourseSelectionRoute>(metadata = listMetadata + FullWidthOverviewSceneStrategy.metadata()) { CourseSelectionScreen() }
+    entry<AuditBatchRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) { AuditBatchDialog(it) }
     entry<CourseOperationRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
         CourseOperationDialog(
             it
@@ -226,6 +237,7 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
 
 private const val MY_EVENTS_TAB = 3
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StudyCatalogScreen(
     title: String, feature: AcademicFeature, viewModel: StudyCatalogViewModel = koinViewModel(),
@@ -260,11 +272,25 @@ private fun StudyCatalogScreen(
         weekdays = stringArrayResource(Res.array.days_of_week_abbr),
         separator = if (LocalAppLanguage.current == AppLanguage.English) ", " else "、",
     ) else null
-    val schoolCatalog = remember(state.catalog, query, schoolFilters, classroomRules, courseNames, schoolText) {
+    val session = koinInject<SessionManager>()
+    val account by remember(session) { session.localAccount }.collectAsState(initial = null)
+    val auditSelection = remember(account, state.catalog?.schoolTimetable) {
+        val owner = account
+        val source = state.catalog?.schoolTimetable
+        if (owner != null && source != null) viewModel.auditSelectionFor(owner, source) else null
+    }
+    var auditedOnly by rememberSaveable(account, state.semester) { mutableStateOf(false) }
+    val auditCourses = if (auditedOnly) auditSelection?.savedAudits.orEmpty() else auditSelection?.extraAudits.orEmpty()
+    val schoolCatalog = remember(state.catalog, query, schoolFilters, classroomRules, courseNames, schoolText, auditedOnly, auditCourses) {
         val source = state.catalog?.schoolTimetable
         if (source != null && schoolText != null) {
+            val courses = when {
+                auditedOnly -> auditCourses
+                auditCourses.isEmpty() -> source.courses
+                else -> source.courses + auditCourses
+            }
             source.toStudyCatalog(
-                source.courses.filterSchoolTimetable(query, schoolFilters, classroomRules, courseNames),
+                courses.filterSchoolTimetable(query, schoolFilters, classroomRules, courseNames),
                 text = schoolText,
             )
         } else null
@@ -279,8 +305,6 @@ private fun StudyCatalogScreen(
     ) else if (hasAllPlanSemesters) listOf(stringResource(Res.string.all_semesters)) + groups.map { it.title }
     else groups.map { it.title }
     val pager = rememberPagerState(initialPage = initialTab) { labels.size.coerceAtLeast(1) }
-    val session = koinInject<SessionManager>()
-    val account by remember(session) { session.localAccount }.collectAsState(initial = null)
     val secondClassroom = feature == AcademicFeature.Extracurricular
     val loginState by (if (secondClassroom) session.secondClassroomState else session.state).collectAsState()
     val settledPage = pager.settledPage.takeIf { secondClassroom } ?: 0
@@ -297,6 +321,15 @@ private fun StudyCatalogScreen(
     // Map 仅供回顶按钮引用当前页面；实际位置交给各页的 rememberLazyGridState 保存。
     val gridStates = remember { mutableStateMapOf<Int, LazyGridState>() }
     val gridState = gridStates[pager.currentPage]
+    fun finishAuditSelection() {
+        auditSelection?.finish(gridState?.courseAnchor())
+    }
+    if (feature == AcademicFeature.CourseTimetable) ResultEffect<AuditBatchResult> { result ->
+        val selection = auditSelection ?: return@ResultEffect
+        if (result.account != selection.account || result.semester != selection.source.semester) return@ResultEffect
+        selection.replace(result.visible, result.chosen)
+        if (result.saved && selection.selected.isEmpty()) finishAuditSelection()
+    }
     if (feature == AcademicFeature.CourseTimetable) ResultEffect<SchoolTimetableFilterResult> { result ->
         if (schoolFilters != result.filters) {
             viewModel.setSchoolTimetableFilters(result.filters)
@@ -361,90 +394,125 @@ private fun StudyCatalogScreen(
     val showSearch = feature != AcademicFeature.AcademicProgress && (!secondClassroom || pager.currentPage == 1 || isMyEventsPage)
     var personalQuery by rememberSaveable { mutableStateOf("") }
     Scaffold(topBar = {
-        PomTopAppBar(
-            title = { Text(title) },
-            navigationIcon = { BackIconButton(onClick = { backStack.removeLastOrNull() }) },
-            actions = {
-                if (feature == AcademicFeature.CourseTimetable) {
-                    IconButton(onClick = { backStack.add(SchoolSemesterRoute(state.semester.toString(), manageTimetables = true)) }) {
-                        Icon(
-                            Icons.Rounded.CalendarMonth,
-                            stringResource(Res.string.switch_semester)
-                        )
-                    }
-                    IconButton(onClick = { backStack.add(SchoolTimetableDataRoute) }) {
-                        Icon(
-                            Icons.Rounded.Storage,
-                            stringResource(Res.string.manage_local_timetables)
-                        )
-                    }
-                }
-                AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
-            },
-            footer = {
-                if (labels.size > 1) {
-                    StudyTabs(
-                        labels,
-                        pager.currentPage,
-                        scrollable = feature == AcademicFeature.AcademicPlan || feature == AcademicFeature.Extracurricular,
-                        showDivider = showSearch,
-                    ) { i ->
-                        scope.launch { pager.animateScrollToPage(i) }
-                    }
-                }
-                if (feature == AcademicFeature.CourseTimetable) {
-                    SchoolTimetableSearch(
-                        query = query,
-                        filters = schoolFilters,
-                        source = state.catalog?.schoolTimetable,
-                        onQuery = {
-                            query = it
-                            viewModel.setLocalQuery(it)
-                            gridStates[0]?.requestScrollToItem(0)
-                            if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
-                        },
-                        onClearFilters = {
-                            viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
-                            gridStates[0]?.requestScrollToItem(0)
-                            if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
-                        },
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = if (feature == AcademicFeature.CourseTimetable) {
+                val size = rememberTextMeasurer().measure(title, MaterialTheme.typography.titleLarge, maxLines = 1).size
+                // 返回键、四个操作按钮及标题边距，按当前语言和字号预留空间。
+                maxWidth < 272.dp + with(LocalDensity.current) { size.width.toDp() }
+            } else false
+            val inlineAuditFilter = maxWidth >= 260.dp + 160.dp * LocalDensity.current.fontScale
+            PomTopAppBar(
+                title = {
+                    if (feature == AcademicFeature.CourseTimetable) Text(
+                        if (auditSelection?.active == true) stringResource(Res.string.audit_batch_operations) else title,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                } else if (showSearch) {
-                    StudySearch(
-                        if (isMyEventsPage) personalQuery else query, { newQuery ->
-                            if (isMyEventsPage) personalQuery = newQuery else query = newQuery
-                            if (secondClassroom) gridState?.requestScrollToItem(0)
-                            if (feature == AcademicFeature.AcademicPlan) {
-                                gridState?.requestScrollToItem(0)
+                    else Text(title)
+                },
+                navigationIcon = {
+                    BackIconButton(onClick = {
+                        if (auditSelection?.active == true) finishAuditSelection() else backStack.removeLastOrNull()
+                    })
+                },
+                actions = {
+                    if (auditSelection != null) SchoolAuditToolbar(auditSelection, auditedOnly, ::finishAuditSelection)
+                    if (feature == AcademicFeature.CourseTimetable) {
+                        if (auditSelection?.active != true) {
+                            SchoolTimetableActions(
+                                compact = compact,
+                                onSemester = {
+                                    backStack.add(SchoolSemesterRoute(state.semester.toString(), manageTimetables = true))
+                                },
+                                onManage = { backStack.add(SchoolTimetableDataRoute) },
+                                onRefresh = viewModel::refresh,
+                            )
+                        }
+                    } else AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
+                },
+                footer = {
+                    if (labels.size > 1) {
+                        StudyTabs(
+                            labels,
+                            pager.currentPage,
+                            scrollable = feature == AcademicFeature.AcademicPlan || feature == AcademicFeature.Extracurricular,
+                            showDivider = showSearch,
+                        ) { i ->
+                            scope.launch { pager.animateScrollToPage(i) }
+                        }
+                    }
+                    if (feature == AcademicFeature.CourseTimetable) {
+                        SchoolTimetableSearch(
+                            query = query,
+                            filters = schoolFilters,
+                            inlineAuditFilter = inlineAuditFilter,
+                            auditedOnly = auditedOnly,
+                            onToggleAudited = {
+                                auditedOnly = !auditedOnly
+                                gridStates[0]?.requestScrollToItem(0)
+                                if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
+                            },
+                            source = state.catalog?.schoolTimetable,
+                            onQuery = {
+                                query = it
+                                viewModel.setLocalQuery(it)
+                                gridStates[0]?.requestScrollToItem(0)
+                                if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
+                            },
+                            onClearFilters = {
+                                viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
+                                gridStates[0]?.requestScrollToItem(0)
+                                if (backStack.lastOrNull().studyDetailRoute()?.schoolTimetable != null) backStack.removeLastOrNull()
+                            },
+                        )
+                        if (auditSelection != null) {
+                            val motion = MaterialTheme.motionScheme
+                            AnimatedVisibility(
+                                visibleState = auditSelection.summaryVisibility,
+                                enter = expandVertically(motion.fastSpatialSpec(), expandFrom = Alignment.Top) +
+                                    fadeIn(motion.fastEffectsSpec()),
+                                exit = shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
+                                    fadeOut(motion.fastEffectsSpec()),
+                            ) {
+                                SchoolAuditSummary(auditSelection, groups.firstOrNull()?.records.orEmpty())
                             }
-                        }, when (feature) {
-                            AcademicFeature.Extracurricular -> stringResource(Res.string.search)
-                            AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
-                            else -> stringResource(Res.string.search_teaching_plan)
-                        },
-                        Modifier.padding(
-                            start = 16.dp,
-                            top = 16.dp,
-                            end = 16.dp,
-                            bottom = 8.dp
-                        )
-                    )
-                }
-                key(account, if (secondClassroom) pager.currentPage else null) {
-                    if (isMyEventsPage) {
-                        val status = myEventsCacheStatus.value
-                        CachedAcademicTimestamp(status.timestamp, status.updating)
-                    } else {
-                        val pageState = if (secondClassroom) tabStates[pager.currentPage] else state
-                        CachedAcademicTimestamp(
-                            pageState?.cachedAtMillis,
-                            updating = pageState?.updating == true,
-                            manualRefresh = pageState?.refreshing == true,
+                        }
+                    } else if (showSearch) {
+                        StudySearch(
+                            if (isMyEventsPage) personalQuery else query, { newQuery ->
+                                if (isMyEventsPage) personalQuery = newQuery else query = newQuery
+                                if (secondClassroom) gridState?.requestScrollToItem(0)
+                                if (feature == AcademicFeature.AcademicPlan) {
+                                    gridState?.requestScrollToItem(0)
+                                }
+                            }, when (feature) {
+                                AcademicFeature.Extracurricular -> stringResource(Res.string.search)
+                                AcademicFeature.Teachers -> stringResource(Res.string.search_instructor_name)
+                                else -> stringResource(Res.string.search_teaching_plan)
+                            },
+                            Modifier.padding(
+                                start = 16.dp,
+                                top = 16.dp,
+                                end = 16.dp,
+                                bottom = 8.dp
+                            )
                         )
                     }
-                }
-            },
-        )
+                    key(account, if (secondClassroom) pager.currentPage else null) {
+                        if (isMyEventsPage) {
+                            val status = myEventsCacheStatus.value
+                            CachedAcademicTimestamp(status.timestamp, status.updating)
+                        } else {
+                            val pageState = if (secondClassroom) tabStates[pager.currentPage] else state
+                            CachedAcademicTimestamp(
+                                pageState?.cachedAtMillis,
+                                updating = pageState?.updating == true,
+                                manualRefresh = pageState?.refreshing == true,
+                            )
+                        }
+                    }
+                },
+            )
+        }
     }, floatingActionButton = { gridState?.let { BackToTopButton(it) } }) { padding ->
         PomPullToRefreshBox(
             state.refreshing && !isMyEventsPage,
@@ -503,10 +571,13 @@ private fun StudyCatalogScreen(
                                         feature == AcademicFeature.AcademicPlan && courseNames.matches(record.title, keyword)
                                 }
                             }
+                            if (auditSelection != null) {
+                                KeepCoursePosition(auditSelection, pageGridState, records)
+                            }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 val moreEvents = secondClassroom && page == 1 && pageState.catalog?.hasMore == true
                                 if (records.isEmpty() && pageState.error == null && !moreEvents) EmptyContent(
-                                    message = if (feature == AcademicFeature.CourseTimetable && (schoolFilters.isActive || query.isNotBlank())) stringResource(
+                                    message = if (feature == AcademicFeature.CourseTimetable && (auditedOnly || schoolFilters.isActive || query.isNotBlank())) stringResource(
                                         Res.string.no_matching_sessions
                                     ) else if (query.isNotBlank()) stringResource(Res.string.no_matching_records) else stringResource(
                                         Res.string.no_records
@@ -533,7 +604,10 @@ private fun StudyCatalogScreen(
                                         records,
                                         key = { _, record -> record.id }) { index, record ->
                                         if (schoolText != null) {
-                                            SchoolTimetableRow(record, schoolText.separator) {
+                                            SchoolTimetableRow(
+                                                record, schoolText.separator, auditSelection,
+                                                captureAnchor = { pageGridState.courseAnchor(record.id) },
+                                            ) {
                                                 backStack.openStudyDetail(record.detail)
                                             }
                                             return@itemsIndexed
@@ -604,6 +678,46 @@ private fun StudyCatalogScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SchoolTimetableActions(
+    compact: Boolean,
+    onSemester: () -> Unit,
+    onManage: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val semester = stringResource(Res.string.switch_semester)
+    val manage = stringResource(Res.string.manage_local_timetables)
+    if (!compact) {
+        IconButton(onClick = onSemester) { Icon(Icons.Rounded.CalendarMonth, semester) }
+        IconButton(onClick = onManage) { Icon(Icons.Rounded.Storage, manage) }
+        AcademicRefreshAction(onRefresh)
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, stringResource(Res.string.timetable_more_actions))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(semester) },
+                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
+                onClick = { expanded = false; onSemester() },
+            )
+            DropdownMenuItem(
+                text = { Text(manage) },
+                leadingIcon = { Icon(Icons.Rounded.Storage, null) },
+                onClick = { expanded = false; onManage() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.refresh)) },
+                leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                onClick = { expanded = false; onRefresh() },
+            )
         }
     }
 }

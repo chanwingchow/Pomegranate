@@ -114,6 +114,26 @@ class TimetableRepositoryTest {
     }
 
     @Test
+    fun batchAuditsSkipEnrollmentAndPreserveUnselectedClasses() = runTest {
+        val session = TimetableTestSession().apply { userId.value = MockAcademicAffairs.USER_ID }
+        val repository = TimetableRepository(MockAcademicAffairs(0, 0), session, memoryAcademicSnapshots())
+        val account = LocalAccount(MockAcademicAffairs.USER_ID)
+        val term = Semester.now()
+        val enrolled = repository.getTimetable(term).courses.first()
+        val first = enrolled.copy(name = "书法", clazz = "一班")
+        val second = first.copy(clazz = "二班")
+        val third = first.copy(sections = setOf(9, 10))
+        val audits = repository.observeAuditedCourses(account, term)
+        assertTrue(repository.setCoursesAudited(account, term, listOf(first, enrolled, second, first, third), true))
+        assertEquals(listOf(first, second, third).map { it.copy(isAudited = true) }, audits.first())
+        assertFalse(repository.setCoursesAudited(account, term, listOf(enrolled), true))
+        assertTrue(repository.setCoursesAudited(account, term, listOf(first, third), false))
+        assertEquals(listOf(second.copy(isAudited = true)), audits.first())
+        assertTrue(repository.setCoursesAudited(account, term, listOf(first, second), false))
+        assertTrue(repository.observeAuditedSemesters(account).first().isEmpty())
+    }
+
+    @Test
     fun auditedMeetingsAreLocalToTheAccountAndSemesterAndSurviveRefresh() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         val session = TimetableTestSession().apply { userId.value = MockAcademicAffairs.USER_ID }

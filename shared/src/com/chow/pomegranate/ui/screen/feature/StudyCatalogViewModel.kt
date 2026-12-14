@@ -3,6 +3,7 @@ package com.chow.pomegranate.ui.screen.feature
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chow.pomegranate.repository.*
+import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionExpiredException
@@ -43,6 +44,14 @@ class StudyCatalogViewModel(
         field = MutableStateFlow(emptyMap())
     val schoolTimetableFilters: StateFlow<SchoolTimetableFilters>
         field = MutableStateFlow(SchoolTimetableFilters())
+
+    private var auditSelection: SchoolAuditSelection? = null
+
+    internal fun auditSelectionFor(account: LocalAccount, source: CourseTimetable): SchoolAuditSelection {
+        val current = auditSelection
+        if (current != null && current.account == account && current.source == source) return current
+        return SchoolAuditSelection(account, source).also { auditSelection = it }
+    }
 
     fun setSchoolTimetableFilters(filters: SchoolTimetableFilters) {
         schoolTimetableFilters.value = filters.normalized()
@@ -116,6 +125,7 @@ class StudyCatalogViewModel(
         account: LocalAccount? = loadedForAccount ?: sessionAccount(),
     ) {
         val sameOwner = this.feature == feature && loadedForAccount == account
+        if (!sameOwner || state.value.semester != semester) auditSelection = null
         if (!sameOwner) {
             pages.reset()
             tabStates.value = emptyMap()
