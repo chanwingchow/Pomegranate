@@ -1,11 +1,13 @@
 package com.chow.pomegranate.ui.screen.campusmap
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -219,7 +221,7 @@ private fun CampusMapContent(
 
     ResultEffect<CampusMapPlaceSelection> { result ->
         maps[result.campus]?.places?.firstOrNull { it.id == result.placeId }?.let { place ->
-            choose(CampusPlaceMatch(result.campus, place), recenter = result.recenter)
+            choose(CampusPlaceMatch(result.campus, place), recenter = true)
         }
     }
 
@@ -521,7 +523,14 @@ internal fun CampusPlaceRow(
             Text(listOfNotNull(campus?.let { campusMapCampusText(it) }, campusMapCategoryText(place.category), place.aliases.firstOrNull())
                 .joinToString(" · "))
         },
-        leadingContent = { Icon(place.icon, null) },
+        leadingContent = {
+            val symbol = place.deliveryIcon
+            if (symbol == null) {
+                Icon(place.icon, null)
+            } else {
+                Icon(symbol, null, Modifier.size(24.dp).background(Color.White, CircleShape).padding(2.dp), tint = Color.Unspecified)
+            }
+        },
         modifier = modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     )

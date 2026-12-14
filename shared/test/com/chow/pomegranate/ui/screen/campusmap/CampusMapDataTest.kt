@@ -10,6 +10,24 @@ import kotlinx.coroutines.test.runTest
 
 class CampusMapDataTest {
     @Test
+    fun deliverySymbolsDistinguishPickupPointsAndMatchAcrossCampuses() = runTest {
+        val maps = loadCampusMaps()
+        fun symbols(campus: Campus) = maps.getValue(campus).places
+            .filter { it.group == PlaceGroup.Delivery }
+            .associate { it.name to it.deliveryIcon?.name }
+
+        val foshan = symbols(Campus.Foshan)
+        val canton = symbols(Campus.Canton)
+        assertEquals(6, foshan.values.filterNotNull().distinct().size)
+        assertEquals("SF", foshan["顺丰速运（四饭）"])
+        assertEquals("ChinaPost", foshan["中国邮政（四饭）"])
+        assertEquals(foshan["顺丰速运（四饭）"], canton["顺丰速运"])
+        assertEquals(foshan["中国邮政（四饭）"], canton["中国邮政"])
+        assertEquals("ZTO", canton["中通快递"])
+        assertNull(canton.getValue("快递服务中心"))
+    }
+
+    @Test
     fun demoActivityLocationsCoverMappedAndUnmappedPlaces() = runTest {
         val maps = loadCampusMaps()
         val activities = MockExtracurricularActivity(0).activity

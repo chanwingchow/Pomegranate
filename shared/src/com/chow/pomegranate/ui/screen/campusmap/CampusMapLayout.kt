@@ -6,9 +6,23 @@ import androidx.compose.ui.geometry.Size
 
 internal data class MapMarker(val point: Offset, val places: List<CampusPlace>) {
     val anchor: CampusPlace get() = places.first()
+    val grouped: Boolean get() = places.size > 1
+
+    fun displayGroup(filter: PlaceGroup): PlaceGroup = when {
+        !grouped -> anchor.group
+        filter != PlaceGroup.All -> filter
+        places.all { it.group == anchor.group } -> anchor.group
+        else -> PlaceGroup.All
+    }
 }
 
 internal data class MapLabel(val marker: MapMarker, val bounds: Rect)
+
+// Keep even the closest distinct locations (about 3.9 m apart) independently tappable.
+internal fun maxMapZoom(fit: Float, density: Float): Float = maxOf(5f, 10f * density / fit)
+
+internal fun mapScaleMeters(dpPerMeter: Float): Int =
+    listOf(200, 100, 50, 20, 10, 5, 2, 1).firstOrNull { it * dpPerMeter <= 104f } ?: 1
 
 internal fun layoutMapMarkers(
     places: List<CampusPlace>,
@@ -38,11 +52,12 @@ internal fun layoutMapMarkers(
     return groups.map { (point, members) -> MapMarker(point, members) }
 }
 
-/** Positions are relative to the scaled map, so translating the viewport never rearranges labels. */
+/** Try positions in a stable order, falling back when an edge or control blocks the label. */
 internal fun layoutMapLabels(
     markers: List<MapMarker>,
     gap: Float,
     markerRadius: (MapMarker) -> Float,
+    fits: (Rect) -> Boolean = { true },
     labelSize: (MapMarker) -> Size,
 ): List<MapLabel> {
     val markerBounds = markers.map { Rect(it.point, markerRadius(it)) }
@@ -58,7 +73,7 @@ internal fun layoutMapLabels(
                 Offset(x - size.width / 2, y + distance),
             )
             val bounds = candidates.asSequence().map { Rect(it, size) }.firstOrNull { candidate ->
-                markerBounds.none { it.overlaps(candidate) } &&
+                fits(candidate) && markerBounds.none { it.overlaps(candidate) } &&
                     none { it.bounds.inflate(gap).overlaps(candidate) }
             }
             if (bounds != null) add(MapLabel(marker, bounds))

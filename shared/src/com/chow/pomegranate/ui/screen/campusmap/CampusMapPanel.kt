@@ -44,7 +44,7 @@ internal data class CampusMapPanelRoute(
     val placeIds: List<String> = emptyList(),
 ) : NavKey
 
-internal data class CampusMapPlaceSelection(val campus: Campus, val placeId: String, val recenter: Boolean)
+internal data class CampusMapPlaceSelection(val campus: Campus, val placeId: String)
 
 @Composable
 internal fun CampusMapPanel(route: CampusMapPanelRoute) {
@@ -106,7 +106,7 @@ private fun CampusMapDirectory(map: CampusMap, route: CampusMapPanelRoute) {
         ) {
             items(places, key = CampusPlace::id) { place ->
                 CampusPlaceRow(place) {
-                    results.sendResult(CampusMapPlaceSelection(route.campus, place.id, recenter = !grouped))
+                    results.sendResult(CampusMapPlaceSelection(route.campus, place.id))
                     backStack.removeLastOrNull()
                 }
             }
