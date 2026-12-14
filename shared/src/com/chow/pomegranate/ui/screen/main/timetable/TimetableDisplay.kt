@@ -1,6 +1,9 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
+import com.chow.pomegranate.repository.TimetableCourseCustomization
+import com.chow.pomegranate.repository.lessonKey
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.academic.affairs.model.sameTeachingWeeks
 import com.chow.pomegranate.service.academic.affairs.model.parseWeekRanges
 import kotlinx.datetime.DayOfWeek
 
@@ -16,6 +19,13 @@ private const val SECTIONS_PER_ROW = 2
 /** 起止节次均从 1 开始，包含最后一节。 */
 internal data class TimetableBlock(val first: Int, val last: Int, val courses: List<TimetableCourse>)
 
+/** 卡片底色覆盖完整节次，标题和角标只占未被遮挡的部分。 */
+internal data class TimetableLayer(
+    val visible: TimetableBlock,
+    val first: Int = visible.first,
+    val last: Int = visible.last,
+)
+
 /**
  * 课表展示模型。
  *
@@ -25,7 +35,19 @@ internal data class TimetableBlock(val first: Int, val last: Int, val courses: L
  */
 class TimetableDisplay(
     val courses: Map<Int, Map<DayOfWeek, List<TimetableCourse>>>,
+    internal val sources: Map<TimetableCourse, List<TimetableCourse>> = emptyMap(),
 ) {
+    internal fun displayCustomizations(values: Map<String, TimetableCourseCustomization>): Map<String, TimetableCourseCustomization> {
+        if (values.isEmpty() || sources.isEmpty()) return values
+        return values.toMutableMap().apply {
+            for ((course, parts) in sources) {
+                val key = course.lessonKey()
+                val value = values[parts.first().lessonKey()]
+                if (value == null) remove(key) else put(key, value)
+            }
+        }
+    }
+
     /** 返回第 [row] 行 [dayOfWeek] 的课程。 */
     fun coursesAt(
         row: Int,
@@ -53,6 +75,42 @@ class TimetableDisplay(
         return blocks
     }
 
+    /** 重叠课程随节次变化时，前景课程仍只画一次。详情保留每门课的真实节次。 */
+    internal fun cardsFor(day: DayOfWeek, week: Int): List<TimetableBlock> {
+        val cards = mutableListOf<TimetableBlock>()
+        for (block in blocksFor(day, week)) {
+            val previous = cards.lastOrNull()
+            if (previous != null && previous.last + 1 == block.first &&
+                previous.courses.first() == block.courses.first()
+            ) {
+                cards[cards.lastIndex] = previous.copy(
+                    last = block.last,
+                    courses = (previous.courses + block.courses).distinct().sortedBy { !it.isInWeek(week) },
+                )
+            } else {
+                cards += block
+            }
+        }
+        return cards
+    }
+
+    /** 部分可见的非本周课排在底下，只沿连续节次延伸到本周课背后。 */
+    internal fun layersFor(day: DayOfWeek, week: Int): List<TimetableLayer> {
+        val cards = cardsFor(day, week)
+        val (front, back) = cards.partition { it.courses.first().isInWeek(week) }
+        if (front.isEmpty() || back.isEmpty()) return cards.map { TimetableLayer(it) }
+        val occupied = front.flatMap { it.first..it.last }.toSet()
+        val backgrounds = back.map { card ->
+            val sections = card.courses.first().sections
+            var first = card.first
+            var last = card.last
+            while (first - 1 in occupied && first - 1 in sections) first--
+            while (last + 1 in occupied && last + 1 in sections) last++
+            TimetableLayer(card, first, last)
+        }
+        return backgrounds + front.map { TimetableLayer(it) }
+    }
+
     companion object {
         /**
          * 由 [courses] 构建展示模型。
@@ -63,10 +121,12 @@ class TimetableDisplay(
             courses: List<TimetableCourse>,
             week: Int = 1,
             includeOtherWeeks: Boolean = false,
+            customizations: Map<String, TimetableCourseCustomization> = emptyMap(),
         ): TimetableDisplay {
             val grouped = mutableMapOf<Int, MutableMap<DayOfWeek, MutableList<TimetableCourse>>>()
 
-            courses.forEach { course ->
+            val sources = mutableMapOf<TimetableCourse, List<TimetableCourse>>()
+            mergeMeetings(courses, customizations, sources).forEach { course ->
                 // 按选中周次过滤，避免显示整学期的课
                 if (!includeOtherWeeks && !course.isInWeek(week)) return@forEach
 
@@ -78,7 +138,7 @@ class TimetableDisplay(
                     }
             }
 
-            return TimetableDisplay(grouped)
+            return TimetableDisplay(grouped, sources)
         }
     }
 }
@@ -91,4 +151,53 @@ class TimetableDisplay(
 internal fun TimetableCourse.isInWeek(week: Int): Boolean {
     val ranges = parseWeekRanges(weeksString)
     return ranges.isEmpty() || ranges.any { week in it }
+}
+
+/** 只拼接同一上课时段内的连续记录。保留输入顺序，避免改变冲突课程的显示优先级。 */
+private fun mergeMeetings(
+    courses: List<TimetableCourse>,
+    customizations: Map<String, TimetableCourseCustomization>,
+    sources: MutableMap<TimetableCourse, List<TimetableCourse>>,
+): List<TimetableCourse> {
+    val result = courses.toMutableList<TimetableCourse?>()
+    val groups = courses.indices.filter { i ->
+        val sections = courses[i].sections
+        val start = sections.minOrNull() ?: return@filter false
+        val end = sections.max()
+        start >= 1 && end <= 12 && end - start + 1 == sections.size && (start - 1) / 4 == (end - 1) / 4
+    }.groupBy { i ->
+        val course = courses[i]
+        val customization = if (customizations.isEmpty()) null else customizations[course.lessonKey()]
+        val period = (course.sections.min() - 1) / 4
+        Triple(course.copy(sections = emptySet(), weeksString = ""), period, customization)
+    }
+    for (group in groups.values) {
+        if (group.size < 2) continue
+        // 同一门课可能有交错排列的单双周记录，先按授课周次分开，再判断是否相邻。
+        val byWeeks = mutableListOf<MutableList<Int>>()
+        for (index in group.sortedBy { courses[it].sections.min() }) {
+            val matching = byWeeks.firstOrNull {
+                sameTeachingWeeks(courses[it.first()].weeksString, courses[index].weeksString)
+            }
+            if (matching == null) byWeeks.add(mutableListOf(index)) else matching.add(index)
+        }
+        for (ordered in byWeeks) {
+            var start = 0
+            for (end in 1..ordered.size) {
+                if (end < ordered.size &&
+                    courses[ordered[end - 1]].sections.max() + 1 == courses[ordered[end]].sections.min()
+                ) continue
+                val indices = ordered.subList(start, end)
+                start = end
+                if (indices.size < 2) continue
+                val parts = indices.map { courses[it] }
+                val merged = parts.first().copy(sections = parts.flatMap { it.sections }.toSet())
+                if (merged in courses) continue
+                indices.forEach { result[it] = null }
+                result[indices.min()] = merged
+                sources[merged] = parts
+            }
+        }
+    }
+    return result.filterNotNull()
 }

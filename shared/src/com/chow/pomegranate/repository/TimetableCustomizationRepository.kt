@@ -32,6 +32,7 @@ data class TimetableLesson(
     val clazz: String?,
     val isAudited: Boolean = false,
     val isFromSelection: Boolean = false,
+    val sources: List<TimetableCourse> = emptyList(),
 )
 
 internal fun Timetable.ownerKey(): String = timetableOwnerKey(userId, semester)
@@ -39,8 +40,7 @@ internal fun Timetable.ownerKey(): String = timetableOwnerKey(userId, semester)
 internal fun timetableOwnerKey(userId: String, semester: Semester): String =
     Json.encodeToString(listOf(userId, semester.toString()))
 
-internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
-    owner,
+internal fun TimetableCourse.lessonKey(): String =
     Json.encodeToString(
         listOf(
             name.trim(),
@@ -52,7 +52,10 @@ internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
             isFromSelection -> listOf("selection", teacher.orEmpty(), classroom.orEmpty(), weeksString)
             else -> emptyList()
         }
-    ),
+    )
+
+internal fun TimetableCourse.lesson(owner: String) = TimetableLesson(
+    owner, lessonKey(),
     name, teacher, classroom, weeksString, dayOfWeek.ordinal, sections.sorted(), clazz, isAudited, isFromSelection
 )
 
@@ -79,8 +82,10 @@ class TimetableCustomizationRepository(private val preferences: AppPreferenceRep
         val title = name.trim().takeUnless { it == lesson.name.trim() }
         val value = TimetableCourseCustomization(room, note.trim(), title)
         val entries = get(lesson.owner).toMutableMap()
-        if (value == TimetableCourseCustomization()) entries.remove(lesson.key) else entries[lesson.key] =
-            value
+        val keys = lesson.sources.map { it.lessonKey() }.ifEmpty { listOf(lesson.key) }
+        for (key in keys) {
+            if (value == TimetableCourseCustomization()) entries.remove(key) else entries[key] = value
+        }
         preferences.set(
             storageKey(lesson.owner),
             entries.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) })

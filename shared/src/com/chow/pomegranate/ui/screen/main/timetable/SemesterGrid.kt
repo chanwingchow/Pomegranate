@@ -17,8 +17,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SemesterGrid(route: TimetableImageRoute, style: TimetableCardStyle) {
     val table = route.timetable
-    val display = remember(table, route.week) {
-        TimetableDisplay.of(table.courses, route.week, includeOtherWeeks = true)
+    val display = remember(table, route.week, route.customizations) {
+        TimetableDisplay.of(table.courses, route.week, includeOtherWeeks = true, customizations = route.customizations)
     }
     val unscheduled = table.courses.filter { course -> course.sections.none { it in 1..TIMETABLE_ROW_COUNT * 2 } }
     Column(Modifier.fillMaxSize()) {

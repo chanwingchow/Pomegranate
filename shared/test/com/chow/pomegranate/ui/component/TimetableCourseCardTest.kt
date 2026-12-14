@@ -24,6 +24,8 @@ class TimetableCourseCardTest {
         assertEquals("实验楼\n135", compactTimetableClassroom("实验楼（SS）135"))
         assertEquals("厚德楼\n104", compactTimetableClassroom("厚德楼(SJ3)104"))
         assertEquals("同心楼\n402-1", compactTimetableClassroom("同心楼402-1"))
+        assertEquals("同心楼\n305", compactTimetableClassroom("同心楼305-计算机专业实验室"))
+        assertEquals("同心楼\n402-1", compactTimetableClassroom("同心楼402-1－计算机机房"))
         assertEquals("北三\n503", compactTimetableClassroom("北三503"))
         assertEquals("教学楼\nA105", compactTimetableClassroom("教学楼 A105"))
     }

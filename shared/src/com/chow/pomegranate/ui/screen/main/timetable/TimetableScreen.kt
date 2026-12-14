@@ -241,9 +241,9 @@ private fun TimetableContent(
                 detail.copy(week = settledWeek)
         }
     }
-    fun open(courses: List<TimetableCourse>, row: Int, column: Int, page: Int) {
+    fun open(display: TimetableDisplay, courses: List<TimetableCourse>, row: Int, column: Int, page: Int) {
         val timetable = success?.timetable ?: return
-        val route = timetableCourseRoute(timetable, courses, page, row, column)
+        val route = timetableCourseRoute(timetable, courses, page, row, column, display.sources)
         val previous = backStack.lastOrNull() as? TimetableCourseRoute
         if (previous != null) {
             backStack.removeLastOrNull()
@@ -386,8 +386,8 @@ private fun TimetableContent(
                         val display = remember(
                             value.timetable,
                             pageWeek,
-                            showOtherWeeks
-                        ) { TimetableDisplay.of(value.timetable.courses, pageWeek, showOtherWeeks) }
+                            showOtherWeeks, customizations,
+                        ) { TimetableDisplay.of(value.timetable.courses, pageWeek, showOtherWeeks, customizations) }
                         val courses =
                             display.courses.values.flatMap { it[DayOfWeek.entries[pageDay]].orEmpty() }
                                 .distinct()
@@ -398,7 +398,7 @@ private fun TimetableContent(
                             TimetableDay(
                                 courses,
                                 value.timetable,
-                                customizations,
+                                remember(display) { display.displayCustomizations(customizations) },
                                 courseColors,
                                 pageWeek,
                                 campus,
@@ -407,7 +407,7 @@ private fun TimetableContent(
                                 onToolbarExpandedChange
                             ) {
                                 open(
-                                    listOf(it),
+                                    display, listOf(it),
                                     ((it.sections.minOrNull() ?: 1) - 1) / 2,
                                     pageDay,
                                     pageWeek
@@ -423,8 +423,8 @@ private fun TimetableContent(
                     val display = remember(
                         value.timetable,
                         page,
-                        showOtherWeeks
-                    ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks) }
+                        showOtherWeeks, customizations,
+                    ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks, customizations) }
                     TimetableWeekPage(
                         display, value.timetable, customizations, courseColors,
                         page, campus, currentWeek, today,
@@ -436,7 +436,7 @@ private fun TimetableContent(
                         bottom = bottom,
                         toolbarExpanded = toolbarExpanded,
                         onToolbarExpandedChange = onToolbarExpandedChange,
-                        onClick = { courses, row, column -> open(courses, row, column, page) },
+                        onClick = { courses, row, column -> open(display, courses, row, column, page) },
                     )
                 }
             }
@@ -937,8 +937,9 @@ internal fun TimetableWeekPage(
     onToolbarExpandedChange: (Boolean) -> Unit = {},
     onClick: ((List<TimetableCourse>, Int, Int) -> Unit)? = null,
 ) {
+    val displayedValues = remember(display, customizations) { display.displayCustomizations(customizations) }
     val exporting = onClick == null
-    val blocks = remember(display, week) { DayOfWeek.entries.map { display.blocksFor(it, week) } }
+    val blocks = remember(display, week) { DayOfWeek.entries.map { display.layersFor(it, week) } }
     val selection = if (exporting) emptySet() else
         (LocalBackStack.current.lastOrNull() as? TimetableCourseRoute)?.lessons.orEmpty()
             .map { it.key }.toSet()
@@ -970,13 +971,13 @@ internal fun TimetableWeekPage(
                 }
                 TimetableWeekGrid(
                     blocks, rowHeight, wide, periodGutter, columnSpacing, campus, gridModifier,
-                ) { slot, row, day, modifier ->
+                ) { slot, row, day, modifier, contentPadding ->
                     val first = slot.courses.first()
                     val key = first.lesson(owner).key
                     CourseCell(
-                        first, slot.courses.size, modifier, slot.first == slot.last, wide,
+                        first, slot.courses.size, modifier, contentPadding, slot.first == slot.last, wide,
                         LocalTimetableDetailPane.current && key in selection,
-                        !first.isInWeek(week), customizations[key], courseColors[first.name],
+                        !first.isInWeek(week), displayedValues[key], courseColors[first.name],
                     ) { onClick?.invoke(slot.courses, row, day) }
                 }
             }
@@ -988,14 +989,14 @@ private val timetableRowGap = 8.dp
 
 @Composable
 private fun TimetableWeekGrid(
-    blocks: List<List<TimetableBlock>>,
+    blocks: List<List<TimetableLayer>>,
     rowHeight: Dp,
     wide: Boolean,
     periodGutter: Dp,
     columnSpacing: Dp,
     campus: Campus,
     modifier: Modifier,
-    cell: @Composable (TimetableBlock, Int, Int, Modifier) -> Unit,
+    cell: @Composable (TimetableBlock, Int, Int, Modifier, PaddingValues) -> Unit,
 ) {
     val showSeparatePeriods = campus == Campus.Canton
     val rowTimes = remember(campus) { sectionTimeRanges(campus).chunked(2) }
@@ -1060,14 +1061,21 @@ private fun TimetableWeekGrid(
                 }
             }
         }
-        blocks.forEachIndexed { day, slots ->
+        fun sectionTop(section: Int) =
+            stride * ((section - 1) / 2) + if (section % 2 == 0) half + 2.dp else 0.dp
+        fun sectionEnd(section: Int) =
+            stride * ((section - 1) / 2) + if (section % 2 == 0) rowHeight else half
+        blocks.forEachIndexed { day, layers ->
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                slots.forEach { slot ->
-                    val startRow = (slot.first - 1) / 2
-                    val endRow = (slot.last - 1) / 2
-                    val top = stride * startRow + if (slot.first % 2 == 0) half + 2.dp else 0.dp
-                    val end = stride * endRow + if (slot.last % 2 == 0) rowHeight else half
-                    cell(slot, startRow, day, Modifier.fillMaxWidth().offset(y = top).height(end - top))
+                layers.forEach { layer ->
+                    val slot = layer.visible
+                    val top = sectionTop(layer.first)
+                    val end = sectionEnd(layer.last)
+                    cell(
+                        slot, (slot.first - 1) / 2, day,
+                        Modifier.fillMaxWidth().offset(y = top).height(end - top),
+                        PaddingValues(top = sectionTop(slot.first) - top, bottom = end - sectionEnd(slot.last)),
+                    )
                 }
             }
         }
@@ -1079,6 +1087,7 @@ private fun CourseCell(
     course: TimetableCourse,
     count: Int,
     modifier: Modifier,
+    contentPadding: PaddingValues,
     singlePeriod: Boolean,
     wide: Boolean,
     selected: Boolean,
@@ -1097,6 +1106,7 @@ private fun CourseCell(
         selected = selected,
         otherWeek = otherWeek,
         count = count,
+        contentPadding = contentPadding,
         compactMetadata = singlePeriod,
         compactWeek = !wide,
         nameOverride = customization?.name,

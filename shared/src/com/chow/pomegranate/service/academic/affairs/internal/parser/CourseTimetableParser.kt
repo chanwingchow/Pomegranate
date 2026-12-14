@@ -3,6 +3,7 @@ package com.chow.pomegranate.service.academic.affairs.internal.parser
 import com.chow.pomegranate.service.academic.affairs.internal.parser.CourseTimetableParser.parseCourseCellFromHtml
 import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
+import com.chow.pomegranate.service.academic.affairs.model.parseSections
 import com.chow.pomegranate.service.foundation.Semester
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
@@ -126,7 +127,7 @@ internal object CourseTimetableParser {
     /**
      * 解析节次表头标签。
      *
-     * `0102` → `{1, 2}`；非四位纯数字时回退为提取所有两位数字。
+     * `0102` → `{1, 2}`；兼容单节、1-3 等区间和多节连写。
      */
     private fun parseSectionLabel(label: String): Set<Int> {
         if (label.length == 4) {
@@ -141,6 +142,7 @@ internal object CourseTimetableParser {
             }
         }
 
+        label.parseSections().takeIf { it.isNotEmpty() }?.let { return it }
         return sectionLabelRegex.findAll(label)
             .map { it.value.toInt() }
             .toSet()

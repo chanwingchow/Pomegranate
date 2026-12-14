@@ -33,6 +33,59 @@ class TimetableDisplayTest {
     }
 
     @Test
+    fun changingOverlapsKeepOneForegroundCardAndAllOriginalMeetingTimes() {
+        val day = DayOfWeek.THURSDAY
+        val practice = course("交互设计实践", day, setOf(1, 2, 3), "1-18周")
+        val media = course("数字媒体技术", day, setOf(1, 2), "2-18周(双)").copy(isAudited = true)
+        val finance = course("金融学概论", day, setOf(3, 4), "1-17周(单)").copy(isAudited = true)
+        val display = TimetableDisplay.of(listOf(practice, media, finance), 16, includeOtherWeeks = true)
+        assertEquals(
+            listOf(TimetableBlock(1, 3, listOf(practice, media, finance)), TimetableBlock(4, 4, listOf(finance))),
+            display.cardsFor(day, 16),
+        )
+        assertEquals(listOf(1..2, 3..3, 4..4), display.blocksFor(day, 16).map { it.first..it.last })
+        assertEquals(
+            listOf(TimetableBlock(1, 3, listOf(practice, media))),
+            TimetableDisplay.of(listOf(practice, media, finance), 16).cardsFor(day, 16),
+        )
+    }
+
+    @Test
+    fun otherWeekLayerExtendsBehindPracticeWithoutMovingItsVisibleLabel() {
+        val day = DayOfWeek.THURSDAY
+        val practice = course("交互设计实践", day, setOf(1, 2, 3), "1-18周")
+        val finance = course("金融学概论", day, setOf(3, 4), "1-17周(单)").copy(isAudited = true)
+        val courses = listOf(practice, finance)
+        val display = TimetableDisplay.of(courses, 16, includeOtherWeeks = true)
+        assertEquals(
+            listOf(
+                TimetableLayer(TimetableBlock(4, 4, listOf(finance)), first = 3),
+                TimetableLayer(TimetableBlock(1, 3, courses)),
+            ),
+            display.layersFor(day, 16),
+        )
+        assertEquals(
+            listOf(TimetableLayer(TimetableBlock(1, 3, listOf(practice)))),
+            TimetableDisplay.of(courses, 16).layersFor(day, 16),
+        )
+        assertEquals(display.cardsFor(day, 15).map { TimetableLayer(it) }, display.layersFor(day, 15))
+    }
+
+    @Test
+    fun otherWeekLayerCanEndUnderACurrentCourseButNeverBridgesAGap() {
+        val day = DayOfWeek.MONDAY
+        val active = course("本周", day, setOf(2, 3, 4), "1-18周")
+        val other = course("单周", day, setOf(1, 2), "1-17周(单)")
+        fun layers(sections: Set<Int>) = TimetableDisplay.of(
+            listOf(active, other.copy(sections = sections)), 16, includeOtherWeeks = true,
+        ).layersFor(day, 16)
+        val back = layers(other.sections).first()
+        assertEquals(1..2, back.first..back.last)
+        assertEquals(1, back.visible.last)
+        assertTrue(layers(setOf(1, 3)).all { it == TimetableLayer(it.visible) })
+    }
+
+    @Test
     fun halfRowsOnlyGroupMeetingsThatActuallyShareAPeriod() {
         val day = DayOfWeek.MONDAY
         val first = course("实验课", day, setOf(1, 2, 3))

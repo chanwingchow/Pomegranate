@@ -102,6 +102,21 @@ class TimetableCustomizationRepositoryTest {
     }
 
     @Test
+    fun mergedMeetingUpdatesAndResetsBothOriginalKeys() = runBlocking {
+        withDatabase { db ->
+            val table = MockAcademicAffairs(0, 0).enrollment.getTimetable(Semester.now())
+            val course = table.courses.first().copy(isAudited = true)
+            val parts = listOf(course.copy(sections = setOf(9, 10)), course.copy(sections = setOf(11)))
+            val lesson = course.copy(sections = setOf(9, 10, 11)).lesson(table.ownerKey()).copy(sources = parts)
+            val repository = TimetableCustomizationRepository(AppPreferenceRepository(db))
+            repository.save(lesson, "同心楼305", "带书")
+            assertEquals(parts.map { it.lesson(lesson.owner).key }.toSet(), repository.get(lesson.owner).keys)
+            repository.save(lesson, lesson.classroom.orEmpty(), "")
+            assertTrue(repository.get(lesson.owner).isEmpty())
+        }
+    }
+
+    @Test
     fun editsAreIsolatedByAccountSemesterAndLessonTime() = runBlocking {
         withDatabase { db ->
             val timetable = MockAcademicAffairs(0, 0).enrollment.getTimetable(Semester.now())

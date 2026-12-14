@@ -65,6 +65,7 @@ internal fun TimetableCourseCard(
     classroomOverride: String? = null,
     colorOverride: Color? = null,
     badge: CourseBadge? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -123,7 +124,7 @@ internal fun TimetableCourseCard(
                     drawContent()
                     translate(inset, inset) { drawOutline(outline, colors.outline, style = stroke) }
                 }
-            } else Modifier)) {
+            } else Modifier).padding(contentPadding)) {
                 val compactWide = wide && maxHeight < 104.dp
                 val smallCell = compactMetadata && maxWidth < 40.dp
                 val showRoom = !compactMetadata || maxHeight >= 64.dp
@@ -228,8 +229,12 @@ private val buildingAndRoom = Regex(
         """(?:(?:\([A-Z]{2,4}\d{0,2}\)|（[A-Z]{2,4}\d{0,2}）)[ \u3000]*)?([A-Za-z]*\d.*)$"""
 )
 
+// 门牌号后的中文用途说明只在紧凑课表隐藏，保留 402-1 等子房间号。
+private val roomWithDescription = Regex("""^([A-Za-z]*\d+[A-Za-z]?(?:-\d+)?)\s*[-－—]\s*[\u4e00-\u9fff].*$""")
+
 internal fun compactTimetableClassroom(value: String): String {
     val match = buildingAndRoom.matchEntire(value) ?: return value
     val (_, building, room) = match.groupValues
-    return "$building\n$room"
+    val number = roomWithDescription.matchEntire(room)?.groupValues?.get(1) ?: room
+    return "$building\n$number"
 }

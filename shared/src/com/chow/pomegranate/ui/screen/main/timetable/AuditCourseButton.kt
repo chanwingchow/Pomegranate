@@ -48,6 +48,7 @@ internal data class AuditCourseRemoveRoute(
     val course: TimetableCourse,
     val customName: String? = null,
     val customClassroom: String? = null,
+    val sources: List<TimetableCourse> = emptyList(),
 ) : NavKey
 
 @Composable
@@ -111,11 +112,12 @@ internal fun RemoveAuditIconButton(
     semester: Semester,
     course: TimetableCourse,
     customization: TimetableCourseCustomization?,
+    sources: List<TimetableCourse>,
 ) {
     val stack = LocalBackStack.current
     val colors = MaterialTheme.colorScheme
     FilledTonalIconButton(
-        onClick = { stack.confirmAuditRemoval(account, semester, course, customization) },
+        onClick = { stack.confirmAuditRemoval(account, semester, course, customization, sources) },
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = colors.errorContainer, contentColor = colors.onErrorContainer,
         ),
@@ -129,11 +131,12 @@ private fun MutableList<NavKey>.confirmAuditRemoval(
     semester: Semester,
     course: TimetableCourse,
     customization: TimetableCourseCustomization? = null,
+    sources: List<TimetableCourse> = emptyList(),
 ) {
     if (lastOrNull() !is AuditCourseRemoveRoute) add(
         AuditCourseRemoveRoute(
             account.userId, account.isDemo, semester, course.copy(isAudited = true),
-            customization?.name, customization?.classroom,
+            customization?.name, customization?.classroom, sources,
         )
     )
 }
@@ -162,8 +165,9 @@ internal fun AuditCourseRemoveDialog(route: AuditCourseRemoveRoute) {
             failed = false
             scope.launch {
                 val removed = runSuspendCatching {
-                    repository.setCourseAudited(
-                        LocalAccount(route.userId, route.isDemo), route.semester, route.course, added = false,
+                    repository.setCoursesAudited(
+                        LocalAccount(route.userId, route.isDemo), route.semester,
+                        route.sources.ifEmpty { listOf(route.course) }, added = false,
                     )
                 }.getOrNull() == true
                 if (removed) {

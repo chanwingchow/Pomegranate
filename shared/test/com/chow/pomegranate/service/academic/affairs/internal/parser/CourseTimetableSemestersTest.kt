@@ -6,6 +6,18 @@ import kotlin.test.*
 
 class CourseTimetableSemestersTest {
     @Test
+    fun schoolHeadersAcceptRangesSingleSectionsAndPackedNumbers() = runTest {
+        val cell = """<td><div class="kbcontent1">一班<br>张老师(1-8周)<br>101</div></td>"""
+        val html = """<table id='kbtable'><tbody>
+            <tr><th></th><th colspan="4">星期一</th></tr>
+            <tr><td>课程</td><td>1-3</td><td>4</td><td>0506</td><td>09-11</td></tr>
+            <tr><td>高数</td>${cell.repeat(4)}</tr>
+            </tbody></table>"""
+        val courses = CourseTimetableParser.parse(html, Semester.now()).courses
+        assertEquals(listOf(setOf(1, 2, 3), setOf(4), setOf(5, 6), setOf(9, 10, 11)), courses.map { it.sections })
+    }
+
+    @Test
     fun preservesWeekLimitsWhenTeacherNameIsMissing() = runTest {
         val html = """<table id='kbtable'><tbody>
             <tr><th></th><th colspan="1">星期一</th></tr><tr><td>课程</td><td>0102</td></tr>

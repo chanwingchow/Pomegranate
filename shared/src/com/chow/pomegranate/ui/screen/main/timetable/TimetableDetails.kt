@@ -93,9 +93,10 @@ internal fun timetableCourseRoute(
     courses: List<TimetableCourse>,
     week: Int,
     row: Int,
-    day: Int
+    day: Int,
+    sources: Map<TimetableCourse, List<TimetableCourse>> = emptyMap(),
 ): TimetableCourseRoute {
-    val lessons = courses.map { it.lesson(timetable.ownerKey()) }
+    val lessons = courses.map { it.lesson(timetable.ownerKey()).copy(sources = sources[it].orEmpty()) }
     return TimetableCourseRoute(
         StudyDetailRoute(
             "timetable:$week:$row:$day",
@@ -153,7 +154,7 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
     val lessons = remember(current, route.lessons) {
         val live = current?.takeIf { it.ownerKey() == owner }?.courses.orEmpty()
             .map { it.lesson(owner.orEmpty()) }.associateBy { it.key }
-        route.lessons.map { live[it.key] ?: it }
+        route.lessons.map { if (it.sources.isEmpty()) live[it.key] ?: it else it }
     }
     val times = remember(lessons, campus) { lessons.map { it.meetingTime(campus) } }
     val sharedTime = times.distinct().singleOrNull()
@@ -189,7 +190,7 @@ internal fun TimetableCourseSheet(route: TimetableCourseRoute) {
             lessons.forEachIndexed { index, lesson ->
                 key(lesson.key) {
                     PersonalLessonCard(
-                        lesson, customizations[lesson.key], route.week, route.semester, account,
+                        lesson, customizations[lesson.sources.firstOrNull()?.lessonKey() ?: lesson.key], route.week, route.semester, account,
                         time = if (sharedTime == null) times[index] else null,
                     )
                 }
@@ -256,7 +257,7 @@ private fun PersonalLessonCard(
                     )
                 }
                 if (lesson.isAudited && account != null && semester != null) {
-                    RemoveAuditIconButton(account, semester, original, customization)
+                    RemoveAuditIconButton(account, semester, original, customization, lesson.sources)
                 }
                 IconButton(onClick = { stack.add(TimetableEditRoute(lesson, customization)) }) {
                     Icon(Icons.Outlined.Edit, stringResource(Res.string.edit_course_information), Modifier.size(18.dp))
