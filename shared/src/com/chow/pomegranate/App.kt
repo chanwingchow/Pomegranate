@@ -150,6 +150,7 @@ import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersR
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableDateRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableEditRoute
+import com.chow.pomegranate.ui.screen.main.timetable.TimetableImageRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableNotesRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableWeekRoute
 import com.chow.pomegranate.ui.screen.main.timetable.rememberTimetableCourseSceneStrategy
@@ -220,6 +221,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(PersonalTimetableDeleteRoute::class)
             subclass(AuditBatchRoute::class)
             subclass(AuditCourseRemoveRoute::class)
+            subclass(TimetableImageRoute::class)
             subclass(TimetableNotesRoute::class)
             subclass(TimetableCourseRoute::class)
             subclass(TimetableEditRoute::class)
@@ -373,7 +375,7 @@ fun App(
                     GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,
                     is AuditBatchRoute, is AuditCourseRemoveRoute, is TimetableCourseRoute, is TimetableNotesRoute,
-                    is TimetableWeekRoute, is TimetableDateRoute -> true
+                    is TimetableImageRoute, is TimetableWeekRoute, is TimetableDateRoute -> true
                     is StudyDetailRoute -> destination.schoolTimetable != null
                     else -> false
                 }

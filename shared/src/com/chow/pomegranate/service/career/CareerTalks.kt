@@ -1,5 +1,6 @@
 package com.chow.pomegranate.service.career
 
+import com.chow.pomegranate.service.ImageFile
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
@@ -51,8 +52,6 @@ internal data class CareerTalkPage(val talks: List<CareerTalk>, val hasNextPage:
 internal data class CareerTalkSchedule(val date: LocalDate?, val time: String)
 
 internal data class CareerTalkVenue(val label: String, val campusMapLocation: String?)
-
-internal data class CareerTalkImageFile(val name: String, val mimeType: String, val bytes: ByteArray)
 
 internal data class CareerTalkDetail(
     val title: String,
@@ -137,7 +136,7 @@ internal class CareerTalks(
         }
     }
 
-    suspend fun downloadImage(url: String): CareerTalkImageFile {
+    suspend fun downloadImage(url: String): ImageFile {
         val source = Url(url)
         require(source.protocol.name in setOf("http", "https"))
         return client.prepareGet(url).execute { response ->
@@ -157,7 +156,7 @@ internal class CareerTalks(
             val bytes = channel.readBuffer(MAX_IMAGE_BYTES + 1).readByteArray()
             channel.closedCause?.let { throw it }
             check(bytes.isNotEmpty() && bytes.size <= MAX_IMAGE_BYTES)
-            CareerTalkImageFile("$name.$extension", mimeType, bytes)
+            ImageFile("$name.$extension", mimeType, bytes)
         }
     }
 

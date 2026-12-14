@@ -73,6 +73,8 @@ import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteDial
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableDeleteRoute
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersRoute
 import com.chow.pomegranate.ui.screen.main.timetable.PersonalTimetableSemestersSheet
+import com.chow.pomegranate.ui.screen.main.timetable.TimetableImageSheet
+import com.chow.pomegranate.ui.screen.main.timetable.TimetableImageRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableNotesRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseRoute
 import com.chow.pomegranate.ui.screen.main.timetable.TimetableCourseSheet
@@ -113,6 +115,9 @@ import org.koin.compose.koinInject
  * 主页导航入口。
  */
 fun EntryProviderScope<NavKey>.mainEntry(onBottomNavigationHeightChanged: (Int) -> Unit) {
+    entry<TimetableImageRoute>(metadata = BottomSheetSceneStrategy.bottomSheet(maxWidth = 960.dp)) {
+        TimetableImageSheet(it)
+    }
     entry<TimetableNotesRoute>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
         TimetableNotesSheet(
             it

@@ -1,11 +1,13 @@
 package com.chow.pomegranate.ui.navigation
 
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
@@ -33,7 +35,12 @@ class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>
     companion object {
         private const val BottomSheetMetadata = "pomegranate.bottomSheet"
 
-        fun bottomSheet(): Map<String, Any> = mapOf(BottomSheetMetadata to Presentation.Sheet)
+        internal const val SheetWidthMetadata = "pomegranate.sheetMaxWidth"
+
+        fun bottomSheet(maxWidth: Dp? = null): Map<String, Any> = buildMap {
+            put(BottomSheetMetadata, Presentation.Sheet)
+            if (maxWidth != null) put(SheetWidthMetadata, maxWidth)
+        }
 
         fun adaptiveDetail(): Map<String, Any> =
             mapOf(BottomSheetMetadata to Presentation.ListDetail)
@@ -54,6 +61,8 @@ private data class BottomSheetScene<T : Any>(
         val lifecycleOwner = rememberLifecycleOwner()
         ModalBottomSheet(
             onDismissRequest = onBack,
+            sheetMaxWidth = entry.metadata[BottomSheetSceneStrategy.SheetWidthMetadata] as? Dp
+                ?: BottomSheetDefaults.SheetMaxWidth,
             sheetState = rememberBottomSheetState(
                 SheetValue.Hidden,
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)

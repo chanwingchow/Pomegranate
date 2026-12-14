@@ -33,6 +33,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Pomegranate">
         <provider
+            android:name="com.chow.pomegranate.ui.component.SharedImageProvider"
+            android:authorities="${applicationId}.images"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_image_paths" />
+        </provider>
+        <provider
             android:name="com.chow.pomegranate.service.update.UpdateFileProvider"
             android:authorities="${applicationId}.updates"
             android:exported="false"

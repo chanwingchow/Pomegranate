@@ -57,11 +57,11 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.career_talk_image_preview
-import com.chow.pomegranate.career_talk_image_saved
+import com.chow.pomegranate.image_saved
 import com.chow.pomegranate.career_talk_save_image
 import com.chow.pomegranate.close
 import com.chow.pomegranate.save_failed
-import com.chow.pomegranate.service.career.CareerTalkImageFile
+import com.chow.pomegranate.ui.component.rememberImageSaver
 import com.chow.pomegranate.service.career.CareerTalks
 import com.chow.pomegranate.ui.component.InlineLoadingIndicatorSize
 import com.chow.pomegranate.ui.component.LoadingContent
@@ -79,20 +79,17 @@ import org.koin.compose.koinInject
 internal data class CareerTalkImageRoute(val url: String, val description: String) : NavKey
 
 @Composable
-internal expect fun rememberCareerTalkImageSaver(): suspend (CareerTalkImageFile, String) -> Boolean
-
-@Composable
 internal expect fun CareerTalkImageSystemBars()
 
 @Composable
 internal fun CareerTalkImagePreview(route: CareerTalkImageRoute) {
     val backStack = LocalBackStack.current
     val talks = koinInject<CareerTalks>()
-    val saveImage = rememberCareerTalkImageSaver()
+    val saveImage = rememberImageSaver()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val saveLabel = stringResource(Res.string.career_talk_save_image)
-    val saved = stringResource(Res.string.career_talk_image_saved)
+    val saved = stringResource(Res.string.image_saved)
     val saveFailed = stringResource(Res.string.save_failed)
     var saving by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }

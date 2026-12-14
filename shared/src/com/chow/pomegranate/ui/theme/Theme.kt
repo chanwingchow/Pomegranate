@@ -5,7 +5,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -18,6 +20,7 @@ import org.koin.compose.koinInject
 
 /** 默认主题色。 */
 internal val DEFAULT_PRIMARY_COLOR = Color(0xFF2642A4)
+internal val LocalThemePrimary = staticCompositionLocalOf { DEFAULT_PRIMARY_COLOR }
 
 /**
  * 把 RGB 十六进制字符串还原为颜色。
@@ -90,6 +93,6 @@ fun PomegranateExpressiveTheme(
             onThemeResolved?.invoke(background, isDark)
         }
 
-        content()
+        CompositionLocalProvider(LocalThemePrimary provides primaryColor, content = content)
     }
 }

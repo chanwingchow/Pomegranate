@@ -47,7 +47,7 @@
     <string name="career_talk_brochure_image">Recruitment brochure image</string>
     <string name="career_talk_image_preview">Image preview</string>
     <string name="career_talk_save_image">Save image</string>
-    <string name="career_talk_image_saved">Image saved</string>
+    <string name="image_saved">Image saved</string>
     <string name="notice_search">Search notices</string>
     <string name="notice_filter_all">All</string>
     <string name="notice_filter_today">Today</string>
@@ -1010,6 +1010,14 @@
     <string name="timetable_day_card_style">Day view colors</string>
     <string name="timetable_filter_fields">Day, period, week, instructor, classroom, class</string>
     <string name="timetable_notes">Timetable notes</string>
+    <string name="share_image">Share</string>
+    <string name="copy_image">Copy image</string>
+    <string name="image_copied">Image copied</string>
+    <string name="image_export_failed">Could not export the image. Try again.</string>
+    <string name="export_timetable_image">Export semester timetable</string>
+    <string name="follow_theme">App theme</string>
+    <string name="reserve_top_bar">Reserve top bar space</string>
+    <string name="timetable_image_ratio">Image ratio</string>
     <string name="timetable_options">Timetable options</string>
     <string name="timetable_week_view">Week</string>
     <string name="total_class_hours">Total class hours</string>

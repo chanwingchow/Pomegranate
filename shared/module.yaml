@@ -87,6 +87,9 @@ dependencies@ios:
   - $libs.cryptography.apple
   - $libs.ktor.client.darwin
 
+test-dependencies@jvm:
+  - $compose.desktop.currentOs
+
 test-dependencies:
   - $libs.ktor.client.mock
   - $libs.kotlin.test

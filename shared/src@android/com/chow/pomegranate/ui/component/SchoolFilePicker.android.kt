@@ -2,7 +2,6 @@ package com.chow.pomegranate.ui.component
 
 import android.content.ClipData
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -11,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
 import java.nio.file.Files
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.asSource
@@ -58,26 +56,6 @@ internal actual fun rememberSchoolFilePicker(): SchoolFilePicker {
             } ?: false
         },
     )
-}
-
-private class DocumentRequest {
-    private var result: CompletableDeferred<Uri?>? = null
-
-    fun complete(uri: Uri?) {
-        result?.complete(uri)
-    }
-
-    suspend fun pick(launch: () -> Unit): Uri? {
-        val pending = CompletableDeferred<Uri?>()
-        check(result == null)
-        result = pending
-        return try {
-            launch()
-            pending.await()
-        } finally {
-            result = null
-        }
-    }
 }
 
 internal class SchoolTimetableProvider : FileProvider()

@@ -54,7 +54,7 @@
     <string name="career_talk_brochure_image">招聘简章图片</string>
     <string name="career_talk_image_preview">图片预览</string>
     <string name="career_talk_save_image">保存图片</string>
-    <string name="career_talk_image_saved">图片已保存</string>
+    <string name="image_saved">图片已保存</string>
     <string name="notice_search">搜索通知</string>
     <string name="notice_filter_all">全部</string>
     <string name="notice_filter_today">今天</string>
@@ -1053,6 +1053,14 @@
     <string name="timetable_day_card_style">日视图配色</string>
     <string name="timetable_filter_fields">星期、节次、周次、教师、教室、班级</string>
     <string name="timetable_notes">课表备注</string>
+    <string name="share_image">分享</string>
+    <string name="copy_image">复制图片</string>
+    <string name="image_copied">图片已复制</string>
+    <string name="image_export_failed">图片导出失败，请重试。</string>
+    <string name="export_timetable_image">导出整学期课表</string>
+    <string name="follow_theme">跟随主题</string>
+    <string name="reserve_top_bar">预留顶部导航栏空间</string>
+    <string name="timetable_image_ratio">图片比例</string>
     <string name="timetable_options">课表选项</string>
     <string name="timetable_week_view">周</string>
     <string name="total_class_hours">总学时</string>
