@@ -290,6 +290,7 @@ private fun StudyCatalogScreen(
     }
     val isMyEventsPage =
         feature == AcademicFeature.Extracurricular && pager.currentPage == MY_EVENTS_TAB
+    val myEventsCacheStatus = remember(account) { mutableStateOf(QueryCacheStatus()) }
     var myEventsRefresh by remember { mutableIntStateOf(0) }
     val refreshMyEvents: () -> Unit = { myEventsRefresh++ }
     val scope = rememberCoroutineScope()
@@ -381,9 +382,6 @@ private fun StudyCatalogScreen(
                 AcademicRefreshAction(if (isMyEventsPage) refreshMyEvents else viewModel::refresh)
             },
             footer = {
-                if (!isMyEventsPage) CachedAcademicTimestamp(
-                    state.cachedAtMillis, Modifier.padding(horizontal = 16.dp),
-                )
                 if (labels.size > 1) {
                     StudyTabs(
                         labels,
@@ -432,6 +430,19 @@ private fun StudyCatalogScreen(
                         )
                     )
                 }
+                key(account, if (secondClassroom) pager.currentPage else null) {
+                    if (isMyEventsPage) {
+                        val status = myEventsCacheStatus.value
+                        CachedAcademicTimestamp(status.timestamp, status.updating)
+                    } else {
+                        val pageState = if (secondClassroom) tabStates[pager.currentPage] else state
+                        CachedAcademicTimestamp(
+                            pageState?.cachedAtMillis,
+                            updating = pageState?.updating == true,
+                            manualRefresh = pageState?.refreshing == true,
+                        )
+                    }
+                }
             },
         )
     }, floatingActionButton = { gridState?.let { BackToTopButton(it) } }) { padding ->
@@ -462,7 +473,8 @@ private fun StudyCatalogScreen(
                             myEventsRefresh,
                             personalQuery,
                             refreshMyEvents,
-                            padding.calculateBottomPadding()
+                            padding.calculateBottomPadding(),
+                            myEventsCacheStatus,
                         )
                         return@HorizontalPager
                     }

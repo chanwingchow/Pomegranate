@@ -80,7 +80,10 @@ class SchoolTimetableRepository(
     }
 
     internal suspend fun readSaved(account: LocalAccount, semester: Semester): CourseTimetable? =
-        storage.read(account.storageKey())[semester.toString()]?.timetable
+        readSavedEntry(account, semester)?.timetable
+
+    internal suspend fun readSavedEntry(account: LocalAccount, semester: Semester): SavedSchoolTimetable? =
+        storage.read(account.storageKey())[semester.toString()]
 
     suspend fun get(semester: Semester, refresh: Boolean = false): CourseTimetable =
         getForAccount(semester, refresh, session.localAccount.first() ?: throw SessionExpiredException())

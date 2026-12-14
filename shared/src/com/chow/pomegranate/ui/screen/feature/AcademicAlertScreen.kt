@@ -149,13 +149,17 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
     }
 
     AcademicQueryScaffold(title = stringResource(Res.string.academic_alert), filters = {
-        CachedAcademicTimestamp(state.cachedAtMillis)
         if (page != null) AcademicAlertFilters(
             state = state,
             semesterMenuExpanded = semesterMenuExpanded,
             onSemesterMenuExpandedChange = { semesterMenuExpanded = it },
             onFilterChange = setFilter,
             onRetry = viewModel::retryLoadMore,
+        )
+        CachedAcademicTimestamp(
+            state.cachedAtMillis,
+            updating = loading == AcademicAlertLoad.Initial,
+            manualRefresh = loading == AcademicAlertLoad.Refresh,
         )
     }, actions = {
         IconButton(

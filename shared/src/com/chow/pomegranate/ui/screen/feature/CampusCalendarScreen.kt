@@ -66,6 +66,7 @@ import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.LocalAccount
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.NotLoggedInContent
@@ -124,6 +125,7 @@ internal fun CampusCalendarScreen() {
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
+    var updatingCachedAt by remember(semester, account) { mutableStateOf<Long?>(null) }
     var schoolRefreshing by remember(semester, account) { mutableStateOf(false) }
     var readLocal by remember(semester, account) { mutableStateOf(false) }
     var handledRefresh by remember(semester, account) { mutableIntStateOf(refresh) }
@@ -137,8 +139,11 @@ internal fun CampusCalendarScreen() {
             }
             schoolRefreshing = manual
             val result = try {
-                runSuspendCatching { calendars.get(semester, owner, refresh = manual) }
+                runSuspendCatching {
+                    calendars.get(semester, owner, refresh = manual) { updatingCachedAt = it }
+                }
             } finally {
+                updatingCachedAt = null
                 readLocal = true
                 schoolRefreshing = false
             }
@@ -148,7 +153,9 @@ internal fun CampusCalendarScreen() {
     }
     val dates = calendar?.getOrNull()
     var jumpToToday by remember { mutableStateOf(false) }
-    AcademicQueryScaffold(title = stringResource(Res.string.campus_calendar), actions = {
+    AcademicQueryScaffold(title = stringResource(Res.string.campus_calendar), filters = {
+        key(semester, account) { CachedAcademicTimestamp(updatingCachedAt, updating = updatingCachedAt != null) }
+    }, actions = {
         TextButton(onClick = {
             selectedSemester = Semester.now().toString()
             jumpToToday = true

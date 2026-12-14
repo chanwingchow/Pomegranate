@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +88,8 @@ internal fun MyEventsContent(
     refreshToken: Int,
     query: String,
     onRefresh: () -> Unit,
-    bottomPadding: Dp
+    bottomPadding: Dp,
+    cacheStatus: MutableState<QueryCacheStatus>,
 ) {
     val repository = koinInject<StudyCatalogRepository>()
     val backStack = LocalBackStack.current
@@ -126,7 +128,7 @@ internal fun MyEventsContent(
             AcademicQueryContent(
                 state, secondClassroom = true, refreshToken = refreshToken, onRefresh = onRefresh,
                 snapshot = AcademicQuerySnapshot("my_events:${state.name}", ListSerializer(StudyRecord.serializer())),
-                showCacheTime = true,
+                cacheStatus = cacheStatus,
                 load = { repository.myEvents(state) },
             ) { firstPage ->
                 // AcademicQueryContent 按账号和筛选条件隔离，刷新后不再展示上次翻页的结果。

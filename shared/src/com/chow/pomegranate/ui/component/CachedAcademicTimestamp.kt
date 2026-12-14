@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,9 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.Res
 import com.chow.pomegranate.academic_cache_timestamp
 import com.chow.pomegranate.numeric_full_date
+import com.chow.pomegranate.updating
 import com.chow.pomegranate.utils.timeFormat
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
@@ -33,18 +36,26 @@ private const val MinimumTimestampVisibilityMillis = 2_000L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun CachedAcademicTimestamp(syncedAtMillis: Long?, modifier: Modifier = Modifier) {
+internal fun CachedAcademicTimestamp(
+    syncedAtMillis: Long?,
+    updating: Boolean = false,
+    manualRefresh: Boolean = false,
+) {
+    // 手动刷新已有下拉指示器，避免同时显示两种进度提示。
+    if (manualRefresh) return
+    val showUpdating = updating && syncedAtMillis != null
     val accessibilityManager = LocalAccessibilityManager.current
     var displayedTimestamp by remember { mutableStateOf(syncedAtMillis) }
-    var visible by remember { mutableStateOf(syncedAtMillis != null) }
+    var visible by remember { mutableStateOf(false) }
     var shownAt by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
 
-    LaunchedEffect(syncedAtMillis, accessibilityManager) {
-        if (syncedAtMillis != null) {
+    LaunchedEffect(syncedAtMillis, showUpdating, accessibilityManager) {
+        if (syncedAtMillis != null && (displayedTimestamp != syncedAtMillis || !visible)) {
             displayedTimestamp = syncedAtMillis
             shownAt = TimeSource.Monotonic.markNow()
             visible = true
-        } else if (visible) {
+        }
+        if (visible && !showUpdating) {
             val minimumVisibilityMillis = accessibilityManager?.calculateRecommendedTimeoutMillis(
                 MinimumTimestampVisibilityMillis,
                 containsText = true,
@@ -62,20 +73,21 @@ internal fun CachedAcademicTimestamp(syncedAtMillis: Long?, modifier: Modifier =
         exit = shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
             fadeOut(motion.fastEffectsSpec()),
     ) {
-        displayedTimestamp?.let { CachedAcademicTimestampText(it, modifier) }
+        displayedTimestamp?.let { CachedAcademicTimestampText(it, showUpdating) }
     }
 }
 
 @Composable
-private fun CachedAcademicTimestampText(syncedAtMillis: Long, modifier: Modifier) {
+private fun CachedAcademicTimestampText(syncedAtMillis: Long, updating: Boolean) {
     val zone = TimeZone.currentSystemDefault()
     val date = remember(syncedAtMillis, zone) {
         Instant.fromEpochMilliseconds(syncedAtMillis).toLocalDateTime(zone)
     }
     val day = stringResource(Res.string.numeric_full_date, date.year, date.month.number, date.day)
+    val timestamp = stringResource(Res.string.academic_cache_timestamp, "$day ${timeFormat.format(date.time)}")
     Text(
-        stringResource(Res.string.academic_cache_timestamp, "$day ${timeFormat.format(date.time)}"),
-        modifier = modifier,
+        if (updating) "$timestamp · ${stringResource(Res.string.updating)}" else timestamp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelMedium,
     )

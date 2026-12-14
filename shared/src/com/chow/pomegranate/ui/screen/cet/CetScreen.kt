@@ -107,6 +107,10 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                         stringResource(Res.string.original_notice)
                     ), pager.currentPage
                 ) { index -> scope.launch { pager.animateScrollToPage(index) } }
+                if (pager.currentPage == 0) {
+                    val current = state as? CetUiState.Success
+                    CachedAcademicTimestamp(current?.cachedAtMillis, updating = current?.updating == true, manualRefresh = refreshing)
+                }
             },
         )
     }, floatingActionButton = {
@@ -175,10 +179,7 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column {
-                                    Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
-                                    CachedAcademicTimestamp(current.cachedAtMillis, Modifier.padding(top = 4.dp))
-                                }
+                                Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
                             }
                             itemsIndexed(items) { index, (label, exam) ->
                                 CetCard(

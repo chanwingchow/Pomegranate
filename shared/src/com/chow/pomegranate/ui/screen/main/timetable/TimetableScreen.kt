@@ -136,6 +136,7 @@ private fun TimetableContent(
     val backStack = LocalBackStack.current
     AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
+    val updatingCachedAt by viewModel.updatingCachedAt.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val week by viewModel.week.collectAsState()
     val semester by viewModel.semester.collectAsState()
@@ -276,6 +277,7 @@ private fun TimetableContent(
             useDayView,
             showOtherWeeks,
             autoGenerateTimetable,
+            updatingCachedAt = updatingCachedAt,
             canGoPrevious = pager.currentPage > 0,
             canGoNext = pager.currentPage < pager.pageCount - 1,
             onPrevious = {
@@ -436,6 +438,7 @@ private fun TimetableHeader(
     dayView: Boolean,
     showOtherWeeks: Boolean,
     autoGenerateTimetable: Boolean?,
+    updatingCachedAt: Long?,
     canGoPrevious: Boolean,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
@@ -593,6 +596,7 @@ private fun TimetableHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                CachedAcademicTimestamp(updatingCachedAt, updating = updatingCachedAt != null)
             }
         }
     } else {
@@ -650,6 +654,7 @@ private fun TimetableHeader(
                 Spacer(Modifier.weight(1f))
                 ViewModeToggle(dayView, onDayView, narrow, compact)
             }
+            CachedAcademicTimestamp(updatingCachedAt, updating = updatingCachedAt != null)
         })
     }
 }

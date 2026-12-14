@@ -49,6 +49,7 @@ import com.chow.pomegranate.my_academic_program
 import com.chow.pomegranate.no_degree_plan
 import com.chow.pomegranate.other_academic_programs
 import com.chow.pomegranate.refresh
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.DocumentWebView
@@ -188,6 +189,9 @@ private fun AcademicProgramScreen(
                             selected = pager.currentPage,
                             onSelect = { scope.launch { pager.scrollToPage(it) } },
                         )
+                    }
+                    if (comparing || pager.currentPage == 0) {
+                        CachedAcademicTimestamp(saved?.cachedAtMillis, updating = saved?.updating == true, manualRefresh = refreshing)
                     }
                 },
             )

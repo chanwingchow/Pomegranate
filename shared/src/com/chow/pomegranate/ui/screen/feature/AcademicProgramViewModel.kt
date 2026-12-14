@@ -32,7 +32,7 @@ sealed interface AcademicProgramUiState {
      *
      * @property html 培养方案 HTML，直接交给 HTML 渲染组件展示
      */
-    data class Success(val html: String) : AcademicProgramUiState
+    data class Success(val html: String, val cachedAtMillis: Long? = null, val updating: Boolean = false) : AcademicProgramUiState
 
     /** 加载失败。 */
     data class Error(val throwable: Throwable) : AcademicProgramUiState
@@ -74,11 +74,13 @@ class AcademicProgramViewModel(
                             sessionManager, account, "academic_program", AcademicProgram.serializer(),
                             manual = manual, policy = SyncPolicy.Weekly,
                         ) {
+                            val current = uiState.value as? AcademicProgramUiState.Success
+                            if (!manual && current?.cachedAtMillis != null) uiState.value = current.copy(updating = true)
                             repository.getAcademicProgram().also { check(account.isDemo || it.userId == account.userId) }
                         }.collect { result ->
                             val hasData = uiState.value is AcademicProgramUiState.Success
                             when (result) {
-                                is LocalAcademicLoad.Data -> uiState.value = AcademicProgramUiState.Success(result.value.html)
+                                is LocalAcademicLoad.Data -> uiState.value = AcademicProgramUiState.Success(result.value.html, result.cachedAtMillis)
                                 LocalAcademicLoad.NotLoggedIn -> {
                                     if (!hasData) uiState.value = AcademicProgramUiState.NotLoggedIn
                                     else mutableRefreshFailures.tryEmit(Unit)
@@ -90,6 +92,8 @@ class AcademicProgramViewModel(
                             }
                         }
                     } finally {
+                        val current = uiState.value as? AcademicProgramUiState.Success
+                        if (current?.updating == true) uiState.value = current.copy(updating = false)
                         isRefreshing.value = false
                     }
                 }

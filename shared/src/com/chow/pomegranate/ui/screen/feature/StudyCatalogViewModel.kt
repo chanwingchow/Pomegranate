@@ -19,6 +19,7 @@ import org.koin.core.annotation.KoinViewModel
 data class StudyCatalogState(
     val catalog: StudyCatalog? = null,
     val cachedAtMillis: Long? = null,
+    val updating: Boolean = false,
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
     val refreshing: Boolean = false,
@@ -94,7 +95,7 @@ class StudyCatalogViewModel(
             (tab != 1 || session.secondClassroomState.value == SessionState.Active)
         ) {
             request?.cancel()
-            publish(cached.copy(refreshing = false, loadingMore = false))
+            publish(cached.copy(refreshing = false, loadingMore = false, updating = false))
         } else {
             load(feature, tab = tab)
         }
@@ -127,7 +128,7 @@ class StudyCatalogViewModel(
         val current = state.value
         publish(
             if (sameOwner && current.semester == semester && current.query == query && current.tab == tab && current.catalog != null) {
-                current.copy(refreshing = refresh, loadingMore = false, error = null)
+                current.copy(refreshing = refresh, updating = false, loadingMore = false, error = null)
             }
             else StudyCatalogState(semester = semester, query = query, tab = tab)
         )
@@ -136,20 +137,21 @@ class StudyCatalogViewModel(
                 val owner = session.localAccount.first()
                 if (owner == null || owner != account) {
                     waitingForLogin = true
-                    publish(state.value.copy(loading = false, refreshing = false, notLoggedIn = true))
+                    publish(state.value.copy(loading = false, refreshing = false, updating = false, notLoggedIn = true))
                     return@launch
                 }
                 val key = snapshotKey(feature, tab)
                 val schoolTimetable = feature == AcademicFeature.CourseTimetable
                 val secondClassroom = feature == AcademicFeature.Extracurricular
                 val snapshot = key?.let { snapshots.readSnapshot(owner, it, StudyCatalog.serializer()) }
+                val schoolSnapshot = if (schoolTimetable) schoolTimetables.readSavedEntry(owner, semester) else null
                 val saved = when {
-                    schoolTimetable -> schoolTimetables.readSaved(owner, semester)?.toStudyCatalog()
+                    schoolTimetable -> schoolSnapshot?.timetable?.toStudyCatalog()
                     key != null -> snapshot?.value
                     else -> null
                 }
                 if (saved != null && state.value.catalog == null) {
-                    publish(state.value.copy(catalog = saved, cachedAtMillis = snapshot?.syncedAtMillis, loading = false))
+                    publish(state.value.copy(catalog = saved, cachedAtMillis = snapshot?.syncedAtMillis ?: schoolSnapshot?.savedAt, loading = false))
                 }
                 val reuse = when {
                     feature == AcademicFeature.AcademicPlan && snapshot != null ->
@@ -158,13 +160,14 @@ class StudyCatalogViewModel(
                     else -> false
                 }
                 if (!refresh && saved != null && reuse) {
-                    publish(state.value.copy(loading = false, refreshing = false))
+                    publish(state.value.copy(loading = false, refreshing = false, updating = false))
                     return@launch
                 }
+                if (!refresh && state.value.cachedAtMillis != null) publish(state.value.copy(updating = true))
                 if (!session.awaitSync(owner, secondClassroom, refresh)) {
                     waitingForLogin = true
                     publish(state.value.copy(
-                        loading = false, refreshing = false, notLoggedIn = state.value.catalog == null,
+                        loading = false, refreshing = false, updating = false, notLoggedIn = state.value.catalog == null,
                         error = SessionExpiredException().takeIf { state.value.catalog != null },
                     ))
                     return@launch
@@ -183,12 +186,12 @@ class StudyCatalogViewModel(
                         }
                     else -> repository.load(feature, semester, query, tab = tab)
                 }
-                publish(state.value.copy(catalog = catalog, cachedAtMillis = null, page = 1, loading = false, refreshing = false, notLoggedIn = false))
+                publish(state.value.copy(catalog = catalog, cachedAtMillis = null, page = 1, loading = false, refreshing = false, updating = false, notLoggedIn = false))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 publish(state.value.copy(
-                    loading = false, refreshing = false,
+                    loading = false, refreshing = false, updating = false,
                     error = error,
                 ))
             }

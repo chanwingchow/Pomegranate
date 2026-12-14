@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.completion_credit_ratio
 import com.chow.pomegranate.degree_gpa
 import com.chow.pomegranate.graduation_audit
@@ -58,12 +59,17 @@ internal fun GraduationAuditScreen() {
     val pager = rememberPagerState { labels.size }
     val scope = rememberCoroutineScope()
     val refresh = remember(owner) { mutableStateListOf(0, 0) }
+    val cacheStatuses = remember(owner) { List(labels.size) { mutableStateOf(QueryCacheStatus()) } }
     AcademicQueryScaffold(
         title = stringResource(Res.string.graduation_audit),
         actions = { AcademicRefreshAction { refresh[pager.currentPage]++ } },
         filters = {
             StudyTabs(labels, pager.currentPage) { index ->
                 scope.launch { pager.animateScrollToPage(index) }
+            }
+            key(owner, pager.currentPage) {
+                val status = cacheStatuses[pager.currentPage].value
+                CachedAcademicTimestamp(status.timestamp, status.updating)
             }
         },
     ) {
@@ -79,7 +85,7 @@ internal fun GraduationAuditScreen() {
                 if (page == pager.settledPage) visited = true
             }
             if (visited) {
-                GraduationAuditPage(page == 0, refresh[page], { refresh[page]++ }, owner)
+                GraduationAuditPage(page == 0, refresh[page], { refresh[page]++ }, owner, cacheStatuses[page])
             } else LoadingContent()
         }
     }
@@ -89,13 +95,20 @@ internal fun graduationAuditSnapshot(primary: Boolean) =
     AcademicQuerySnapshot("graduation_audit:$primary", GraduationAudit.serializer())
 
 @Composable
-private fun GraduationAuditPage(primary: Boolean, refresh: Int, onRefresh: () -> Unit, owner: String?) {
+private fun GraduationAuditPage(
+    primary: Boolean,
+    refresh: Int,
+    onRefresh: () -> Unit,
+    owner: String?,
+    cacheStatus: MutableState<QueryCacheStatus>,
+) {
     val academic = koinInject<AcademicAffairs>()
     val backStack = LocalBackStack.current
     AcademicQueryContent(
         primary,
         refreshToken = refresh,
         onRefresh = onRefresh,
+        cacheStatus = cacheStatus,
         snapshot = graduationAuditSnapshot(primary),
         load = { academic.academic.getGraduationAudit(primary) },
     ) { audit ->

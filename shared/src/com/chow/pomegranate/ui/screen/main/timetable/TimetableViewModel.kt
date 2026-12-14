@@ -133,6 +133,8 @@ class TimetableViewModel(
     private val refreshRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
     private val mutableRefreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val refreshFailures = mutableRefreshFailures.asSharedFlow()
+    val updatingCachedAt: StateFlow<Long?>
+        field = MutableStateFlow<Long?>(null)
     val isRefreshing: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
@@ -215,6 +217,7 @@ class TimetableViewModel(
                                     try {
                                         load(account, selected.semester, refresh, official)
                                     } finally {
+                                        updatingCachedAt.value = null
                                         isRefreshing.value = false
                                     }
                                 }
@@ -327,10 +330,12 @@ class TimetableViewModel(
     private suspend fun load(
         account: LocalAccount, semester: Semester, refresh: Boolean, official: MutableStateFlow<OfficialTimetable>,
     ) {
+        var cachedAt: Long? = null
         if (!refresh) {
             repository.cachedTimetable(account, semester)?.let { saved ->
                 official.value = official.value.copy(timetable = saved.value)
                 if (semester.syncPolicy(SyncPolicy.Daily).reuse(saved.syncedAtMillis)) return
+                cachedAt = saved.syncedAtMillis
             }
         }
 
@@ -355,6 +360,7 @@ class TimetableViewModel(
         if (official.value.timetable == null) {
             official.value = OfficialTimetable(emptyState = TimetableUiState.Loading)
         }
+        updatingCachedAt.value = cachedAt
         runSuspendCatching { repository.getTimetable(semester, refresh, account) }
             .onSuccess { official.value = official.value.copy(timetable = it) }
             .onFailure { failure ->

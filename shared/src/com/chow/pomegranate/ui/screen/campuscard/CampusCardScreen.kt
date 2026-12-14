@@ -57,6 +57,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -215,6 +216,14 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                         selected = pager.currentPage,
                         enabled = canSwitchFee,
                     ) { index -> scope.launch { pager.animateScrollToPage(index) } }
+                    key(pager.currentPage) {
+                        val fee = fees[pager.currentPage]
+                        CachedAcademicTimestamp(
+                            state.feeResults[fee]?.cachedAtMillis,
+                            updating = fee == state.fee && state.busy,
+                            manualRefresh = state.refreshing,
+                        )
+                    }
                 }
             },
         )
@@ -246,7 +255,6 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                                 balance = result?.balance,
                                 loading = active && state.busy && !state.refreshing && result == null,
                             )
-                            CachedAcademicTimestamp(result?.cachedAtMillis)
                         }
                         item {
                             DormSummary(

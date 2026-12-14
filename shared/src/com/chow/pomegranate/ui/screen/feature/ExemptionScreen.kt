@@ -2,7 +2,6 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,12 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -32,9 +31,10 @@ import com.chow.pomegranate.no_exemptions_this_semester
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.Exemption
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
-import kotlinx.serialization.Serializable
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -47,20 +47,23 @@ internal fun ExemptionScreen() {
     var selectedSemester by rememberSaveable { mutableStateOf(Semester.now().toString()) }
     var refresh by remember { mutableIntStateOf(0) }
     val semester = Semester.parse(selectedSemester)
+    val cacheStatus = remember(semester) { mutableStateOf(QueryCacheStatus()) }
     AcademicQueryScaffold(
         title = stringResource(Res.string.exemption),
-        actions = { AcademicRefreshAction { refresh++ } }) {
-        Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-            Box(
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
+        filters = {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 AcademicSemesterChip(semester) { selectedSemester = it.toString() }
             }
+            key(semester) { CachedAcademicTimestamp(cacheStatus.value.timestamp, cacheStatus.value.updating) }
+        },
+        actions = { AcademicRefreshAction { refresh++ } },
+    ) {
+        Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             AcademicQueryContent(
                 semester,
                 refreshToken = refresh,
                 onRefresh = { refresh++ },
+                cacheStatus = cacheStatus,
                 snapshot = AcademicQuerySnapshot("exemption:$semester", Exemption.serializer()),
                 load = { academic.enrollment.getExemption(semester) },
             ) { exemption ->

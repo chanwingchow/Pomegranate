@@ -142,10 +142,6 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                 }
                 if (visibleResult?.isSuccess == true) key(pager.currentPage) {
                     val page = pager.currentPage
-                    CachedAcademicTimestamp(
-                        if (page == 0) content?.courseCachedAt else content?.levelCachedAt,
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-                    )
                     Column(
                         Modifier.padding(
                             start = 16.dp, end = 16.dp, top = 8.dp,
@@ -224,6 +220,11 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                 })
                         }
                     }
+                    CachedAcademicTimestamp(
+                        if (page == 0) content?.courseCachedAt else content?.levelCachedAt,
+                        updating = (if (page == 0) content?.courseUpdating else content?.levelUpdating) == true,
+                        manualRefresh = refreshing,
+                    )
                 }
             },
         )

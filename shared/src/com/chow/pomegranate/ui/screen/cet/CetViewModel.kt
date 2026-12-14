@@ -31,6 +31,7 @@ sealed interface CetUiState {
         val exam: CetExam,
         val pdfUiState: CetPdfUiState = CetPdfUiState.Idle,
         val cachedAtMillis: Long? = null,
+        val updating: Boolean = false,
     ) : CetUiState
 
     /**
@@ -116,25 +117,23 @@ class CetViewModel(
                 if (uiState.value !is CetUiState.Success) {
                     uiState.value = CetUiState.Loading
                     cetExamRepository.readSavedExam()?.let { saved ->
-                        uiState.value = CetUiState.Success(saved.exam, cachedAtMillis = saved.syncedAtMillis)
+                        uiState.value = CetUiState.Success(saved.exam, cachedAtMillis = saved.syncedAtMillis, updating = !manual)
                     }
                 }
                 runSuspendCatching { cetExamRepository.getCetExam() }.fold(
                     onSuccess = { exam ->
                         val previous = uiState.value as? CetUiState.Success
                         if (!manual && previous?.exam == exam) {
-                            uiState.value = previous.copy(cachedAtMillis = null)
+                            uiState.value = previous.copy(cachedAtMillis = null, updating = false)
                         } else {
                             pdfRequest?.cancel()
                             uiState.value = CetUiState.Success(exam)
                         }
                     },
                     onFailure = { error ->
-                        if (uiState.value !is CetUiState.Success) {
-                            uiState.value = CetUiState.Error(error)
-                        } else if (manual) {
-                            mutableRefreshFailures.tryEmit(Unit)
-                        }
+                        val previous = uiState.value as? CetUiState.Success
+                        uiState.value = previous?.copy(updating = false) ?: CetUiState.Error(error)
+                        if (previous != null && manual) mutableRefreshFailures.tryEmit(Unit)
                     },
                 )
             } finally {

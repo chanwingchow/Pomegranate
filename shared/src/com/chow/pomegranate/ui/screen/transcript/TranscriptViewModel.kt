@@ -37,6 +37,8 @@ sealed interface TranscriptUiState {
         val level: Result<LevelTranscript>? = null,
         val courseCachedAt: Long? = null,
         val levelCachedAt: Long? = null,
+        val courseUpdating: Boolean = false,
+        val levelUpdating: Boolean = false,
     ) : TranscriptUiState
 }
 
@@ -104,15 +106,21 @@ class TranscriptViewModel(
                                                 filters.value = filters.value.copy(semester = course.items.defaultTranscriptSemester())
                                                 filtersOwner = course.userId
                                             }
-                                            updateContent { it.copy(course = Result.success(course), courseCachedAt = result.cachedAtMillis) }
+                                            updateContent {
+                                                it.copy(
+                                                    course = Result.success(course),
+                                                    courseCachedAt = result.cachedAtMillis,
+                                                    courseUpdating = !manual && result.cachedAtMillis != null,
+                                                )
+                                            }
                                         }
                                         is LocalAcademicLoad.Failure -> updateContent {
                                             if (it.course?.isSuccess == true) {
                                                 mutableRefreshFailures.tryEmit(Unit)
-                                                it
+                                                it.copy(courseUpdating = false)
                                             } else it.copy(course = Result.failure(result.error))
                                         }
-                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty()
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(TranscriptTab.Course)
                                     }
                                 }
                             }
@@ -121,19 +129,29 @@ class TranscriptViewModel(
                                     repository.getLevelTranscript().also { check(account.isDemo || it.userId == account.userId) }
                                 }.collect { result ->
                                     when (result) {
-                                        is LocalAcademicLoad.Data -> updateContent { it.copy(level = Result.success(result.value), levelCachedAt = result.cachedAtMillis) }
+                                        is LocalAcademicLoad.Data -> updateContent {
+                                            it.copy(
+                                                level = Result.success(result.value),
+                                                levelCachedAt = result.cachedAtMillis,
+                                                levelUpdating = !manual && result.cachedAtMillis != null,
+                                            )
+                                        }
                                         is LocalAcademicLoad.Failure -> updateContent {
                                             if (it.level?.isSuccess == true) {
                                                 mutableRefreshFailures.tryEmit(Unit)
-                                                it
+                                                it.copy(levelUpdating = false)
                                             } else it.copy(level = Result.failure(result.error))
                                         }
-                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty()
+                                        LocalAcademicLoad.NotLoggedIn -> showLoginIfEmpty(TranscriptTab.Level)
                                     }
                                 }
                             }
                         }
                     } finally {
+                        val current = uiState.value as? TranscriptUiState.Content
+                        if (current != null && (current.courseUpdating || current.levelUpdating)) {
+                            uiState.value = current.copy(courseUpdating = false, levelUpdating = false)
+                        }
                         isRefreshing.value = false
                     }
                 }
@@ -154,10 +172,15 @@ class TranscriptViewModel(
         uiState.update { transform(it as? TranscriptUiState.Content ?: TranscriptUiState.Content()) }
     }
 
-    private fun showLoginIfEmpty() {
+    private fun showLoginIfEmpty(tab: TranscriptTab) {
         if (uiState.value !is TranscriptUiState.Content) {
             uiState.value = TranscriptUiState.NotLoggedIn
-        } else mutableRefreshFailures.tryEmit(Unit)
+        } else {
+            updateContent {
+                if (tab == TranscriptTab.Course) it.copy(courseUpdating = false) else it.copy(levelUpdating = false)
+            }
+            mutableRefreshFailures.tryEmit(Unit)
+        }
         isRefreshing.value = false
     }
 

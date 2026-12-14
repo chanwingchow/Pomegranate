@@ -396,7 +396,6 @@
     <string name="campus_map_zoom_in">放大地圖</string>
     <string name="campus_map_zoom_out">縮小地圖</string>
     <string name="campus_map_reset">重設地圖視角</string>
-    <string name="sync_completed">已同步</string>
     <string name="academic_cache_timestamp">本機記錄 · 上次同步 %1$s</string>
     <string name="campus_card">宿舍水電</string>
     <string name="campus_card_connect">連接校園一卡通</string>

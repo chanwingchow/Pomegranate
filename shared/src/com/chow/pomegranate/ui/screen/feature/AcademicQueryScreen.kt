@@ -22,7 +22,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,7 +56,6 @@ import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.isLoggedInWithWait
 import com.chow.pomegranate.switch_semester
 import com.chow.pomegranate.ui.component.BackIconButton
-import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
@@ -92,6 +93,8 @@ internal fun AcademicQueryScaffold(
     }
 }
 
+internal data class QueryCacheStatus(val timestamp: Long? = null, val updating: Boolean = false)
+
 internal data class AcademicQuerySnapshot<T>(val key: String, val serializer: KSerializer<T>)
 
 @Composable
@@ -101,7 +104,7 @@ internal fun <T : Any> AcademicQueryContent(
     refreshToken: Int = 0,
     onRefresh: (() -> Unit)? = null,
     snapshot: AcademicQuerySnapshot<T>? = null,
-    showCacheTime: Boolean = true,
+    cacheStatus: MutableState<QueryCacheStatus>? = null,
     load: suspend () -> T,
     content: @Composable (T) -> Unit,
 ) {
@@ -121,6 +124,7 @@ internal fun <T : Any> AcademicQueryContent(
     key(accountChecked, account, request) {
         var retry by remember { mutableIntStateOf(0) }
         var handledRefresh by remember { mutableIntStateOf(refreshToken) }
+        var updating by remember { mutableStateOf(false) }
         var refreshing by remember { mutableStateOf(false) }
         var refreshFailure by remember { mutableStateOf<Throwable?>(null) }
         val result by produceState<LocalAcademicLoad<T>?>(
@@ -138,7 +142,10 @@ internal fun <T : Any> AcademicQueryContent(
                     snapshot != null -> snapshots.loadLocalFirst(
                         session, owner, snapshot.key, snapshot.serializer, secondClassroom, manual = manual,
                         policy = (request as? Semester)?.syncPolicy(SyncPolicy.OnEntry) ?: SyncPolicy.OnEntry,
-                        fetch = load,
+                        fetch = {
+                            updating = !manual
+                            load()
+                        },
                     ).collect { next ->
                         if (value !is LocalAcademicLoad.Data || next is LocalAcademicLoad.Data) {
                             value = next
@@ -163,7 +170,15 @@ internal fun <T : Any> AcademicQueryContent(
                     )
                 }
             } finally {
+                updating = false
                 refreshing = false
+            }
+        }
+        if (cacheStatus != null) {
+            val timestamp = if (refreshing) null else (result as? LocalAcademicLoad.Data)?.cachedAtMillis
+            DisposableEffect(cacheStatus, timestamp, updating) {
+                cacheStatus.value = QueryCacheStatus(timestamp, updating)
+                onDispose { cacheStatus.value = QueryCacheStatus() }
             }
         }
         LaunchedEffect(refreshFailure) {
@@ -188,18 +203,8 @@ internal fun <T : Any> AcademicQueryContent(
             }
             is LocalAcademicLoad.Data -> if (onRefresh == null) content(current.value) else {
                 PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
-                    Column(
-                        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (showCacheTime) {
-                            CachedAcademicTimestamp(
-                                current.cachedAtMillis,
-                                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                            )
-                        }
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            content(current.value)
-                        }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        content(current.value)
                     }
                 }
             }

@@ -61,20 +61,23 @@ class CetLocalFirstTest {
             val cached = viewModel.uiState.filterIsInstance<CetUiState.Success>().first()
             assertEquals(firstExam, cached.exam)
             assertNotNull(cached.cachedAtMillis)
+            assertTrue(cached.updating)
             assertFalse(viewModel.isRefreshing.value)
             assertEquals(0, pdfRequests)
 
             response.completeExceptionally(IllegalStateException("offline"))
             runCurrent()
-            assertEquals(cached, assertIs<CetUiState.Success>(viewModel.uiState.value))
+            assertEquals(cached.copy(updating = false), assertIs<CetUiState.Success>(viewModel.uiState.value))
             assertEquals(firstExam, reopened.readSavedExam()?.exam)
 
             response = CompletableDeferred()
             viewModel.getCetExam()
             assertTrue(viewModel.isRefreshing.value)
+            assertFalse(assertIs<CetUiState.Success>(viewModel.uiState.value).updating)
             response.complete(updatedExam)
             val refreshed = viewModel.uiState.filterIsInstance<CetUiState.Success>().first { it.exam == updatedExam }
             assertNull(refreshed.cachedAtMillis)
+            assertFalse(refreshed.updating)
             assertEquals(updatedExam, reopened.readSavedExam()?.exam)
             assertEquals(0, pdfRequests)
 
