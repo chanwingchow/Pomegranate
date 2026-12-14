@@ -76,7 +76,6 @@ internal fun HttpClientConfig<*>.installServiceTransport(
     onExpired: suspend () -> Unit = {},
     afterResponse: suspend () -> Unit = {},
 ) {
-    followRedirects = false
     install(createClientPlugin("PomegranateServiceTransport") {
         on(RouteRequest) { request ->
             request.attributes.put(OriginalServiceUrl, router.original(request.url.build()))

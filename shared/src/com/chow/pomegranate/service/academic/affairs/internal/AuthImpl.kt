@@ -11,7 +11,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.parameters
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Clock
@@ -46,7 +45,6 @@ internal class AuthImpl(
                     append("RANDOMCODE", param.captcha)
                 },
             )
-            check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
             val text = response.bodyAsText()
             if (text.isEmpty()) {
                 // 登录成功
