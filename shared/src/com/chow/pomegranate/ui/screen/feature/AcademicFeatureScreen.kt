@@ -47,6 +47,8 @@ import com.chow.pomegranate.i18n.LocalAppLanguage
 import com.chow.pomegranate.instructor
 import com.chow.pomegranate.load_failed_retry
 import com.chow.pomegranate.manage_local_timetables
+import com.chow.pomegranate.school_offline_hint
+import com.chow.pomegranate.login
 import com.chow.pomegranate.my_events
 import com.chow.pomegranate.no_matching_records
 import com.chow.pomegranate.no_matching_sessions
@@ -337,14 +339,22 @@ private fun StudyCatalogScreen(
         }
     }
     if (feature == AcademicFeature.CourseTimetable) ResultEffect<SchoolSemesterSelection> { result ->
-        if (result.semester != state.semester.toString()) {
+        if (result.imported || result.semester != state.semester.toString()) {
+            if (result.imported) {
+                query = ""
+                auditedOnly = false
+                viewModel.setSchoolTimetableFilters(SchoolTimetableFilters())
+            }
             if (backStack.lastOrNull()
                     .studyDetailRoute()?.id?.startsWith("timetable:") == true
             ) backStack.removeLastOrNull()
             gridStates[0]?.requestScrollToItem(0)
             viewModel.load(
                 feature,
-                semester = com.chow.pomegranate.service.foundation.Semester.parse(result.semester)
+                semester = com.chow.pomegranate.service.foundation.Semester.parse(result.semester),
+                query = query,
+                account = account,
+                imported = result.imported,
             )
         }
     }
@@ -445,6 +455,7 @@ private fun StudyCatalogScreen(
                             query = query,
                             filters = schoolFilters,
                             inlineAuditFilter = inlineAuditFilter,
+                            canAudit = account != null,
                             auditedOnly = auditedOnly,
                             onToggleAudited = {
                                 auditedOnly = !auditedOnly
@@ -547,6 +558,18 @@ private fun StudyCatalogScreen(
                         return@HorizontalPager
                     }
                     when {
+                        pageState.notLoggedIn && feature == AcademicFeature.CourseTimetable -> Column(
+                            Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(stringResource(Res.string.school_offline_hint))
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = { backStack.add(SchoolTimetableDataRoute) }) {
+                                Text(stringResource(Res.string.manage_local_timetables))
+                            }
+                            TextButton(onClick = { backStack.add(LoginRoute) }) { Text(stringResource(Res.string.login)) }
+                        }
                         pageState.notLoggedIn -> NotLoggedInContent(onLogin = { backStack.add(if (feature == AcademicFeature.Extracurricular) SecondClassLoginRoute else LoginRoute) })
                         pageState.loading -> LoadingContent()
                         pageState.catalog == null && pageState.error != null -> Column(Modifier.fillMaxSize()) {

@@ -66,6 +66,7 @@ internal fun SchoolTimetableSearch(
     query: String,
     filters: SchoolTimetableFilters,
     inlineAuditFilter: Boolean,
+    canAudit: Boolean,
     auditedOnly: Boolean,
     onToggleAudited: () -> Unit,
     source: CourseTimetable?,
@@ -90,7 +91,7 @@ internal fun SchoolTimetableSearch(
         )
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val hasFilterRow = !inlineAuditFilter || filters.isActive
+        val hasFilterRow = (canAudit && !inlineAuditFilter) || filters.isActive
         Column(
             Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(
                 start = 16.dp, end = 16.dp, top = 8.dp,
@@ -99,7 +100,7 @@ internal fun SchoolTimetableSearch(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StudySearch(query, onQuery, stringResource(Res.string.search_timetable), Modifier.weight(1f))
-                if (inlineAuditFilter) auditFilter()
+                if (canAudit && inlineAuditFilter) auditFilter()
                 FilledTonalIconButton(
                     onClick = openFilters, enabled = source != null,
                     colors = if (filters.isActive) IconButtonDefaults.filledIconButtonColors()
@@ -112,7 +113,7 @@ internal fun SchoolTimetableSearch(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!inlineAuditFilter) auditFilter()
+                if (canAudit && !inlineAuditFilter) auditFilter()
                 if (filters.isActive) {
                     TextButton(onClick = openFilters, modifier = Modifier.weight(1f)) {
                         Text(

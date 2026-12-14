@@ -23,7 +23,7 @@ import org.koin.core.annotation.Single
 import kotlin.time.Clock
 
 @Serializable
-data class SavedSchoolTimetable(val timetable: CourseTimetable, val savedAt: Long)
+data class SavedSchoolTimetable(val timetable: CourseTimetable, val savedAt: Long, val imported: Boolean = false)
 
 interface SchoolTimetableStorage {
     suspend fun read(owner: String): Map<String, SavedSchoolTimetable>
@@ -51,7 +51,7 @@ class PreferenceSchoolTimetableStorage(private val preferences: AppPreferenceRep
     }
 }
 
-/** 每个账号、每个学期首次进入获取一次；显式刷新才再次请求，原始数据单独保存。 */
+/** 游客、正式账号与演示账号分别保存原始课表。导入的学期仅在手动刷新时同步。 */
 @Single
 class SchoolTimetableRepository(
     private val academic: AcademicAffairs, private val storage: SchoolTimetableStorage,
@@ -62,18 +62,19 @@ class SchoolTimetableRepository(
     private val fresh = mutableMapOf<Pair<String, Semester>, SavedSchoolTimetable>()
     private val saved = MutableStateFlow<Map<String, List<SavedSchoolTimetable>>>(emptyMap())
     val savedByOwner: StateFlow<Map<String, List<SavedSchoolTimetable>>> = saved
-    internal val owners = session.localAccount.map { it?.storageKey() }.distinctUntilChanged()
+    internal val owners = session.localAccount.map { it.storageKey() }.distinctUntilChanged()
 
-    private fun LocalAccount.storageKey() = Json.encodeToString(listOf(userId, if (isDemo) "demo" else "academic"))
+    private fun LocalAccount?.storageKey() = if (this == null) "guest"
+        else Json.encodeToString(listOf(userId, if (isDemo) "demo" else "academic"))
 
-    suspend fun owner(): String? = owners.first()
+    suspend fun owner(): String = owners.first()
 
     private fun publish(owner: String, values: Map<String, SavedSchoolTimetable>) {
         saved.update { it + (owner to values.values.sortedByDescending { entry -> entry.timetable.semester }) }
     }
 
     suspend fun readSaved(): List<SavedSchoolTimetable> = mutex.withLock {
-        val owner = owner() ?: return@withLock emptyList()
+        val owner = owner()
         val values = storage.read(owner)
         publish(owner, values)
         values.values.sortedByDescending { it.timetable.semester }
@@ -82,11 +83,14 @@ class SchoolTimetableRepository(
     internal suspend fun readSaved(account: LocalAccount, semester: Semester): CourseTimetable? =
         readSavedEntry(account, semester)?.timetable
 
-    internal suspend fun readSavedEntry(account: LocalAccount, semester: Semester): SavedSchoolTimetable? =
+    internal suspend fun readSavedEntry(account: LocalAccount?, semester: Semester): SavedSchoolTimetable? =
         storage.read(account.storageKey())[semester.toString()]
 
-    suspend fun get(semester: Semester, refresh: Boolean = false): CourseTimetable =
-        getForAccount(semester, refresh, session.localAccount.first() ?: throw SessionExpiredException())
+    suspend fun get(semester: Semester, refresh: Boolean = false): CourseTimetable {
+        val account = session.localAccount.first()
+            ?: return readSavedEntry(null, semester)?.timetable ?: throw SessionExpiredException()
+        return getForAccount(semester, refresh, account)
+    }
 
     internal suspend fun getForAccount(
         semester: Semester,
@@ -100,6 +104,10 @@ class SchoolTimetableRepository(
             val key = owner to semester
             if (!refresh) fresh[key]?.let { return@withLock it.timetable }
             val savedValues = mutex.withLock { storage.read(owner).also { publish(owner, it) } }
+            if (!refresh) savedValues[semester.toString()]?.takeIf { it.imported }?.let {
+                fresh[key] = it
+                return@withLock it.timetable
+            }
             val data = try {
                 if (!session.canSync(account)) throw SessionExpiredException()
                 academic.enrollment.getCourseTimetable(semester)
@@ -109,15 +117,30 @@ class SchoolTimetableRepository(
                 return@withLock savedValues[semester.toString()]?.timetable?.takeIf { fallbackToSaved } ?: throw error
             }
             check(session.canSync(account)) { "账号已切换，请重试。" }
-            val entry = SavedSchoolTimetable(data, Clock.System.now().toEpochMilliseconds())
-            val values = savedValues + (semester.toString() to entry)
-            mutex.withLock {
-                storage.write(owner, values)
-                fresh[key] = entry
-                publish(owner, values)
-            }
+            mutex.withLock { save(owner, savedValues, data, imported = false) }
             data
         }
+
+    internal suspend fun importTimetable(owner: String, timetable: CourseTimetable) = requests.withLock {
+        mutex.withLock {
+            val values = storage.read(owner)
+            check(owner == owner())
+            save(owner, values, timetable, imported = true)
+        }
+    }
+
+    private suspend fun save(
+        owner: String,
+        values: Map<String, SavedSchoolTimetable>,
+        timetable: CourseTimetable,
+        imported: Boolean,
+    ) {
+        val entry = SavedSchoolTimetable(timetable, Clock.System.now().toEpochMilliseconds(), imported)
+        val updated = values + (timetable.semester.toString() to entry)
+        storage.write(owner, updated)
+        fresh[owner to timetable.semester] = entry
+        publish(owner, updated)
+    }
 
     suspend fun delete(owner: String, semester: Semester) = requests.withLock {
         mutex.withLock {

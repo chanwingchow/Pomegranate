@@ -5,6 +5,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +22,26 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.app_name
+import com.chow.pomegranate.course_timetable
+import com.chow.pomegranate.cancel
+import com.chow.pomegranate.confirm
+import com.chow.pomegranate.school_import
+import com.chow.pomegranate.school_import_action
+import com.chow.pomegranate.school_import_failed
+import com.chow.pomegranate.school_import_preview
+import com.chow.pomegranate.school_share
+import com.chow.pomegranate.school_copy_file
+import com.chow.pomegranate.school_file_copied
+import com.chow.pomegranate.school_share_failed
+import com.chow.pomegranate.school_export
+import com.chow.pomegranate.school_exported
+import com.chow.pomegranate.school_export_failed
+import com.chow.pomegranate.repository.decodeSchoolFile
+import com.chow.pomegranate.repository.exportSchoolFile
+import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.chow.pomegranate.courses_and_sessions
 import com.chow.pomegranate.delete_named_offline_timetable
 import com.chow.pomegranate.no_offline_timetables
@@ -50,7 +74,7 @@ data object SchoolTimetableDataRoute : NavKey
 
 @Serializable
 data class SchoolTimetableDeleteRoute(val owner: String, val semester: String) : NavKey
-internal data class SchoolSemesterSelection(val semester: String)
+internal data class SchoolSemesterSelection(val semester: String, val imported: Boolean = false)
 private data class SchoolDataFeedback(val text: String)
 
 @KoinViewModel
@@ -88,6 +112,9 @@ class SchoolTimetableSheetsViewModel(private val repository: SchoolTimetableRepo
             }
         }
     }
+
+    suspend fun importTimetable(owner: String, timetable: CourseTimetable) =
+        repository.importTimetable(owner, timetable)
 
     fun delete(owner: String, semester: String, onResult: (Boolean) -> Unit) {
         if (busy.value) return
@@ -189,6 +216,12 @@ internal fun SchoolSemesterSheet(
     }
 }
 
+private sealed interface SchoolTransfer {
+    data object Import : SchoolTransfer
+    data class Share(val semester: Semester) : SchoolTransfer
+    data class Export(val semester: Semester) : SchoolTransfer
+}
+
 @Composable
 internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel = koinViewModel()) {
     val saved by viewModel.saved.collectAsState()
@@ -198,13 +231,83 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     ResultEffect<SchoolDataFeedback> { result -> scope.launch { snackbar.showSnackbar(result.text) } }
+    val picker = rememberSchoolFilePicker()
+    val filePrefix = "${stringResource(Res.string.app_name)}-${stringResource(Res.string.course_timetable)}"
+    var pending by remember(owner) { mutableStateOf<CourseTimetable?>(null) }
+    var activeTransfer by remember { mutableStateOf<SchoolTransfer?>(null) }
+    val importFailed = stringResource(Res.string.school_import_failed)
+    val shareFailed = stringResource(Res.string.school_share_failed)
+    val copied = stringResource(Res.string.school_file_copied)
+    val exportFailed = stringResource(Res.string.school_export_failed)
+    val exported = stringResource(Res.string.school_exported)
+    val key = owner
+    fun transfer(operation: SchoolTransfer, failure: String, action: suspend () -> Unit) {
+        if (activeTransfer != null) return
+        activeTransfer = operation
+        scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                scope.launch { snackbar.showSnackbar(failure) }
+            } finally {
+                activeTransfer = null
+            }
+        }
+    }
+    pending?.let { timetable ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(Res.string.school_import)) },
+            text = {
+                Text(stringResource(Res.string.school_import_preview, timetable.semester, timetable.courses.size))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    if (key != null) transfer(SchoolTransfer.Import, importFailed) {
+                        viewModel.importTimetable(key, timetable)
+                        results.sendResult(SchoolSemesterSelection(timetable.semester.toString(), imported = true))
+                        stack.removeLastOrNull()
+                    }
+                }) { Text(stringResource(Res.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().heightIn(max = schoolSheetHeight())) {
-            Text(
-                stringResource(Res.string.offline_timetables),
-                Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.offline_timetables),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                TextButton(
+                    enabled = key != null && activeTransfer == null,
+                    onClick = {
+                        transfer(SchoolTransfer.Import, importFailed) {
+                            val bytes = picker.open() ?: return@transfer
+                            pending = withContext(Dispatchers.Default) { decodeSchoolFile(bytes) }
+                        }
+                    },
+                ) {
+                    if (activeTransfer == SchoolTransfer.Import) {
+                        PomLoadingIndicator(size = ButtonDefaults.IconSize)
+                    } else {
+                        Icon(Icons.Rounded.FolderOpen, null, Modifier.size(ButtonDefaults.IconSize))
+                    }
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.school_import_action))
+                }
+            }
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -226,9 +329,8 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(16.dp),
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Column(
                                 Modifier.weight(1f),
@@ -248,7 +350,37 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = {
+                            val semester = entry.timetable.semester
+                            fun sendFile(share: Boolean) {
+                                val operation = if (share) SchoolTransfer.Share(semester) else SchoolTransfer.Export(semester)
+                                transfer(operation, if (share) shareFailed else exportFailed) {
+                                    val name = "$filePrefix-$semester.json"
+                                    val bytes = withContext(Dispatchers.Default) { entry.timetable.exportSchoolFile() }
+                                    if (share) {
+                                        picker.share(name, bytes)
+                                        if (picker.copiesToClipboard) scope.launch { snackbar.showSnackbar(copied) }
+                                    } else if (picker.save(name, bytes)) {
+                                        scope.launch { snackbar.showSnackbar(exported) }
+                                    }
+                                }
+                            }
+                            IconButton(enabled = activeTransfer == null, onClick = { sendFile(share = true) }) {
+                                if (activeTransfer == SchoolTransfer.Share(semester)) {
+                                    PomLoadingIndicator(size = 24.dp)
+                                } else if (picker.copiesToClipboard) {
+                                    Icon(Icons.Rounded.ContentCopy, stringResource(Res.string.school_copy_file, semester))
+                                } else {
+                                    Icon(Icons.Rounded.Share, stringResource(Res.string.school_share, semester))
+                                }
+                            }
+                            IconButton(enabled = activeTransfer == null, onClick = { sendFile(share = false) }) {
+                                if (activeTransfer == SchoolTransfer.Export(semester)) {
+                                    PomLoadingIndicator(size = 24.dp)
+                                } else {
+                                    Icon(Icons.Rounded.FileDownload, stringResource(Res.string.school_export, semester))
+                                }
+                            }
+                            IconButton(enabled = activeTransfer == null, onClick = {
                                 owner?.let { stack.add(SchoolTimetableDeleteRoute(it, entry.timetable.semester.toString())) }
                             }) {
                                 Icon(

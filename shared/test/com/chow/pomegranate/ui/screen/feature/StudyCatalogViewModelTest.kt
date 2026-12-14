@@ -24,6 +24,59 @@ class StudyCatalogViewModelTest {
         Dispatchers.resetMain()
     }
 
+    @Test
+    fun guestSeesReplacementForCurrentSemesterAndCanRefreshOffline() = runTest {
+        val session = LoggedInCatalogSession().apply {
+            userId.value = null
+            state.value = SessionState.Inactive
+        }
+        val school = testSchoolTimetables(session)
+        val demo = MockAcademicAffairs(0, 0)
+        val model = StudyCatalogViewModel(
+            StudyCatalogRepository(demo, MockExtracurricularActivity(0)),
+            session, school, memoryAcademicSnapshots(),
+        )
+        val feature = AcademicFeature.CourseTimetable
+        model.ensureLoaded(feature)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(model.state.value.notLoggedIn)
+        val original = demo.enrollment.getCourseTimetable(model.state.value.semester)
+        for (data in listOf(original, original.copy(courses = original.courses.take(2)))) {
+            school.importTimetable(school.owner(), data)
+            model.load(feature, imported = true)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertFalse(model.state.value.notLoggedIn)
+            assertEquals(data, model.state.value.catalog?.schoolTimetable)
+        }
+        model.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, model.state.value.catalog?.schoolTimetable?.courses?.size)
+        assertNull(model.state.value.error)
+    }
+
+    @Test
+    fun signedInImportSurvivesReopeningUntilManualSync() = runTest {
+        val session = LoggedInCatalogSession()
+        val demo = MockAcademicAffairs(0, 0)
+        val storage = MemorySchoolTimetableStorage()
+        val school = SchoolTimetableRepository(demo, storage, session)
+        val original = school.get(com.chow.pomegranate.service.foundation.Semester.now())
+        val replacement = original.copy(courses = original.courses.take(1))
+        school.importTimetable(school.owner(), replacement)
+        assertEquals(replacement, school.get(original.semester))
+        val model = StudyCatalogViewModel(
+            StudyCatalogRepository(demo, MockExtracurricularActivity(0)),
+            session, SchoolTimetableRepository(demo, storage, session), memoryAcademicSnapshots(),
+        )
+        model.ensureLoaded(AcademicFeature.CourseTimetable)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(replacement, model.state.value.catalog?.schoolTimetable)
+        model.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(original, model.state.value.catalog?.schoolTimetable)
+        assertFalse(school.readSaved().single().imported)
+    }
+
     private fun model(): StudyCatalogViewModel {
         val session = LoggedInCatalogSession()
         return StudyCatalogViewModel(

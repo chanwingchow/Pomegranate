@@ -15,6 +15,49 @@ import kotlin.test.*
 
 class SchoolTimetableRepositoryTest {
     @Test
+    fun guestCanImportReopenExportAndDeleteWithoutTouchingAccountData() = runTest {
+        val demo = MockAcademicAffairs(0, 0)
+        val storage = MemorySchoolTimetableStorage()
+        val session = CacheTestSession()
+        val repository = SchoolTimetableRepository(demo, storage, session)
+        val term = Semester.now()
+        val original = repository.get(term)
+        val missingPeriods = original.copy(courses = listOf(original.courses.first().copy(sections = emptySet())))
+        assertEquals(missingPeriods, decodeSchoolFile(missingPeriods.exportSchoolFile()))
+        val file = original.exportSchoolFile()
+        assertFalse(file.decodeToString().contains("userId"))
+        session.userId.value = null
+        session.state.value = SessionState.Inactive
+        assertTrue(repository.readSaved().isEmpty())
+        val guest = repository.owner()
+        repository.importTimetable(guest, decodeSchoolFile(file))
+        val restarted = SchoolTimetableRepository(demo, storage, session)
+        assertEquals(original, restarted.get(term))
+        val saved = restarted.readSaved().single()
+        assertTrue(saved.imported)
+        assertEquals(original, decodeSchoolFile(saved.timetable.exportSchoolFile()))
+        restarted.delete(guest, term)
+        assertTrue(restarted.readSaved().isEmpty())
+        session.userId.value = "A"
+        assertFailsWith<IllegalStateException> { restarted.importTimetable(guest, original) }
+        assertEquals(original, restarted.readSaved().single().timetable)
+    }
+
+    @Test
+    fun rejectsUnrecognizedFilesInvalidSchedulesAndPersonalFlags() = runTest {
+        val timetable = MockAcademicAffairs(0, 0).enrollment.getCourseTimetable(Semester.now())
+        val json = timetable.exportSchoolFile().decodeToString()
+        for (bad in listOf("{}", json.dropLast(1), json.replace("\"version\":1", "\"version\":2"),
+            json.replace("\"year\":${timetable.semester.year}", "\"year\":0"))) {
+            assertFailsWith<IllegalArgumentException> { decodeSchoolFile(bad.encodeToByteArray()) }
+        }
+        val course = timetable.courses.first()
+        for (bad in listOf(course.copy(name = ""), course.copy(sections = setOf(0)), course.copy(isAudited = true))) {
+            assertFailsWith<IllegalArgumentException> { timetable.copy(courses = listOf(bad)).exportSchoolFile() }
+        }
+    }
+
+    @Test
     fun listsSavedSemestersWhileANetworkRefreshIsPending() = runTest {
         val demo = MockAcademicAffairs(0, 0)
         val enteredRefresh = CompletableDeferred<Unit>()

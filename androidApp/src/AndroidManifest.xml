@@ -41,6 +41,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_file_paths" />
         </provider>
+        <provider
+            android:name="com.chow.pomegranate.ui.component.SchoolTimetableProvider"
+            android:authorities="${applicationId}.timetables"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/school_timetable_paths" />
+        </provider>
         <service
             android:name="com.chow.pomegranate.service.update.UpdateDownloadService"
             android:exported="false"

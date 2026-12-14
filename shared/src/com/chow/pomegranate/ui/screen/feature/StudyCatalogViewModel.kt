@@ -123,9 +123,10 @@ class StudyCatalogViewModel(
         tab: Int = state.value.tab,
         refresh: Boolean = false,
         account: LocalAccount? = loadedForAccount ?: sessionAccount(),
+        imported: Boolean = false,
     ) {
         val sameOwner = this.feature == feature && loadedForAccount == account
-        if (!sameOwner || state.value.semester != semester) auditSelection = null
+        if (imported || !sameOwner || state.value.semester != semester) auditSelection = null
         if (!sameOwner) {
             pages.reset()
             tabStates.value = emptyMap()
@@ -137,7 +138,7 @@ class StudyCatalogViewModel(
         request?.cancel()
         val current = state.value
         publish(
-            if (sameOwner && current.semester == semester && current.query == query && current.tab == tab && current.catalog != null) {
+            if (!imported && sameOwner && current.semester == semester && current.query == query && current.tab == tab && current.catalog != null) {
                 current.copy(refreshing = refresh, updating = false, loadingMore = false, error = null)
             }
             else StudyCatalogState(semester = semester, query = query, tab = tab)
@@ -145,6 +146,14 @@ class StudyCatalogViewModel(
         request = viewModelScope.launch {
             try {
                 val owner = session.localAccount.first()
+                if (owner == null && account == null && feature == AcademicFeature.CourseTimetable) {
+                    val entry = schoolTimetables.readSavedEntry(null, semester)
+                    publish(state.value.copy(
+                        catalog = entry?.timetable?.toStudyCatalog(), cachedAtMillis = entry?.savedAt,
+                        loading = false, refreshing = false, notLoggedIn = entry == null,
+                    ))
+                    return@launch
+                }
                 if (owner == null || owner != account) {
                     waitingForLogin = true
                     publish(state.value.copy(loading = false, refreshing = false, updating = false, notLoggedIn = true))
@@ -166,7 +175,7 @@ class StudyCatalogViewModel(
                 val reuse = when {
                     feature == AcademicFeature.AcademicPlan && snapshot != null ->
                         SyncPolicy.Weekly.reuse(snapshot.syncedAtMillis)
-                    schoolTimetable -> semester < Semester.now()
+                    schoolTimetable -> schoolSnapshot?.imported == true || semester < Semester.now()
                     else -> false
                 }
                 if (!refresh && saved != null && reuse) {
