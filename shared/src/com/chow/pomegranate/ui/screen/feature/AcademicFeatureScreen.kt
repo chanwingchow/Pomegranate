@@ -200,6 +200,9 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
     entry<GraduationAuditRoute> { GraduationAuditScreen() }
     entry<GraduationReportRoute> { GraduationReportScreen(it) }
     entry<ExemptionRoute> { ExemptionScreen() }
+    entry<ExemptionDeleteRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
+        ExemptionDeleteDialog(it)
+    }
     entry<AcademicProgressRoute>(metadata = listMetadata) {
         StudyCatalogScreen(
             stringResource(Res.string.academic_progress),

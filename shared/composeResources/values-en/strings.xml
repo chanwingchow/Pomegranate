@@ -785,6 +785,15 @@
     <string name="no_ended_exams">No past exams</string>
     <string name="no_events_with_status">No events for “%1$s”</string>
     <string name="no_exam_schedule">No exams scheduled</string>
+    <string name="exemption_delete_named">Delete cached applications for %1$s</string>
+    <string name="exemption_delete_title">Delete cached applications?</string>
+    <string name="exemption_delete_message">Only the copy for %1$s on this device will be deleted. Your applications will remain in the academic system.</string>
+    <string name="exemption_deleted">Local copy deleted. Tap refresh to download this semester’s applications again.</string>
+    <string name="exemption_pending">In review</string>
+    <string name="exemption_approved">Approved</string>
+    <string name="exemption_rejected">Rejected</string>
+    <string name="exemption_missing">No review status</string>
+    <string name="exemption_search">Search applications</string>
     <string name="no_exemptions_this_semester">No attendance exemption applications this semester</string>
     <string name="no_favorite_courses">No favorite courses yet</string>
     <string name="no_filter">Any</string>

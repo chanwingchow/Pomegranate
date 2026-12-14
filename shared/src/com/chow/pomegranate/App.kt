@@ -116,6 +116,7 @@ import com.chow.pomegranate.ui.screen.feature.CourseInstructionsRoute
 import com.chow.pomegranate.ui.screen.feature.CourseOperationRoute
 import com.chow.pomegranate.ui.screen.feature.CourseSelectionRoute
 import com.chow.pomegranate.ui.screen.feature.CourseTimetableRoute
+import com.chow.pomegranate.ui.screen.feature.ExemptionDeleteRoute
 import com.chow.pomegranate.ui.screen.feature.ExemptionRoute
 import com.chow.pomegranate.ui.screen.feature.ExtracurricularRoute
 import com.chow.pomegranate.ui.screen.feature.FeatureDetailRoute
@@ -265,6 +266,7 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(AcademicPlanRoute::class)
             subclass(AcademicProgressRoute::class)
             subclass(ExemptionRoute::class)
+            subclass(ExemptionDeleteRoute::class)
             subclass(AcademicAlertRoute::class)
             subclass(GraduationAuditRoute::class)
             subclass(GraduationReportRoute::class)
@@ -372,7 +374,8 @@ fun App(
                     is TranscriptDetailRoute, is AdaptiveStudyDetailRoute,
                     AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
-                    GraduationAuditRoute, ExemptionRoute, SchoolTimetableDataRoute, is SchoolSemesterRoute,
+                    GraduationAuditRoute, ExemptionRoute, is ExemptionDeleteRoute,
+                    SchoolTimetableDataRoute, is SchoolSemesterRoute,
                     is SchoolTimetableDeleteRoute, is PersonalTimetableSemestersRoute, is PersonalTimetableDeleteRoute,
                     is AuditBatchRoute, is AuditCourseRemoveRoute, is TimetableCourseRoute, is TimetableNotesRoute,
                     is TimetableImageRoute, is TimetableWeekRoute, is TimetableDateRoute -> true

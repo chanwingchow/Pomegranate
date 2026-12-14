@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.exemption_delete_named
 import com.chow.pomegranate.app_name
 import com.chow.pomegranate.course_timetable
 import com.chow.pomegranate.cancel
@@ -67,6 +68,7 @@ data class SchoolSemesterRoute(
     val selected: String,
     val offline: List<String> = emptyList(),
     val manageTimetables: Boolean = false,
+    val manageExemptions: Boolean = false,
 ) : NavKey
 
 @Serializable
@@ -161,14 +163,18 @@ internal fun SchoolSemesterSheet(
         }
             .filter { it <= current.next() } + Semester.parse(route.selected)
     }
-    val options = (semesters + fallback + saved.map { it.timetable.semester } + route.offline.map(Semester::parse))
+    val exemptionOwner = if (route.manageExemptions) exemptionAccount().value else null
+    val exemptionSemesters = if (route.manageExemptions) savedExemptionSemesters(exemptionOwner).value else emptyList()
+    val options = (semesters + fallback + if (route.manageExemptions) exemptionSemesters
+        else saved.map { it.timetable.semester } + route.offline.map(Semester::parse))
         .distinct().sortedDescending()
     val owner by viewModel.owner.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     ResultEffect<SchoolDataFeedback> { result -> scope.launch { snackbar.showSnackbar(result.text) } }
-    val savedSemesters = remember(saved, route) {
-        if (route.manageTimetables) saved.map { it.timetable.semester }.toSet()
+    val savedSemesters = remember(saved, route, exemptionSemesters) {
+        if (route.manageExemptions) exemptionSemesters.toSet()
+        else if (route.manageTimetables) saved.map { it.timetable.semester }.toSet()
         else route.offline.map(Semester::parse).toSet()
     }
     Box(Modifier.fillMaxWidth()) {
@@ -205,9 +211,19 @@ internal fun SchoolSemesterSheet(
                             results.sendResult(SchoolSemesterSelection(semester.toString()))
                             stack.removeLastOrNull()
                         },
-                        onDelete = if (route.manageTimetables && isSaved && key != null) ({
-                            stack.add(SchoolTimetableDeleteRoute(key, semester.toString()))
-                        }) else null,
+                        deleteDescription = if (route.manageExemptions && isSaved) {
+                            stringResource(Res.string.exemption_delete_named, semester.toString())
+                        } else null,
+                        onDelete = when {
+                            !isSaved -> null
+                            route.manageExemptions && exemptionOwner != null -> ({
+                                stack.add(ExemptionDeleteRoute(exemptionOwner.userId, exemptionOwner.isDemo, semester.toString()))
+                            })
+                            route.manageTimetables && key != null -> ({
+                                stack.add(SchoolTimetableDeleteRoute(key, semester.toString()))
+                            })
+                            else -> null
+                        },
                     )
                 }
             }

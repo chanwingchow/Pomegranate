@@ -785,6 +785,15 @@
     <string name="no_ended_exams">暫無已結束的考試</string>
     <string name="no_events_with_status">暫無%1$s活動</string>
     <string name="no_exam_schedule">暫無考試安排</string>
+    <string name="exemption_delete_named">刪除 %1$s 的免聽申請快取</string>
+    <string name="exemption_delete_title">刪除免聽申請快取？</string>
+    <string name="exemption_delete_message">僅刪除本機上 %1$s 的免聽申請快取，不會撤回教務系統中的申請。</string>
+    <string name="exemption_deleted">本學期的免聽申請快取已刪除，點選重新整理可再次取得。</string>
+    <string name="exemption_pending">審核中</string>
+    <string name="exemption_approved">審核通過</string>
+    <string name="exemption_rejected">未通過</string>
+    <string name="exemption_missing">暫無審核狀態</string>
+    <string name="exemption_search">搜尋免聽申請</string>
     <string name="no_exemptions_this_semester">本學期暫無免聽申請記錄</string>
     <string name="no_favorite_courses">還沒有收藏課程</string>
     <string name="no_filter">不限</string>

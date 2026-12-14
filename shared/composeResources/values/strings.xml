@@ -828,6 +828,15 @@
     <string name="no_ended_exams">暂无已结束的考试</string>
     <string name="no_events_with_status">暂无%1$s活动</string>
     <string name="no_exam_schedule">暂无考试安排</string>
+    <string name="exemption_delete_named">删除 %1$s 的免听申请缓存</string>
+    <string name="exemption_delete_title">删除免听申请缓存？</string>
+    <string name="exemption_delete_message">仅删除本机上 %1$s 的免听申请缓存，不会撤回教务系统中的申请。</string>
+    <string name="exemption_deleted">本学期的免听申请缓存已删除，点击刷新可重新获取。</string>
+    <string name="exemption_pending">审核中</string>
+    <string name="exemption_approved">审核通过</string>
+    <string name="exemption_rejected">未通过</string>
+    <string name="exemption_missing">暂无审核状态</string>
+    <string name="exemption_search">搜索免听申请</string>
     <string name="no_exemptions_this_semester">本学期暂无免听申请记录</string>
     <string name="no_favorite_courses">还没有收藏课程</string>
     <string name="no_filter">不限</string>

@@ -44,6 +44,7 @@ internal fun TimetableSemesterRow(
     onSelect: () -> Unit,
     onDelete: (() -> Unit)? = null,
     hasSelection: Boolean = false,
+    deleteDescription: String? = null,
 ) {
     Surface(
         onClick = onSelect,
@@ -73,7 +74,7 @@ internal fun TimetableSemesterRow(
             if (onDelete != null) IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Rounded.DeleteOutline,
-                    stringResource(Res.string.delete_named_offline_timetable, semester.toString()),
+                    deleteDescription ?: stringResource(Res.string.delete_named_offline_timetable, semester.toString()),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
@@ -87,13 +88,15 @@ internal fun OfflineTimetableDeleteConfirmation(
     busy: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    title: String = stringResource(Res.string.delete_offline_timetable_title),
+    message: String = stringResource(Res.string.delete_offline_timetable_message, semester),
 ) {
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(Res.string.delete_offline_timetable_title)) },
+        title = { Text(title) },
         text = {
             Text(
-                stringResource(Res.string.delete_offline_timetable_message, semester),
+                message,
                 Modifier.verticalScroll(rememberScrollState()),
             )
         },

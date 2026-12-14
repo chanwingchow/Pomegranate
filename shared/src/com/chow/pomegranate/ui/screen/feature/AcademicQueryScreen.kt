@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
@@ -62,6 +63,7 @@ import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomTopAppBar
+import com.chow.pomegranate.ui.component.withoutBottom
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
@@ -76,7 +78,8 @@ internal fun AcademicQueryScaffold(
     filters: @Composable ColumnScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
-    content: @Composable () -> Unit,
+    scrollBehindNavigationBar: Boolean = false,
+    content: @Composable (bottomInset: Dp) -> Unit,
 ) {
     val backStack = LocalBackStack.current
     Scaffold(topBar = {
@@ -87,8 +90,9 @@ internal fun AcademicQueryScaffold(
             footer = filters,
         )
     }, floatingActionButton = floatingActionButton) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            content()
+        val viewport = if (scrollBehindNavigationBar) padding.withoutBottom() else padding
+        Box(Modifier.fillMaxSize().padding(viewport), contentAlignment = Alignment.TopCenter) {
+            content(if (scrollBehindNavigationBar) padding.calculateBottomPadding() else 0.dp)
         }
     }
 }
@@ -119,7 +123,6 @@ internal fun <T : Any> AcademicQueryContent(
         }
     }
     val sessionState by session.state.collectAsState()
-    val backStack = LocalBackStack.current
     val snackbar = LocalSnackbarHostState.current
     key(accountChecked, account, request) {
         var retry by remember { mutableIntStateOf(0) }
@@ -189,23 +192,37 @@ internal fun <T : Any> AcademicQueryContent(
                 )
             }
         }
-        when (val current = result) {
-            null -> LoadingContent()
-            LocalAcademicLoad.NotLoggedIn -> NotLoggedInContent(
-                onLogin = { backStack.add(if (secondClassroom) SecondClassLoginRoute else LoginRoute) },
-            )
-            is LocalAcademicLoad.Failure -> Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ErrorContent(current.error, Modifier.weight(1f))
-                TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.retry)) }
-            }
-            is LocalAcademicLoad.Data -> if (onRefresh == null) content(current.value) else {
-                PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        content(current.value)
-                    }
+        AcademicQueryResult(result, refreshing, onRefresh, { retry++ }, secondClassroom, content = content)
+    }
+}
+
+@Composable
+internal fun <T : Any> AcademicQueryResult(
+    result: LocalAcademicLoad<T>?,
+    refreshing: Boolean,
+    onRefresh: (() -> Unit)?,
+    onRetry: () -> Unit,
+    secondClassroom: Boolean = false,
+    bottomInset: Dp = 0.dp,
+    content: @Composable (T) -> Unit,
+) {
+    val backStack = LocalBackStack.current
+    when (val current = result) {
+        null -> LoadingContent()
+        LocalAcademicLoad.NotLoggedIn -> NotLoggedInContent(
+            onLogin = { backStack.add(if (secondClassroom) SecondClassLoginRoute else LoginRoute) },
+        )
+        is LocalAcademicLoad.Failure -> Column(
+            Modifier.fillMaxSize().padding(bottom = bottomInset),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ErrorContent(current.error, Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+        }
+        is LocalAcademicLoad.Data -> if (onRefresh == null) content(current.value) else {
+            PomPullToRefreshBox(refreshing, onRefresh, enabled = !refreshing) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    content(current.value)
                 }
             }
         }
@@ -226,12 +243,19 @@ internal fun AcademicRefreshAction(onRefresh: () -> Unit) {
 internal fun AcademicSemesterChip(
     semester: Semester,
     offline: List<Semester> = emptyList(),
+    manageExemptions: Boolean = false,
     onSelect: (Semester) -> Unit,
 ) {
     val backStack = LocalBackStack.current
     ResultEffect<SchoolSemesterSelection> { result -> onSelect(Semester.parse(result.semester)) }
     AssistChip(
-        onClick = { backStack.add(SchoolSemesterRoute(semester.toString(), offline.map(Semester::toString))) },
+        onClick = {
+            backStack.add(
+                SchoolSemesterRoute(
+                    semester.toString(), offline.map(Semester::toString), manageExemptions = manageExemptions,
+                )
+            )
+        },
         label = { Text(semester.toString()) },
         trailingIcon = {
             Icon(
