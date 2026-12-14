@@ -61,17 +61,24 @@ class CampusMapDataTest {
     }
 
     @Test
-    fun searchesOfflineDirectoryAndKeepsApproximatePickupLocations() = runTest {
+    fun searchesOfflineDirectoryAndDistinguishesFoshanPickupLocations() = runTest {
         val maps = loadCampusMaps()
         assertEquals(
             "有为书院9栋",
             maps.searchPlaces("有为书院9栋", Campus.Foshan, PlaceGroup.Housing).single().place.name
         )
-        assertEquals(
-            setOf("菜鸟驿站（四饭）", "妈妈驿站（一饭）"),
-            maps.getValue(Campus.Foshan).places.filter { it.isInGroup(PlaceGroup.Delivery) }
-                .map(CampusPlace::name).toSet(),
+        val fourthHall = mapOf(
+            "菜鸟" to "菜鸟驿站（四饭）",
+            "京东" to "京东驿站（四饭）",
+            "多多买菜" to "拼多多驿站（四饭）",
+            "EMS" to "中国邮政（四饭）",
+            "顺丰" to "顺丰速运（四饭）",
         )
+        val matches = maps.searchPlaces("四饭快递点", Campus.Foshan, PlaceGroup.Delivery)
+        assertEquals(fourthHall.values.toSet(), matches.map { it.place.name }.toSet())
+        for ((alias, name) in fourthHall) {
+            assertEquals(name, maps.searchPlaces(alias, Campus.Foshan, PlaceGroup.Delivery).single().place.name, alias)
+        }
         assertEquals(emptyList(), maps.searchPlaces("快递服务中心", Campus.Foshan))
         val pickup = maps.searchPlaces("圆通", Campus.Foshan, PlaceGroup.Delivery).single().place
         assertEquals("妈妈驿站（一饭）", pickup.name)

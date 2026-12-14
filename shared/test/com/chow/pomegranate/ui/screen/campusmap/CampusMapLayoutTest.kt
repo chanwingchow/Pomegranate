@@ -11,13 +11,20 @@ import kotlinx.coroutines.test.runTest
 
 class CampusMapLayoutTest {
     @Test
-    fun groupsPlacesAtTheSamePositionWithoutLosingEitherPlace() = runTest {
+    fun showsFirstDiningHallAndMamaPickupSeparatelyWhenZoomedIn() = runTest {
         val names = setOf("第一食堂", "妈妈驿站（一饭）")
         val places = loadCampusMaps().getValue(Campus.Foshan).places.filter { it.name in names }
-        val selected = places.single { it.name == "妈妈驿站（一饭）" }
+        val markers = layoutMapMarkers(places, selectedId = null, scale = 5f, separation = 30f)
+        assertEquals(names, markers.map { it.anchor.name }.toSet())
+    }
+
+    @Test
+    fun groupsPlacesAtTheSamePositionWithoutLosingEitherPlace() {
+        val selected = place("pickup", 0f, 0f)
+        val places = listOf(place("canteen", 0f, 0f), selected)
         val marker = layoutMapMarkers(places, selected.id, scale = 5f, separation = 30f).single()
 
-        assertEquals(names, marker.places.map(CampusPlace::name).toSet())
+        assertEquals(places.toSet(), marker.places.toSet())
         assertEquals(selected, marker.anchor)
     }
 
