@@ -55,13 +55,25 @@ class CampusCalendarTest {
     fun crossMonthWeeksAppearOnlyOnceAndIncludePartialSemesterWeeks() {
         val range = LocalDate(2026, 9, 2)..LocalDate(2027, 1, 4)
 
-        assertTrue(range.ownsCalendarWeek(YearMonth(2026, 9), LocalDate(2026, 8, 31)))
-        assertFalse(range.ownsCalendarWeek(YearMonth(2026, 9), LocalDate(2026, 8, 24)))
-        assertTrue(range.ownsCalendarWeek(YearMonth(2026, 9), LocalDate(2026, 9, 28)))
-        assertFalse(range.ownsCalendarWeek(YearMonth(2026, 10), LocalDate(2026, 9, 28)))
-        assertTrue(range.ownsCalendarWeek(YearMonth(2026, 12), LocalDate(2026, 12, 28)))
-        assertFalse(range.ownsCalendarWeek(YearMonth(2027, 1), LocalDate(2026, 12, 28)))
-        assertTrue(range.ownsCalendarWeek(YearMonth(2027, 1), LocalDate(2027, 1, 4)))
-        assertFalse(range.ownsCalendarWeek(YearMonth(2027, 1), LocalDate(2027, 1, 11)))
+        val weeks = calendarWeeks(range, emptyMap())
+        assertEquals(19, weeks.size)
+        assertEquals(19, weeks.last().number)
+        val days = weeks.flatMap { it.dates }.filterNotNull()
+        assertEquals(range.start, days.first())
+        assertEquals(range.endInclusive, days.last())
+        assertEquals(125, days.distinct().size)
+        assertEquals(days.size, days.distinct().size)
+        assertEquals(YearMonth(2026, 10), weeks.single { it.monday == LocalDate(2026, 9, 28) }.month)
+        assertEquals(YearMonth(2027, 1), weeks.single { it.monday == LocalDate(2026, 12, 28) }.month)
+    }
+
+    @Test
+    fun holidayBandsSplitAtWeekBoundariesAndKeepMakeupDaysSeparate() {
+        val range = LocalDate(2026, 9, 28)..LocalDate(2026, 10, 11)
+        val weeks = calendarWeeks(range, holidayMarkers(listOfNotNull(bundledNationalHoliday(2026))))
+        assertEquals(listOf(0..2, 3..6), weeks.first().spans)
+        assertEquals("国庆节", weeks.first().holidays[3]?.name)
+        assertEquals(listOf(0..2, 3..4, 5..5, 6..6), weeks.last().spans)
+        assertEquals(false, weeks.last().holidays[5]?.isOffDay)
     }
 }

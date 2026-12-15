@@ -244,6 +244,7 @@ internal fun AcademicSemesterChip(
     semester: Semester,
     offline: List<Semester> = emptyList(),
     manageExemptions: Boolean = false,
+    manageCalendars: Boolean = false,
     onSelect: (Semester) -> Unit,
 ) {
     val backStack = LocalBackStack.current
@@ -252,7 +253,8 @@ internal fun AcademicSemesterChip(
         onClick = {
             backStack.add(
                 SchoolSemesterRoute(
-                    semester.toString(), offline.map(Semester::toString), manageExemptions = manageExemptions,
+                    semester.toString(), offline.map(Semester::toString),
+                    manageExemptions = manageExemptions, manageCalendars = manageCalendars,
                 )
             )
         },

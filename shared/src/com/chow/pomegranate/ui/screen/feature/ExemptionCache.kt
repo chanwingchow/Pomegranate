@@ -1,10 +1,7 @@
 package com.chow.pomegranate.ui.screen.feature
 
-import androidx.compose.runtime.State
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -22,7 +19,6 @@ import com.chow.pomegranate.ui.component.OfflineTimetableDeleteConfirmation
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -31,20 +27,6 @@ import org.koin.compose.koinInject
 internal const val ExemptionPrefix = "exemption:"
 
 internal fun exemptionKey(semester: Semester) = "$ExemptionPrefix$semester"
-
-@Composable
-internal fun exemptionAccount(): State<LocalAccount?> {
-    val session = koinInject<SessionManager>()
-    return remember(session) { session.localAccount }.collectAsState(null)
-}
-
-@Composable
-internal fun savedExemptionSemesters(account: LocalAccount?) = key(account) {
-    val snapshots = koinInject<AcademicSnapshotRepository>()
-    remember(snapshots, account) {
-        account?.let { snapshots.observeSemesters(it, ExemptionPrefix) } ?: flowOf(emptyList())
-    }.collectAsState(emptyList())
-}
 
 @Serializable
 internal data class ExemptionDeleteRoute(val userId: String, val isDemo: Boolean, val semester: String) : NavKey

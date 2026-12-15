@@ -12,7 +12,6 @@ import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
 import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
-import com.chow.pomegranate.ui.screen.feature.NationalHolidayDetailRoute
 import com.chow.pomegranate.ui.screen.feature.CampusCalendarRoute
 import com.chow.pomegranate.ui.screen.feature.CourseFiltersRoute
 import com.chow.pomegranate.ui.screen.feature.TeacherSearchRoute
@@ -32,7 +31,6 @@ import com.chow.pomegranate.ui.screen.feature.CourseInstructionsRoute
 import com.chow.pomegranate.ui.screen.login.SecondClassLoginRoute
 import com.chow.pomegranate.ui.screen.login.LoginErrorRoute
 import com.chow.pomegranate.ui.screen.main.me.ThemeColorRoute
-import kotlinx.datetime.LocalDate
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -45,7 +43,6 @@ class NavigationStateTest {
         val serializer = PolymorphicSerializer(NavKey::class)
         val routes = listOf<NavKey>(
             CampusCalendarRoute,
-            NationalHolidayDetailRoute(LocalDate(2026, 10, 10), "国庆节", isOffDay = false),
             ExemptionRoute,
             AcademicAlertRoute,
             GraduationAuditRoute,

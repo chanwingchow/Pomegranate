@@ -191,11 +191,6 @@ fun EntryProviderScope<NavKey>.academicFeatureEntries() {
         )
     }
     entry<CampusCalendarRoute> { CampusCalendarScreen() }
-    entry<NationalHolidayDetailRoute>(metadata = AlertDialogSceneStrategy.alertDialog()) {
-        NationalHolidayDetailDialog(
-            it
-        )
-    }
     entry<AcademicAlertRoute> { AcademicAlertScreen() }
     entry<GraduationAuditRoute> { GraduationAuditScreen() }
     entry<GraduationReportRoute> { GraduationReportScreen(it) }

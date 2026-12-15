@@ -123,7 +123,6 @@ import com.chow.pomegranate.ui.screen.feature.FeatureDetailRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationAuditRoute
 import com.chow.pomegranate.ui.screen.feature.GraduationReportRoute
 import com.chow.pomegranate.ui.screen.feature.MyEventsRoute
-import com.chow.pomegranate.ui.screen.feature.NationalHolidayDetailRoute
 import com.chow.pomegranate.ui.screen.feature.SchoolSemesterRoute
 import com.chow.pomegranate.ui.screen.feature.SchoolTimetableDataRoute
 import com.chow.pomegranate.ui.screen.feature.AuditBatchRoute
@@ -272,7 +271,6 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(GraduationReportRoute::class)
             subclass(MyEventsRoute::class)
             subclass(CampusCalendarRoute::class)
-            subclass(NationalHolidayDetailRoute::class)
             subclass(AcademicProgramRoute::class)
             subclass(AcademicProgramSearchRoute::class)
             subclass(StudyDetailRoute::class)

@@ -25,6 +25,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import org.koin.core.annotation.Single
 
+internal const val CampusCalendarPrefix = "campus_calendar:"
+
 @Single
 class CampusCalendarRepository(
     private val academic: AcademicAffairs,
@@ -44,6 +46,13 @@ class CampusCalendarRepository(
     internal suspend fun readSaved(account: LocalAccount, semester: Semester): ClosedRange<LocalDate>? =
         synced.value[Key(account, semester)]
             ?: snapshots.read(account, storageKey(semester), Dates.serializer())?.range()
+
+    internal suspend fun deleteSaved(account: LocalAccount, semester: Semester) = requests.withLock {
+        check(session.localAccount.first() == account)
+        check(semester != Semester.now())
+        snapshots.delete(account, storageKey(semester))
+        synced.value = synced.value - Key(account, semester)
+    }
 
     internal suspend fun get(
         semester: Semester,
@@ -88,5 +97,5 @@ class CampusCalendarRepository(
             }
         }.distinctUntilChanged()
 
-    private fun storageKey(semester: Semester) = "campus_calendar:$semester"
+    private fun storageKey(semester: Semester) = "$CampusCalendarPrefix$semester"
 }
