@@ -1,5 +1,6 @@
 package com.chow.pomegranate.downloads
 
+import com.varabyte.kobweb.navigation.BasePath
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
@@ -35,6 +36,8 @@ internal enum class PackageType(
 
 internal data class ReleasePackage(val type: PackageType, val url: String)
 
+internal data class Release(val version: String, val packages: List<ReleasePackage>)
+
 internal data class Device(
     val platform: Platform?,
     val architecture: String? = null,
@@ -43,13 +46,16 @@ internal data class Device(
 
 internal fun Device.recommendedPackage(packages: List<ReleasePackage>): ReleasePackage? {
     val type = when {
-        platform == Platform.ANDROID && architecture == "arm" && bitness == "64" ->
-            if (packages.any { it.type == PackageType.ANDROID_ARM64 }) {
+        // Android browsers often omit CPU hints. Offer the labelled ARM64 APK unless incompatible.
+        platform == Platform.ANDROID -> {
+            val arm64Possible = (architecture.isNullOrBlank() || architecture == "arm") &&
+                (bitness.isNullOrBlank() || bitness == "64")
+            if (arm64Possible && packages.any { it.type == PackageType.ANDROID_ARM64 }) {
                 PackageType.ANDROID_ARM64
             } else {
                 PackageType.ANDROID_LEGACY
             }
-        platform == Platform.ANDROID -> PackageType.ANDROID_LEGACY
+        }
         platform == Platform.WINDOWS && architecture == "x86" && bitness == "64" -> PackageType.WINDOWS_MSI
         platform == Platform.MACOS && architecture == "arm" && bitness == "64" -> PackageType.MACOS_DMG
         platform == Platform.LINUX && architecture == "x86" && bitness == "64" -> PackageType.LINUX_DEB
@@ -87,16 +93,22 @@ internal suspend fun detectDevice(): Device {
     return Device(platform, architecture?.architecture, architecture?.bitness)
 }
 
-internal suspend fun fetchLatestPackages(): List<ReleasePackage> = try {
+internal suspend fun fetchLatestRelease(): Release? = fetchRelease(RELEASE_API)
+
+internal suspend fun fetchBundledRelease(): Release? = fetchRelease(BasePath.prependTo("/release.json"))
+
+private suspend fun fetchRelease(endpoint: String): Release? = try {
     withTimeoutOrNull(5_000) {
-        val response = window.fetch(RELEASE_API).await()
-        if (!response.ok) return@withTimeoutOrNull emptyList()
-        val assets = response.json().await().unsafeCast<GitHubRelease>().assets.orEmpty()
-        PackageType.entries.mapNotNull { type ->
+        val response = window.fetch(endpoint).await()
+        if (!response.ok) return@withTimeoutOrNull null
+        val release = response.json().await().unsafeCast<GitHubRelease>()
+        val version = release.tag_name?.takeIf { it.isNotBlank() } ?: return@withTimeoutOrNull null
+        val assets = release.assets.orEmpty()
+        val packages = PackageType.entries.mapNotNull { type ->
             assets.firstNotNullOfOrNull { asset ->
                 val url = asset.browser_download_url
                 if (asset.name?.endsWith(type.suffix) == true &&
-                    url?.startsWith("$PROJECT_URL/releases/download/") == true
+                    url == "$PROJECT_URL/releases/download/$version/${asset.name}"
                 ) {
                     ReleasePackage(type, url)
                 } else {
@@ -104,11 +116,12 @@ internal suspend fun fetchLatestPackages(): List<ReleasePackage> = try {
                 }
             }
         }
-    }.orEmpty()
+        if (packages.isEmpty()) null else Release(version, packages)
+    }
 } catch (exception: CancellationException) {
     throw exception
 } catch (_: Throwable) {
-    emptyList()
+    null
 }
 
 private external interface UserAgentHints {
@@ -122,6 +135,7 @@ private external interface ArchitectureHints {
 }
 
 private external interface GitHubRelease {
+    val tag_name: String?
     val assets: Array<GitHubAsset>?
 }
 

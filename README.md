@@ -25,6 +25,6 @@ bash ./gradlew :site:kobwebExport -PkobwebReuseServer=false -PkobwebEnv=DEV \
 
 上线时，在仓库的 Pages 设置中将发布来源选为 GitHub Actions。推送 `website` 分支后，工作流会读取 Pages 的实际路径，并发布静态产物。
 
-页面从 GitHub 公开 API 读取最新发布包。设备识别在浏览器中完成，系统或架构无法确认时可以手动选择。API 请求失败时，下载区域会提供发布页链接。截图来自主分支的演示模式。
+页面从 GitHub 公开 API 读取最新发布包。设备识别在浏览器中完成，安卓浏览器未提供架构时默认提供标明 ARM64 要求的 APK。点击下载按钮右侧的箭头可手动选择其他版本。GitHub API 不可用时，页面使用随网站发布的 `release.json` 快照，快照也不可用时提供发布页链接。部署工作流会尝试刷新快照。截图来自主分支的演示模式。
 
 平台图标来自 [Font Awesome Free 6.5.2](https://github.com/FortAwesome/Font-Awesome/tree/6.5.2/svgs/brands)，由 Fonticons, Inc. 以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。

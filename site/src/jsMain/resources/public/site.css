@@ -18,7 +18,11 @@ body {
     radial-gradient(ellipse at 4% 94%, #ffe9d6 0, transparent 42%), #fffaf7;
   background-repeat: no-repeat;
 }
-#_kobweb-root { height: auto !important; }
+/* Keep the rotating orbit inside the viewport without creating a scroll container. */
+#_kobweb-root {
+  height: auto !important;
+  overflow-x: clip;
+}
 a { color: inherit; }
 :focus-visible { outline: 3px solid #ac3447; outline-offset: 4px; }
 
@@ -52,14 +56,22 @@ a { color: inherit; }
 .logo::after {
   content: "";
   position: absolute;
-  inset: -5%;
+  inset: -3.6%;
   mask: url("./assets/cookie.svg") center / contain no-repeat;
-  background: linear-gradient(110deg, transparent 36%, #fff5 44%, #fffc 49%, #fff6 51%, transparent 62%) 100% 50% / 300% 100%;
-  animation: spin 4s linear infinite, gleam 3.2s ease-in-out infinite;
+  background:
+    radial-gradient(ellipse closest-side, #fff0c9 8%, transparent 98%),
+    radial-gradient(ellipse closest-side, #c09cff 4%, transparent 100%),
+    radial-gradient(ellipse closest-side, #ff726a 10%, transparent 100%),
+    #ffadbd;
+  background-size: 98% 115%, 120% 110%, 130% 100%;
+  background-repeat: no-repeat;
+  background-position: -32px -25px, 42px 20px, -45px 58px;
+  animation: spin 4s linear infinite, petal-flow 7s ease-in-out infinite;
 }
-@keyframes gleam {
-  0% { background-position: 100% 50%; }
-  75%, 100% { background-position: 0 50%; }
+@keyframes petal-flow {
+  0%, 100% { background-position: -32px -25px, 42px 20px, -45px 58px; }
+  33% { background-position: 44px 5px, -42px 40px, -25px -48px; }
+  67% { background-position: -12px 44px, -35px -45px, 42px -5px; }
 }
 .logo img { position: relative; z-index: 1; width: 85%; transition: transform .45s; }
 .logo:hover img { transform: rotate(12deg) scale(1.1); }
@@ -90,48 +102,78 @@ h1::after {
 .downloads {
   display: grid;
   width: min(100%, 21.875rem);
-  grid-template-columns: 1fr 39%;
+  grid-template-columns: 1fr 35%;
   text-align: left;
   column-gap: .875rem;
   align-items: start;
   margin-top: 2.3rem;
 }
+.download-split, .source-link {
+  display: flex;
+  min-height: 3.5rem;
+  border-radius: 2rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.download-split {
+  anchor-name: --download;
+  gap: 4px;
+  --primary-fill: linear-gradient(110deg, #ed601f, #df313c 52%, #c81757);
+  --arrow-fill: #c81757;
+  color: white;
+  --button-shadow: 0 9px 20px -8px #f34b4f85;
+}
 .download-primary, .download-options, .source-link {
-  display: inline-flex;
+  display: flex;
   justify-content: center;
   align-items: center;
-  gap: .55rem;
-  min-height: 3.5rem;
-  padding: 0 1.4rem;
-  font-size: 1.04rem;
-  font-weight: 650;
-  border-radius: 2rem;
-  color: white;
-  background: linear-gradient(115deg, #f75848, #e33650);
-  box-shadow: 0 10px 23px -7px #f34b4f85;
+  gap: .45rem;
   cursor: pointer;
   text-decoration: none;
-  transition: transform .25s, box-shadow .25s;
+  transition: border-radius .32s cubic-bezier(.2, .85, .2, 1), filter .2s;
 }
-.source-link {
-  grid-area: 1 / 2;
-  z-index: 1;
+.download-primary, .download-options { box-shadow: var(--button-shadow); }
+.download-primary {
+  flex: 1;
+  padding-left: .4rem;
+  background: var(--primary-fill);
+  border-radius: 2rem .6rem .6rem 2rem;
+}
+.download-options {
+  width: 3.5rem;
   color: inherit;
+  border: none;
+  border-radius: .6rem 2rem 2rem .6rem;
+  background: var(--arrow-fill);
+  padding: 0;
 }
-.download-primary::before, .download-options::before, .source-link::before {
+.downloads:has(:popover-open) .download-options { border-radius: 2rem; }
+.download-primary::before, .source-link::before {
   content: "";
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.25rem;
+  height: 1.25rem;
   background: currentColor;
   mask: url("./assets/download.svg") center / contain no-repeat;
 }
 .source-link::before { mask-image: url("./assets/github.svg"); }
-.download-context { grid-column: 1 / -1; }
-.download-context { grid-row: 2; margin-top: 1rem; font-size: .9rem; color: var(--muted); }
-.download-options { anchor-name: --download; grid-area: 1 / 1; font-family: inherit; border: none; }
-.download-primary, .download-options { padding-inline: .5rem; }
+.download-context {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-top: 1rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.release-version {
+  font-weight: 650;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-right: .65rem;
+  border-right: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
 .download-options:focus:not(:focus-visible) { outline: none; }
-.downloads[data-recommended] .download-options:focus-visible { outline-offset: 0; }
 .download-options::after {
   content: "";
   width: .45rem;
@@ -142,17 +184,6 @@ h1::after {
   transition: transform .25s;
 }
 .downloads:has(:popover-open) .download-options::after { transform: translateY(15%) rotate(225deg); }
-.downloads[data-recommended] .download-options {
-  grid-area: 3 / 1 / auto / -1;
-  justify-self: start;
-  color: var(--muted);
-  font-size: .925rem;
-  min-height: 2.75rem;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-.downloads[data-recommended] .download-options::before { display: none; }
 .versions-panel {
   position: fixed;
   width: min(21.875rem, 91vw);
@@ -410,7 +441,7 @@ h1::after {
 .bubble-large { width: 10%; bottom: 1%; left: 2%; z-index: 1; }
 .bubble-small { width: 6%; top: 2%; left: 29%; animation-delay: -2s; }
 @media (any-pointer: coarse) {
-  .hero button, .source-link, .download-primary, .switcher {
+  .hero button, .source-link, .download-primary, .release-version, .switcher {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
@@ -418,8 +449,9 @@ h1::after {
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .release-link:hover, .downloads[data-recommended] .download-options:hover { color: var(--accent); }
-  .download-primary:hover, .source-link:hover, .download-options:hover { filter: brightness(1.04); }
+  .release-link:hover, .release-version:hover { color: var(--accent); }
+  .download-primary:hover, .download-options:hover { filter: brightness(1.08); }
+  .source-link:hover { filter: brightness(1.04); }
   .switcher button:hover { color: var(--accent); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -456,27 +488,32 @@ h1::after {
     grid-template-columns: 100%;
     width: min(91%, 36rem);
     gap: 3rem;
-    padding-block: 3rem;
+    padding-block: 4rem 3rem;
     text-align: center;
   }
   .logo, h1 { margin-inline: auto; }
-  h1 { font-size: 4rem; margin-block: 1rem 1.25rem; }
+  h1 { font-size: clamp(2.5rem, 10.75vw, 3.5rem); margin-block: 2rem 1.25rem; }
   .intro { font-size: .94rem; }
   .downloads { margin: 1.6rem auto 0; }
-  .download-context { text-align: center; }
-  .downloads[data-recommended] .download-options { justify-self: center; }
+  .download-context { justify-content: center; }
   .versions-panel { text-align: left; }
   .switcher { margin-top: 1.3rem; }
 }
+@media (max-width: 30rem) {
+  h1 { font-size: clamp(2.125rem, 9.25vw, 2.625rem); }
+  .subtitle { font-size: clamp(1.125rem, 5vw, 1.25rem); }
+}
 @media (max-width: 25rem) {
   .downloads { gap: 0 .5rem; }
-  .source-link, .download-primary, .download-options {
-    min-height: 3.1rem;
-    gap: .35rem;
-    font-size: .94rem;
-    padding-inline: .25rem;
-  }
+  .source-link, .download-split { min-height: 3.1rem; font-size: .94rem; }
+  .download-options { width: 3.1rem; }
+  .download-context { font-size: .8125rem; }
   .intro { font-size: .87rem; }
+}
+@media (max-width: 23rem) {
+  .downloads { grid-template-columns: 1fr 34%; }
+  .download-primary::before { display: none; }
+  .download-split { font-size: .875rem; }
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -496,12 +533,13 @@ h1::after {
   :focus-visible { outline-color: var(--accent); }
   .logo { filter: drop-shadow(0 4px 22px #ff594336); }
   .logo::before { filter: brightness(.85) saturate(1.2); }
-  .logo::after { opacity: .65; }
+  .logo::after { filter: brightness(.86) saturate(1.15); }
   h1::after { filter: drop-shadow(0 0 9px #ff76617a); }
-  .download-primary, .downloads:not([data-recommended]) .download-options {
+  .download-split {
     color: #300f19;
-    background: linear-gradient(115deg, #ffa181, #ff7086);
-    box-shadow: 0 9px 28px -8px #fd405860;
+    --primary-fill: linear-gradient(115deg, #ffa181, #ff7086);
+    --arrow-fill: #ff7791;
+    --button-shadow: 0 9px 28px -8px #fd405860;
   }
   .versions-panel, .switcher, .source-link {
     border-color: #ffffff38;

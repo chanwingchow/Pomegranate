@@ -11,13 +11,15 @@ import com.chow.pomegranate.downloads.LATEST_RELEASE_URL
 import com.chow.pomegranate.downloads.PROJECT_URL
 import com.chow.pomegranate.downloads.PackageType
 import com.chow.pomegranate.downloads.Platform
+import com.chow.pomegranate.downloads.Release
 import com.chow.pomegranate.downloads.ReleasePackage
 import com.chow.pomegranate.downloads.detectDevice
-import com.chow.pomegranate.downloads.fetchLatestPackages
+import com.chow.pomegranate.downloads.fetchBundledRelease
+import com.chow.pomegranate.downloads.fetchLatestRelease
 import com.chow.pomegranate.downloads.recommendedPackage
 import com.varabyte.kobweb.core.AppGlobals
 import com.varabyte.kobweb.core.isExporting
-import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -30,33 +32,48 @@ import org.jetbrains.compose.web.dom.Text
 @Composable
 internal fun Downloads() {
     var device by remember { mutableStateOf(Device(null)) }
-    var packages by remember { mutableStateOf(emptyList<ReleasePackage>()) }
+    var release by remember { mutableStateOf<Release?>(null) }
+    var loading by remember { mutableStateOf(true) }
     if (!AppGlobals.isExporting) {
         LaunchedEffect(Unit) {
-            val deviceResult = async { detectDevice() }
-            packages = fetchLatestPackages()
-            device = deviceResult.await()
+            launch {
+                val bundled = fetchBundledRelease()
+                if (release == null) release = bundled
+            }
+            launch {
+                fetchLatestRelease()?.let { release = it }
+                loading = false
+            }
+            device = detectDevice()
         }
     }
 
+    val packages = release?.packages.orEmpty()
     val recommended = device.recommendedPackage(packages)
     Section(attrs = {
         classes("downloads")
         attr("aria-label", "下载小石榴")
-        if (recommended != null) attr("data-recommended", "")
     }) {
-        if (recommended != null) {
-            A(href = recommended.url, attrs = {
+        Div(attrs = { classes("download-split") }) {
+            A(href = recommended?.url ?: LATEST_RELEASE_URL, attrs = {
                 classes("download-primary")
-                attr("title", recommended.type.label)
+                if (recommended != null) attr("title", recommended.type.label)
             }) {
-                Text("下载 ${recommended.type.platform.label} 版")
+                Text(
+                    when (recommended?.type?.platform) {
+                        Platform.ANDROID -> "下载 APK"
+                        null -> "查看发布页"
+                        else -> "下载 ${recommended.type.platform.label} 版"
+                    }
+                )
             }
-            P(attrs = { classes("download-context") }) { Text(recommended.type.compatibility) }
-        } else if (device.platform == Platform.IOS) {
-            P(attrs = { classes("download-context") }) { Text("iPhone 和 iPad 暂无安装包。") }
+            Button(attrs = {
+                classes("download-options")
+                attr("popovertarget", "versions")
+                attr("aria-label", "其他版本")
+                attr("title", "其他版本")
+            })
         }
-
         A(href = PROJECT_URL, attrs = {
             classes("source-link")
             attr("target", "_blank")
@@ -64,11 +81,21 @@ internal fun Downloads() {
         }) {
             Text("GitHub")
         }
-        Button(attrs = {
-            classes("download-options")
-            attr("popovertarget", "versions")
-        }) {
-            Text(if (recommended == null) "下载小石榴" else "其他版本")
+        P(attrs = { classes("download-context") }) {
+            release?.let { current ->
+                A(href = "$PROJECT_URL/releases/tag/${current.version}", attrs = {
+                    classes("release-version")
+                }) { Text(current.version) }
+            }
+            Text(
+                when {
+                    device.platform == Platform.IOS -> "iPhone 和 iPad 暂无安装包"
+                    recommended != null -> recommended.type.compatibility
+                    release != null -> "点击箭头选择安装包"
+                    loading -> "正在获取版本信息…"
+                    else -> "请在发布页查看安装包"
+                }
+            )
         }
         VersionList(packages.filter { it != recommended })
     }

@@ -1,0 +1,25 @@
+{
+  "tag_name": "v1.3.4",
+  "assets": [
+    {
+      "name": "Pomegranate-1.3.4-android-arm64-v8a-release.apk",
+      "browser_download_url": "https://github.com/chanwingchow/Pomegranate/releases/download/v1.3.4/Pomegranate-1.3.4-android-arm64-v8a-release.apk"
+    },
+    {
+      "name": "Pomegranate-1.3.4-linux-x64.deb",
+      "browser_download_url": "https://github.com/chanwingchow/Pomegranate/releases/download/v1.3.4/Pomegranate-1.3.4-linux-x64.deb"
+    },
+    {
+      "name": "Pomegranate-1.3.4-macos-arm64.dmg",
+      "browser_download_url": "https://github.com/chanwingchow/Pomegranate/releases/download/v1.3.4/Pomegranate-1.3.4-macos-arm64.dmg"
+    },
+    {
+      "name": "Pomegranate-1.3.4-windows-x64-portable.zip",
+      "browser_download_url": "https://github.com/chanwingchow/Pomegranate/releases/download/v1.3.4/Pomegranate-1.3.4-windows-x64-portable.zip"
+    },
+    {
+      "name": "Pomegranate-1.3.4-windows-x64.msi",
+      "browser_download_url": "https://github.com/chanwingchow/Pomegranate/releases/download/v1.3.4/Pomegranate-1.3.4-windows-x64.msi"
+    }
+  ]
+}

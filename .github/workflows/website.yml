@@ -24,6 +24,16 @@ jobs:
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
+      - name: Refresh fallback download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+            --jq '{tag_name, assets: [.assets[] | {name, browser_download_url}]}' > "$RUNNER_TEMP/release.json"; then
+            cp "$RUNNER_TEMP/release.json" site/src/jsMain/resources/public/release.json
+          else
+            echo "::warning::Using the checked-in release snapshot"
+          fi
       - name: Export the Kobweb site
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
