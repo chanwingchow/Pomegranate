@@ -26,6 +26,9 @@ object PreferenceKeys {
     const val TIMETABLE_SHOW_SELECTION_BADGE = "timetable_show_selection_badge"
     const val TIMETABLE_SHOW_AUDIT_BADGE = "timetable_show_audit_badge"
 
+    const val EXAM_AUTO_MATCH = "exam_auto_match"
+    const val EXAM_SHOW_IMPORTS_WITH_OFFICIAL = "exam_show_imports_with_official"
+
     /** 课程成绩是否使用紧凑布局。 */
     const val COURSE_GRADES_COMPACT_LAYOUT = "course_grades_compact_layout"
 

@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.asSource
 
 @Composable
-internal actual fun rememberSchoolFilePicker(): SchoolFilePicker {
+internal actual fun rememberSchoolFilePicker(exams: Boolean): SchoolFilePicker {
     val context = LocalContext.current
     val resolver = context.contentResolver
     val request = remember { DocumentRequest() }
@@ -43,7 +43,9 @@ internal actual fun rememberSchoolFilePicker(): SchoolFilePicker {
             context.startActivity(Intent.createChooser(intent, null))
         },
         open = {
-            request.pick { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }?.let {
+            val types = if (exams) arrayOf("application/vnd.ms-excel", "application/octet-stream")
+            else arrayOf("application/json", "text/plain", "application/octet-stream")
+            request.pick { open.launch(types) }?.let {
                 withContext(Dispatchers.IO) { checkNotNull(resolver.openInputStream(it)).asSource().readSchoolFile() }
             }
         },

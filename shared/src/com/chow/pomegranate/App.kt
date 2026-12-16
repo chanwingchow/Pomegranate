@@ -102,6 +102,11 @@ import com.chow.pomegranate.ui.screen.cet.cetEntry
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.contact.contactEntry
 import com.chow.pomegranate.ui.screen.exam.ExamDetailRoute
+import com.chow.pomegranate.ui.screen.exam.ExamDataRoute
+import com.chow.pomegranate.ui.screen.exam.ExamChoicesRoute
+import com.chow.pomegranate.ui.screen.exam.ExamClassesRoute
+import com.chow.pomegranate.ui.screen.exam.ExamDeleteRoute
+import com.chow.pomegranate.ui.screen.exam.ExamOverlay
 import com.chow.pomegranate.ui.screen.exam.ExamRoute
 import com.chow.pomegranate.ui.screen.exam.examEntry
 import com.chow.pomegranate.ui.screen.feature.AcademicAlertRoute
@@ -250,6 +255,10 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(CampusMapPanelRoute::class)
             subclass(ExamRoute::class)
             subclass(ExamDetailRoute::class)
+            subclass(ExamDataRoute::class)
+            subclass(ExamChoicesRoute::class)
+            subclass(ExamClassesRoute::class)
+            subclass(ExamDeleteRoute::class)
             subclass(CetRoute::class)
             subclass(CetNoteRoute::class)
             subclass(TranscriptRoute::class)
@@ -368,7 +377,7 @@ fun App(
             // 离线页面继续显示已保存记录，登录入口由页面在需要时提供。
             LaunchedEffect(sessionState, demoEnabled) {
                 val allowsOffline = when (val destination = backStack.lastOrNull()) {
-                    MainRoute, AcademicAlertRoute, ExamRoute, is ExamDetailRoute, TranscriptRoute,
+                    MainRoute, AcademicAlertRoute, ExamRoute, is ExamDetailRoute, is ExamOverlay, TranscriptRoute,
                     is TranscriptDetailRoute, is AdaptiveStudyDetailRoute,
                     AcademicProgramRoute, AcademicProgramSearchRoute, CampusCalendarRoute,
                     CourseTimetableRoute, AcademicPlanRoute, AcademicProgressRoute, ExtracurricularRoute,
@@ -481,7 +490,7 @@ fun App(
                             // 校园地图页
                             campusMapEntry()
                             // 考试安排页
-                            examEntry()
+                            examEntry(modeViewModels)
                             // CET 页
                             cetEntry()
                             // 课程成绩页

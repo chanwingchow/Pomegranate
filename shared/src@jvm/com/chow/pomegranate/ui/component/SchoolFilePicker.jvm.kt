@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.asSource
 
 @Composable
-internal actual fun rememberSchoolFilePicker() = SchoolFilePicker(
+internal actual fun rememberSchoolFilePicker(exams: Boolean) = SchoolFilePicker(
     copiesToClipboard = true,
     share = { name, bytes ->
         val file = withContext(Dispatchers.IO) {

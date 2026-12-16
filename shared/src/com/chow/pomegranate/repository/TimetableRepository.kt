@@ -58,6 +58,9 @@ class TimetableRepository(
     suspend fun readSaved(account: LocalAccount, semester: Semester): Timetable? =
         snapshots.read(account, "$storagePrefix$semester", Timetable.serializer())
 
+    internal fun observeSaved(account: LocalAccount, semester: Semester) =
+        snapshots.observe(account, "$storagePrefix$semester", Timetable.serializer())
+
     internal suspend fun cachedTimetable(account: LocalAccount, semester: Semester): SavedAcademicData<Timetable>? =
         snapshots.readSnapshot(account, "$storagePrefix$semester", Timetable.serializer())
             ?.takeIf { session.localAccount.first() == account }
@@ -127,7 +130,7 @@ class TimetableRepository(
         snapshots.observe(account, "$auditPrefix$semester", courseSerializer).map { it.orEmpty() }
 
     internal fun observeEnrolledCourses(account: LocalAccount, semester: Semester) = combine(
-        snapshots.observe(account, "$storagePrefix$semester", Timetable.serializer()),
+        observeSaved(account, semester),
         observeSelectionCourses(account, semester),
     ) { official, selected -> official.withSelectionCourses(account, semester, selected)?.courses.orEmpty() }
 

@@ -1,5 +1,7 @@
 package com.chow.pomegranate.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -37,13 +39,18 @@ class BottomSheetSceneStrategy<T : Any>(private val listDetail: SceneStrategy<T>
 
         internal const val SheetWidthMetadata = "pomegranate.sheetMaxWidth"
 
-        fun bottomSheet(maxWidth: Dp? = null): Map<String, Any> = buildMap {
+        internal const val ScrollBottomInset = "pomegranate.scrollBottomInset"
+
+        fun bottomSheet(maxWidth: Dp? = null, scrollBottomInset: Boolean = false): Map<String, Any> = buildMap {
+            if (scrollBottomInset) put(ScrollBottomInset, true)
             put(BottomSheetMetadata, Presentation.Sheet)
             if (maxWidth != null) put(SheetWidthMetadata, maxWidth)
         }
 
-        fun adaptiveDetail(): Map<String, Any> =
-            mapOf(BottomSheetMetadata to Presentation.ListDetail)
+        fun adaptiveDetail(scrollBottomInset: Boolean = false): Map<String, Any> = buildMap {
+            put(BottomSheetMetadata, Presentation.ListDetail)
+            if (scrollBottomInset) put(ScrollBottomInset, true)
+        }
     }
 }
 
@@ -63,6 +70,12 @@ private data class BottomSheetScene<T : Any>(
             onDismissRequest = onBack,
             sheetMaxWidth = entry.metadata[BottomSheetSceneStrategy.SheetWidthMetadata] as? Dp
                 ?: BottomSheetDefaults.SheetMaxWidth,
+            contentWindowInsets = {
+                val insets = BottomSheetDefaults.windowInsets
+                if (entry.metadata[BottomSheetSceneStrategy.ScrollBottomInset] == true) {
+                    insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                } else insets
+            },
             sheetState = rememberBottomSheetState(
                 SheetValue.Hidden,
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)

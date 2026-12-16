@@ -14,7 +14,7 @@ internal class SchoolFilePicker(
 )
 
 @Composable
-internal expect fun rememberSchoolFilePicker(): SchoolFilePicker
+internal expect fun rememberSchoolFilePicker(exams: Boolean = false): SchoolFilePicker
 
 internal fun RawSource.readSchoolFile() = buffered().use {
     require(!it.request(MAX_SCHOOL_FILE_BYTES.toLong() + 1))

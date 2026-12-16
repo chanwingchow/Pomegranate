@@ -35,6 +35,8 @@ data class CourseExam(
     val courseName: String,
     val startTime: LocalDateTime,
     val endTime: LocalDateTime,
-    val campus: Campus,
+    val campus: Campus?,
     val classroom: String,
+    val imported: Boolean = false,
+    val importedCampuses: List<String> = emptyList(),
 )

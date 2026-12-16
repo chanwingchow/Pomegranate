@@ -1,7 +1,13 @@
 package com.chow.pomegranate.ui.screen.exam
 
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.repository.match
+import com.chow.pomegranate.repository.ExamDisplayPreferences
 import com.chow.pomegranate.repository.ExamRepository
+import com.chow.pomegranate.repository.ExamTable
+import com.chow.pomegranate.repository.ExamRecord
+import com.chow.pomegranate.service.academic.affairs.model.Timetable
+import com.chow.pomegranate.repository.TimetableRepository
 import com.chow.pomegranate.repository.TimetableTestSession
 import com.chow.pomegranate.repository.memoryAcademicSnapshots
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
@@ -28,10 +34,234 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamLocalFirstTest {
+    private val preferences = object : ExamDisplayPreferences {
+        override val autoMatch = MutableStateFlow(true)
+        override suspend fun setAutoMatch(enabled: Boolean) {
+            autoMatch.value = enabled
+        }
+        override val showImportsWithOfficial = MutableStateFlow(false)
+        override suspend fun setShowImportsWithOfficial(enabled: Boolean) {
+            showImportsWithOfficial.value = enabled
+        }
+    }
+
+    @Test
+    fun guestCanBrowseChooseAndDeleteByTermWithoutSharingWithAccounts() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val service = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession().apply {
+            userId.value = null
+            state.value = SessionState.Inactive
+        }
+        val snapshots = memoryAcademicSnapshots()
+        val current = Semester.now()
+        val other = current.previous()
+        val exam = service.enrollment.getExamSchedule(current).exams.first()
+        val record = ExamRecord("001", "微积分", "", "教师", "一班", "", exam.startTime, exam.endTime)
+        val table = ExamTable(listOf(record))
+        val model = ExamViewModel(
+            ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences,
+        )
+        try {
+            runCurrent()
+            val guest = assertNotNull(model.imports.value)
+            assertNull(guest.owner)
+            model.saveImports(guest, table, other)
+            model.saveImports(guest, table)
+            val active = assertNotNull(model.imports.value)
+            assertEquals(emptyList(), active.exams)
+            val browsing = assertIs<ExamUiState.Success>(model.uiState.value)
+            assertEquals(true, browsing.browsingTable)
+            assertEquals("微积分", browsing.examSchedule.exams.single().courseName)
+            model.saveImports(active, table.choose(active.options.single()))
+            val personal = assertIs<ExamUiState.Success>(model.uiState.value)
+            assertFalse(personal.browsingTable)
+            assertEquals("微积分", personal.examSchedule.exams.single().courseName)
+            assertEquals(listOf(current, other), model.importedSemesters(null).first())
+            assertEquals(
+                listOf(ExamViewModel.SavedExams(current, null, 1), ExamViewModel.SavedExams(other, null, 1)),
+                model.savedExams(null).first(),
+            )
+            assertEquals(emptyList(), model.importedSemesters(LocalAccount("demo")).first())
+            model.saveImports(assertNotNull(model.imports.value), null, other)
+            assertEquals(listOf(current), model.importedSemesters(null).first())
+            model.selectSemester(other)
+            runCurrent()
+            assertNull(model.imports.value?.table)
+            assertSame(ExamUiState.NotLoggedIn, model.uiState.value)
+            model.selectSemester(current)
+            runCurrent()
+            assertEquals(1, model.imports.value?.exams?.size)
+            session.userId.value = "demo"
+            runCurrent()
+            assertNull(model.imports.value?.table)
+            session.userId.value = null
+            runCurrent()
+            assertEquals(1, model.imports.value?.exams?.size)
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun turningOffMatchingExposesOtherCoursesAndKeepsManualChoices() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val service = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession()
+        val snapshots = memoryAcademicSnapshots()
+        val term = Semester.now().previous()
+        val owner = LocalAccount("demo")
+        val exam = service.enrollment.getExamSchedule(term).exams.first()
+        val lesson = service.enrollment.getTimetable(term).courses.first().copy(name = "数学", teacher = "张老师")
+        val record = ExamRecord("001", "数学", "", "张老师", "一班", "", exam.startTime, exam.endTime)
+        val table = ExamTable(listOf(record, record.copy(id = "002", name = "英语")))
+        snapshots.save(owner, "personal_timetable:$term", Timetable.serializer(), Timetable(owner.userId, term, listOf(lesson), null))
+        snapshots.save(owner, "exam_import:$term", ExamTable.serializer(), table)
+        val model = ExamViewModel(
+            ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences,
+        )
+        try {
+            model.selectSemester(term)
+            runCurrent()
+            assertEquals("数学", model.imports.value?.exams?.single()?.courseName)
+            model.setAutoMatch(false)
+            runCurrent()
+            val manual = assertNotNull(model.imports.value)
+            assertEquals(2, manual.options.size)
+            assertTrue(manual.exams.isEmpty())
+            assertTrue(manual.options.none { it.needsReview || it.recommended })
+            model.saveImports(manual, table.choose(manual.options.single { it.exam.courseName == "英语" }))
+            assertEquals("英语", model.imports.value?.exams?.single()?.courseName)
+            model.setAutoMatch(true)
+            runCurrent()
+            assertEquals("数学", model.imports.value?.exams?.single()?.courseName)
+            model.setAutoMatch(false)
+            runCurrent()
+            assertEquals("英语", model.imports.value?.exams?.single()?.courseName)
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun importsStaySeparateAcrossSemesterSwitchAndClear() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val service = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession()
+        val snapshots = memoryAcademicSnapshots()
+        val term = Semester.now().previous()
+        val owner = LocalAccount("demo")
+        val official = service.enrollment.getExamSchedule(term).copy(userId = owner.userId)
+        val extra = official.exams.first().copy(
+            courseName = "额外课程", courseId = "extra", campus = null, classroom = "", imported = true,
+        )
+        val record = ExamRecord(extra.courseId, extra.courseName, "", "教师", "一班", "", extra.startTime, extra.endTime)
+        val table = ExamTable(listOf(record, record.copy(name = "未选课程", id = "other")))
+        val lesson = service.enrollment.getTimetable(term).courses.first().copy(name = extra.courseName, teacher = record.teacher)
+        val timetable = Timetable(owner.userId, term, listOf(lesson), null)
+        snapshots.save(owner, "exam:$term", ExamSchedule.serializer(), official)
+        val model = ExamViewModel(
+            ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences,
+        )
+        try {
+            model.selectSemester(term)
+            runCurrent()
+            model.saveImports(assertNotNull(model.imports.value), table)
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            snapshots.save(owner, "personal_timetable:$term", Timetable.serializer(), timetable)
+            runCurrent()
+            assertEquals(listOf(extra), model.imports.value?.exams)
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            model.setShowImportsWithOfficial(true)
+            runCurrent()
+            assertEquals(true, preferences.showImportsWithOfficial.value)
+            assertEquals(official.exams + extra, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule.exams)
+            assertEquals(
+                listOf(ExamViewModel.SavedExams(term, official.exams.size, 2)),
+                model.savedExams(owner).first(),
+            )
+            assertEquals(official, snapshots.read(owner, "exam:$term", ExamSchedule.serializer()))
+            model.selectSemester(term.previous())
+            runCurrent()
+            assertEquals(emptyList(), model.imports.value?.exams)
+            model.selectSemester(term)
+            runCurrent()
+            assertEquals(official.exams + extra, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule.exams)
+            model.setShowImportsWithOfficial(false)
+            runCurrent()
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            assertEquals(table, model.imports.value?.table)
+            assertEquals(listOf(extra), model.imports.value?.exams)
+            snapshots.save(owner, "personal_timetable:$term", Timetable.serializer(),
+                timetable.copy(courses = listOf(lesson.copy(name = "未选课程"))))
+            runCurrent()
+            assertEquals("未选课程", model.imports.value?.exams?.single()?.courseName)
+            assertEquals(table, snapshots.read(owner, "exam_import:$term", ExamTable.serializer()))
+            model.saveImports(assertNotNull(model.imports.value), null)
+            assertNull(snapshots.read(owner, "exam_import:$term", ExamTable.serializer()))
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            assertEquals(official, snapshots.read(owner, "exam:$term", ExamSchedule.serializer()))
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun clearingOfficialCacheKeepsImportsAndRefreshCanRestoreOfficialExams() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val demo = MockAcademicAffairs(0, 0)
+        val term = Semester.now()
+        val owner = LocalAccount("demo")
+        val session = TimetableTestSession()
+        val official = demo.enrollment.getExamSchedule(term).copy(userId = owner.userId)
+        val exam = official.exams.first()
+        val record = ExamRecord(exam.courseId, exam.courseName, "", "教师", "一班", "", exam.startTime, exam.endTime)
+        val table = ExamTable(listOf(record))
+        val selected = table.choose(table.match(emptyList(), true).single())
+        val snapshots = memoryAcademicSnapshots()
+        snapshots.save(owner, "exam:$term", ExamSchedule.serializer(), official)
+        snapshots.save(owner, "exam_import:$term", ExamTable.serializer(), selected)
+        val remote = CompletableDeferred<ExamSchedule>()
+        val service = object : AcademicAffairs by demo {
+            override val enrollment = object : AcademicAffairs.Enrollment by demo.enrollment {
+                override suspend fun getExamSchedule(semester: Semester) = remote.await()
+            }
+        }
+        val model = ExamViewModel(
+            ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences,
+        )
+        try {
+            runCurrent()
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            model.deleteOfficialCache(assertNotNull(model.imports.value), term)
+            remote.complete(official)
+            runCurrent()
+            assertNull(snapshots.read(owner, "exam:$term", ExamSchedule.serializer()))
+            assertEquals(selected, snapshots.read(owner, "exam_import:$term", ExamTable.serializer()))
+            assertEquals(listOf(ExamViewModel.SavedExams(term, null, 1)), model.savedExams(owner).first())
+            assertEquals(true, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule.exams.single().imported)
+            model.refresh()
+            runCurrent()
+            assertEquals(official, assertIs<ExamUiState.Success>(model.uiState.value).examSchedule)
+            assertEquals(official, snapshots.read(owner, "exam:$term", ExamSchedule.serializer()))
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun currentExamsSyncOnEntryAndKeepSavedDataOnFailure() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -52,7 +282,7 @@ class ExamLocalFirstTest {
                 }
             }
         }
-        val model = ExamViewModel(ExamRepository(service), session, snapshots)
+        val model = ExamViewModel(ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences)
         try {
             runCurrent()
             assertEquals(1, calls)
@@ -100,7 +330,7 @@ class ExamLocalFirstTest {
                 }
             }
         }
-        val model = ExamViewModel(ExamRepository(service), session, snapshots)
+        val model = ExamViewModel(ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences)
         try {
             runCurrent()
             assertSame(ExamUiState.Loading, model.uiState.value)

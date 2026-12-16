@@ -25,16 +25,16 @@ import platform.UniformTypeIdentifiers.UTTypeJSON
 import platform.darwin.NSObject
 
 @Composable
-internal actual fun rememberSchoolFilePicker(): SchoolFilePicker = remember {
-    val documents = SchoolDocuments()
+internal actual fun rememberSchoolFilePicker(exams: Boolean): SchoolFilePicker = remember(exams) {
+    val documents = SchoolDocuments(exams)
     SchoolFilePicker(share = documents::share, open = documents::open, save = documents::save)
 }
 
-private class SchoolDocuments {
+private class SchoolDocuments(private val exams: Boolean) {
     private var delegate: UIDocumentPickerDelegateProtocol? = null
 
     suspend fun open(): ByteArray? {
-        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeJSON), asCopy = true)
+        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(if (exams) platform.UniformTypeIdentifiers.UTTypeData else UTTypeJSON), asCopy = true)
         val path = pick(picker)?.path ?: return null
         return withContext(Dispatchers.IO) {
             SystemFileSystem.source(Path(path)).readSchoolFile()
