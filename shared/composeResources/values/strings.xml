@@ -86,7 +86,7 @@
     <string name="exam_import_warning">删除本学期导入的整张表和场次选择，教务安排不受影响。</string>
     <string name="exam_import_saved">集中考试安排 · 共 %1$d 条记录</string>
     <string name="exam_import_guest">无需登录即可导入考试安排</string>
-    <string name="exam_auto_match">按课表自动匹配</string>
+    <string name="exam_timetable_only">仅显示课表内课程</string>
     <string name="exam_import_manual">可查看全部考试，勾选需要加入个人倒计时的场次。</string>
     <string name="exam_import_matched">已按个人课表自动匹配，可调整考试场次。</string>
     <string name="exam_import_badge">预排</string>

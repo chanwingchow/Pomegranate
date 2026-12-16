@@ -95,7 +95,6 @@ internal fun parseExamTable(rows: List<List<String>>): Pair<Semester, ExamTable>
 internal fun ExamTable.match(
     courses: List<TimetableCourse>,
     browseAll: Boolean = false,
-    autoMatch: Boolean = true,
 ): List<ExamOption> {
     val enrolled = courses.filterNot { it.isAudited }.groupBy { it.name.courseKey() }
     if (!browseAll && enrolled.isEmpty()) return emptyList()
@@ -129,7 +128,7 @@ internal fun ExamTable.match(
         val teachers = lessons.mapNotNull { it.teacher?.teacherKey() }.filter(String::isNotBlank).toSet()
         val byTeacher = options.filter { exam -> times.getValue(exam).keys.any { it.teacherKey() in teachers } }
         val preferred = when {
-            !autoMatch || lessons.isEmpty() -> null
+            lessons.isEmpty() -> null
             teachers.isEmpty() -> options.singleOrNull()
             else -> byTeacher.singleOrNull()
         }
@@ -147,7 +146,7 @@ internal fun ExamTable.match(
                 originalName = records[row].name, recommended = exam == preferred,
                 departments = departments[exam].orEmpty(), classCampuses = locations,
                 selected = if (choice == null) exam == preferred else choice.row == row,
-                needsReview = autoMatch && lessons.isNotEmpty() && preferred == null && choice == null,
+                needsReview = lessons.isNotEmpty() && preferred == null && choice == null,
                 row = row, timetableTeachers = teachers,
             )
         }

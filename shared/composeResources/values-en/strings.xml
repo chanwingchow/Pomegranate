@@ -79,7 +79,7 @@
     <string name="exam_import_warning">Delete the imported schedule and choices for this semester. Official exams will be kept.</string>
     <string name="exam_import_saved">School schedule · %1$d records</string>
     <string name="exam_import_guest">Import an exam schedule without signing in</string>
-    <string name="exam_auto_match">Match courses to my timetable</string>
+    <string name="exam_timetable_only">Only show courses on my timetable</string>
     <string name="exam_import_manual">Browse all exams and select times for your countdown.</string>
     <string name="exam_import_matched">Matches follow your timetable. You can adjust the exam times.</string>
     <string name="exam_import_badge">Tentative</string>

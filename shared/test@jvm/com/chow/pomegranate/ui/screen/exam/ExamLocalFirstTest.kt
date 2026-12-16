@@ -40,10 +40,6 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamLocalFirstTest {
     private val preferences = object : ExamDisplayPreferences {
-        override val autoMatch = MutableStateFlow(true)
-        override suspend fun setAutoMatch(enabled: Boolean) {
-            autoMatch.value = enabled
-        }
         override val showImportsWithOfficial = MutableStateFlow(false)
         override suspend fun setShowImportsWithOfficial(enabled: Boolean) {
             showImportsWithOfficial.value = enabled
@@ -111,7 +107,7 @@ class ExamLocalFirstTest {
     }
 
     @Test
-    fun turningOffMatchingExposesOtherCoursesAndKeepsManualChoices() = runTest {
+    fun timetableFilterOnlyChangesVisibleCoursesAndPreservesSelections() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val service = MockAcademicAffairs(0, 0)
         val session = TimetableTestSession()
@@ -131,20 +127,23 @@ class ExamLocalFirstTest {
             model.selectSemester(term)
             runCurrent()
             assertEquals("数学", model.imports.value?.exams?.single()?.courseName)
-            model.setAutoMatch(false)
-            runCurrent()
-            val manual = assertNotNull(model.imports.value)
-            assertEquals(2, manual.options.size)
-            assertTrue(manual.exams.isEmpty())
-            assertTrue(manual.options.none { it.needsReview || it.recommended })
-            model.saveImports(manual, table.choose(manual.options.single { it.exam.courseName == "英语" }))
-            assertEquals("英语", model.imports.value?.exams?.single()?.courseName)
-            model.setAutoMatch(true)
-            runCurrent()
-            assertEquals("数学", model.imports.value?.exams?.single()?.courseName)
-            model.setAutoMatch(false)
-            runCurrent()
-            assertEquals("英语", model.imports.value?.exams?.single()?.courseName)
+            val local = assertNotNull(model.imports.value)
+            val before = model.uiState.value
+            val all = local.visibleOptions(table, timetableOnly = false)
+            assertEquals(2, all.size)
+            val math = local.visibleOptions(table, timetableOnly = true).single()
+            assertTrue(math.selected && math.recommended)
+            assertEquals(math, all.single { it.selected })
+            val draft = table.choose(all.single { it.exam.courseName == "英语" })
+            assertEquals(listOf(math), local.visibleOptions(draft, timetableOnly = true))
+            assertTrue(local.visibleOptions(draft, timetableOnly = false).all { it.selected })
+            assertSame(before, model.uiState.value)
+            model.saveImports(local, draft)
+            val saved = assertNotNull(model.imports.value)
+            assertEquals(setOf("英语", "数学"), saved.exams.map { it.courseName }.toSet())
+            val deselected = draft.choose(math)
+            assertFalse(saved.visibleOptions(deselected, timetableOnly = true).single().selected)
+            assertEquals("英语", saved.visibleOptions(deselected, timetableOnly = false).single { it.selected }.exam.courseName)
         } finally {
             model.viewModelScope.cancel()
             runCurrent()

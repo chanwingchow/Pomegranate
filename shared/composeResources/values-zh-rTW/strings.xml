@@ -79,7 +79,7 @@
     <string name="exam_import_warning">刪除本學期匯入的整份表格和場次選擇，教務安排不受影響。</string>
     <string name="exam_import_saved">集中考試安排 · 共 %1$d 筆紀錄</string>
     <string name="exam_import_guest">無需登入即可匯入考試安排</string>
-    <string name="exam_auto_match">依課表自動配對</string>
+    <string name="exam_timetable_only">僅顯示課表內課程</string>
     <string name="exam_import_manual">可查看全部考試，勾選需要加入個人倒數計時的場次。</string>
     <string name="exam_import_matched">已依個人課表自動配對，可調整考試場次。</string>
     <string name="exam_import_badge">預排</string>

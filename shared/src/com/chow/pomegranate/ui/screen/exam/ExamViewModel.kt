@@ -132,13 +132,15 @@ class ExamViewModel(
         val term: Semester,
         val table: ExamTable?,
         val courses: List<TimetableCourse>,
-        val autoMatch: Boolean,
     ) {
         val ownerKey = owner?.let { "${it.isDemo}:${it.userId}" }
         val hasTimetable = courses.any { !it.isAudited }
-        val manual = !autoMatch || !hasTimetable
-        fun optionsFor(source: ExamTable) = source.match(courses, browseAll = manual, autoMatch = !manual)
-        val options = table?.let(::optionsFor).orEmpty()
+        // Include manual choices outside the timetable even when the editor hides them.
+        val options = table?.match(courses, browseAll = true).orEmpty()
+        fun visibleOptions(source: ExamTable, timetableOnly: Boolean) =
+            if (timetableOnly && hasTimetable) source.match(courses)
+            else if (source == table) options else source.match(courses, browseAll = true)
+
         val exams = options.filter { it.selected }.map { it.exam }
     }
 
@@ -150,12 +152,6 @@ class ExamViewModel(
             field = value
             publish()
         }
-
-    private var autoMatch = true
-
-    internal fun setAutoMatch(enabled: Boolean) {
-        viewModelScope.launch { preferences.setAutoMatch(enabled) }
-    }
 
     internal val showImportsWithOfficial: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -176,8 +172,8 @@ class ExamViewModel(
             ExamSchedule(local.owner?.userId.orEmpty(), local.term, emptyList()), null,
             syncing = remote == ExamUiState.Loading,
         )
-        // In manual mode without personal choices, browse the school schedule without a personal countdown.
-        val browse = local.manual && local.exams.isEmpty() && base.examSchedule.exams.isEmpty()
+        // Without a timetable or personal choices, browse the school schedule without a personal countdown.
+        val browse = !local.hasTimetable && local.exams.isEmpty() && base.examSchedule.exams.isEmpty()
         val entries = if (browse) local.options.map { it.exam } else local.exams
         uiState.value = base.copy(examSchedule = base.examSchedule.withImports(entries), browsingTable = browse)
     }
@@ -187,7 +183,7 @@ class ExamViewModel(
         val owner = state.owner
         val data = if (term == state.term) state else ImportState(
             owner, term, snapshots.read(owner ?: guestImports, "exam_import:$term", ExamTable.serializer()),
-            owner?.let { timetables.readSaved(it, term) }?.courses.orEmpty(), state.autoMatch,
+            owner?.let { timetables.readSaved(it, term) }?.courses.orEmpty(),
         )
         val exams = owner?.let { snapshots.read(it, "exam:$term", ExamSchedule.serializer()) }
         return data to exams
@@ -216,15 +212,6 @@ class ExamViewModel(
 
     init {
         viewModelScope.launch {
-            preferences.autoMatch.distinctUntilChanged().collect { enabled ->
-                autoMatch = enabled
-                imports.value?.let { current ->
-                    imports.value = current.copy(autoMatch = enabled)
-                    publish()
-                }
-            }
-        }
-        viewModelScope.launch {
             preferences.showImportsWithOfficial.distinctUntilChanged().collect {
                 showImportsWithOfficial.value = it
                 publish()
@@ -238,7 +225,7 @@ class ExamViewModel(
                     official = ExamUiState.Loading
                     if (account == null) {
                         val saved = snapshots.read(guestImports, "exam_import:$semester", ExamTable.serializer())
-                        imports.value = ImportState(null, semester, saved, emptyList(), autoMatch)
+                        imports.value = ImportState(null, semester, saved, emptyList())
                         official = ExamUiState.NotLoggedIn
                         return@semesterChanged
                     }
@@ -248,7 +235,7 @@ class ExamViewModel(
                             timetables.observeSaved(account, semester).collect { timetable ->
                                 val courses = timetable?.courses.orEmpty()
                                 imports.value = imports.value?.copy(courses = courses)
-                                    ?: ImportState(account, semester, saved, courses, autoMatch)
+                                    ?: ImportState(account, semester, saved, courses)
                                 publish()
                             }
                         }

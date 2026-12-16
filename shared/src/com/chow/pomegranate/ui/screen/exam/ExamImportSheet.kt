@@ -254,7 +254,8 @@ internal fun ExamChoiceSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val options = remember(draft, local) { if (draft == table) local.options else local.optionsFor(draft) }
+    var timetableOnly by rememberSaveable(local.term.toString()) { mutableStateOf(true) }
+    val options = remember(draft, local, timetableOnly) { local.visibleOptions(draft, timetableOnly) }
     val groups = remember(options, query) {
         options.groupBy { it.exam.courseName }.values.filter { group -> group.any { it.matchesOption(query) } }
     }
@@ -279,18 +280,18 @@ internal fun ExamChoiceSheet(
         }
         StudySearch(query, { query = it; list.requestScrollToItem(0) }, stringResource(Res.string.exam_option_search))
         if (local.hasTimetable) Row(
-            Modifier.fillMaxWidth().toggleable(
-                value = local.autoMatch, enabled = !busy, role = Role.Switch,
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = timetableOnly, enabled = !busy, role = Role.Checkbox,
                 onValueChange = { enabled ->
                     list.requestScrollToItem(0)
-                    model.setAutoMatch(enabled)
+                    timetableOnly = enabled
                 },
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(Res.string.exam_auto_match), Modifier.weight(1f), style = type.bodyMedium)
-            Switch(checked = local.autoMatch, onCheckedChange = null, enabled = !busy)
+            Checkbox(checked = timetableOnly, onCheckedChange = null, enabled = !busy)
+            Text(stringResource(Res.string.exam_timetable_only), style = type.bodyMedium)
         }
         if (failed) Text(stringResource(Res.string.exam_import_failed), color = colors.error)
         LazyColumn(
@@ -301,7 +302,7 @@ internal fun ExamChoiceSheet(
             if (query.isBlank()) item {
                 Text(stringResource(Res.string.exam_import_saved, table.records.size), style = type.titleMedium)
                 val hint = when {
-                    local.manual -> Res.string.exam_import_manual
+                    !local.hasTimetable || !timetableOnly -> Res.string.exam_import_manual
                     options.isEmpty() -> Res.string.exam_import_empty
                     else -> Res.string.exam_import_matched
                 }

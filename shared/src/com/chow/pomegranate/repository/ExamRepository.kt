@@ -24,21 +24,12 @@ class ExamRepository(
 }
 
 interface ExamDisplayPreferences {
-    val autoMatch: Flow<Boolean>
-    suspend fun setAutoMatch(enabled: Boolean)
-
     val showImportsWithOfficial: Flow<Boolean>
     suspend fun setShowImportsWithOfficial(enabled: Boolean)
 }
 
 @Single(binds = [ExamDisplayPreferences::class])
 class SavedExamDisplayPreferences(private val preferences: AppPreferenceRepository) : ExamDisplayPreferences {
-    override val autoMatch = preferences.observe(PreferenceKeys.EXAM_AUTO_MATCH).map { it != "false" }
-
-    override suspend fun setAutoMatch(enabled: Boolean) {
-        preferences.set(PreferenceKeys.EXAM_AUTO_MATCH, enabled.toString())
-    }
-
     override val showImportsWithOfficial = preferences.observe(PreferenceKeys.EXAM_SHOW_IMPORTS_WITH_OFFICIAL)
         .map { it == "true" }
 
