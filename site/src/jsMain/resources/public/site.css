@@ -130,8 +130,6 @@ h1::after {
 .download-context { grid-row: 2; margin-top: 1rem; font-size: .9rem; color: var(--muted); }
 .download-options { anchor-name: --download; grid-area: 1 / 1; font-family: inherit; border: none; }
 .download-primary, .download-options { padding-inline: .5rem; }
-.release-link:hover, .downloads[data-recommended] .download-options:hover { color: var(--accent); }
-.download-primary:hover, .source-link:hover, .download-options:hover { filter: brightness(1.04); }
 .download-options:focus:not(:focus-visible) { outline: none; }
 .downloads[data-recommended] .download-options:focus-visible { outline-offset: 0; }
 .download-options::after {
@@ -343,7 +341,6 @@ h1::after {
   cursor: pointer;
   transition: color .25s;
 }
-.switcher button:hover { color: var(--accent); }
 .switcher button[aria-pressed="true"] {
   color: #be3342;
 }
@@ -412,6 +409,19 @@ h1::after {
 }
 .bubble-large { width: 10%; bottom: 1%; left: 2%; z-index: 1; }
 .bubble-small { width: 6%; top: 2%; left: 29%; animation-delay: -2s; }
+@media (any-pointer: coarse) {
+  .hero button, .source-link, .download-primary, .switcher {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .release-link:hover, .downloads[data-recommended] .download-options:hover { color: var(--accent); }
+  .download-primary:hover, .source-link:hover, .download-options:hover { filter: brightness(1.04); }
+  .switcher button:hover { color: var(--accent); }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .switcher::after {
     content: "";
