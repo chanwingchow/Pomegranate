@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.result.ResultEffect
 import com.chow.pomegranate.Res
@@ -137,7 +136,8 @@ private fun TimetableContent(
     val backStack = LocalBackStack.current
     AcademicRefreshFeedback(viewModel.refreshFailures)
     val refreshing by viewModel.isRefreshing.collectAsState()
-    val updatingCachedAt by viewModel.updatingCachedAt.collectAsState()
+    val cachedAtMillis by viewModel.cachedAtMillis.collectAsState()
+    val updating by viewModel.isUpdating.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val week by viewModel.week.collectAsState()
     val semester by viewModel.semester.collectAsState()
@@ -281,7 +281,11 @@ private fun TimetableContent(
             useDayView,
             showOtherWeeks,
             autoGenerateTimetable,
-            updatingCachedAt = updatingCachedAt,
+            timestamp = {
+                key(semester) {
+                    CachedAcademicTimestamp(cachedAtMillis, updating = updating, manualRefresh = refreshing)
+                }
+            },
             canGoPrevious = pager.currentPage > 0,
             canGoNext = pager.currentPage < pager.pageCount - 1,
             onPrevious = {
@@ -335,109 +339,117 @@ private fun TimetableContent(
         )
         val contentModifier =
             Modifier.fillMaxSize().padding(horizontal).padding(top = padding.calculateTopPadding())
-        when (val value = state) {
-            TimetableUiState.Loading -> LoadingContent(contentPadding = padding)
-            TimetableUiState.NotLoggedIn -> NotLoggedInContent(
-                onLogin = { backStack.add(LoginRoute) },
-                contentPadding = padding
-            )
-
-            TimetableUiState.NotSaved -> Column(contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyContent(modifier = Modifier.weight(1f), message = stringResource(Res.string.no_offline_timetables))
-                TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.refresh_timetable)) }
-            }
-
-            is TimetableUiState.Error -> Column(
-                contentModifier,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                ErrorContent(
-                    value.throwable,
-                    Modifier.weight(1f),
-                    message = if (value.throwable is TimetableFormatException) {
-                        stringResource(Res.string.personal_timetable_invalid_response)
-                    } else null,
+        val canRefresh = state is TimetableUiState.Success || state is TimetableUiState.Error ||
+                state == TimetableUiState.NotSaved
+        PomPullToRefreshBox(
+            isRefreshing = refreshing && canRefresh,
+            onRefresh = viewModel::refresh,
+            contentPadding = padding,
+            enabled = canRefresh,
+        ) {
+            when (val value = state) {
+                TimetableUiState.Loading -> LoadingContent(contentPadding = padding)
+                TimetableUiState.NotLoggedIn -> NotLoggedInContent(
+                    onLogin = { backStack.add(LoginRoute) },
+                    contentPadding = padding
                 )
-                TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
-            }
 
-            is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
-                if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
-                val wide = maxWidth >= 700.dp
-                val sidePadding = if (wide) 16.dp else 8.dp
-                val bottom = padding.calculateBottomPadding() + if (wide) 16.dp else with(
-                    FloatingToolbarDefaults
-                ) { ContainerSize + ScreenOffset }
-                if (useDayView) Column(Modifier.fillMaxSize()) {
-                    TimetableDayDates(
-                        dayPager.currentPage,
-                        currentWeek,
-                        today,
-                        Modifier.padding(horizontal = sidePadding),
-                        onPickDate = if (historical) null else ::pickDate,
-                        onSelect = { selectDate(dateAt(it)) })
-                    HorizontalPager(
-                        dayPager,
-                        Modifier.weight(1f).fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) { page ->
-                        val pageWeek = page / 7
-                        val pageDay = page % 7
-                        val display = remember(
-                            value.timetable,
-                            pageWeek,
-                            showOtherWeeks, customizations,
-                        ) { TimetableDisplay.of(value.timetable.courses, pageWeek, showOtherWeeks, customizations) }
-                        val courses =
-                            display.courses.values.flatMap { it[DayOfWeek.entries[pageDay]].orEmpty() }
-                                .distinct()
-                                .sortedWith(compareBy<TimetableCourse> { !it.isInWeek(pageWeek) }.thenBy {
-                                    it.sections.minOrNull() ?: 0
-                                })
-                        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                            TimetableDay(
-                                courses,
+                TimetableUiState.NotSaved -> Column(contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                    EmptyContent(modifier = Modifier.weight(1f), message = stringResource(Res.string.no_offline_timetables))
+                    TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.refresh_timetable)) }
+                }
+
+                is TimetableUiState.Error -> Column(
+                    contentModifier,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ErrorContent(
+                        value.throwable,
+                        Modifier.weight(1f),
+                        message = if (value.throwable is TimetableFormatException) {
+                            stringResource(Res.string.personal_timetable_invalid_response)
+                        } else null,
+                    )
+                    TextButton(onClick = viewModel::refresh) { Text(stringResource(Res.string.retry)) }
+                }
+
+                is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
+                    val wide = maxWidth >= 700.dp
+                    val sidePadding = if (wide) 16.dp else 8.dp
+                    val bottom = padding.calculateBottomPadding() + if (wide) 16.dp else with(
+                        FloatingToolbarDefaults
+                    ) { ContainerSize + ScreenOffset }
+                    if (useDayView) Column(Modifier.fillMaxSize()) {
+                        TimetableDayDates(
+                            dayPager.currentPage,
+                            currentWeek,
+                            today,
+                            Modifier.padding(horizontal = sidePadding),
+                            onPickDate = if (historical) null else ::pickDate,
+                            onSelect = { selectDate(dateAt(it)) })
+                        HorizontalPager(
+                            dayPager,
+                            Modifier.weight(1f).fillMaxWidth(),
+                            verticalAlignment = Alignment.Top
+                        ) { page ->
+                            val pageWeek = page / 7
+                            val pageDay = page % 7
+                            val display = remember(
                                 value.timetable,
-                                remember(display) { display.displayCustomizations(customizations) },
-                                courseColors,
                                 pageWeek,
-                                campus,
-                                bottom,
-                                toolbarExpanded,
-                                onToolbarExpandedChange
-                            ) {
-                                open(
-                                    display, listOf(it),
-                                    ((it.sections.minOrNull() ?: 1) - 1) / 2,
-                                    pageDay,
-                                    pageWeek
-                                )
+                                showOtherWeeks, customizations,
+                            ) { TimetableDisplay.of(value.timetable.courses, pageWeek, showOtherWeeks, customizations) }
+                            val courses =
+                                display.courses.values.flatMap { it[DayOfWeek.entries[pageDay]].orEmpty() }
+                                    .distinct()
+                                    .sortedWith(compareBy<TimetableCourse> { !it.isInWeek(pageWeek) }.thenBy {
+                                        it.sections.minOrNull() ?: 0
+                                    })
+                            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                                TimetableDay(
+                                    courses,
+                                    value.timetable,
+                                    remember(display) { display.displayCustomizations(customizations) },
+                                    courseColors,
+                                    pageWeek,
+                                    campus,
+                                    bottom,
+                                    toolbarExpanded,
+                                    onToolbarExpandedChange
+                                ) {
+                                    open(
+                                        display, listOf(it),
+                                        ((it.sections.minOrNull() ?: 1) - 1) / 2,
+                                        pageDay,
+                                        pageWeek
+                                    )
+                                }
                             }
                         }
+                    } else HorizontalPager(
+                        weekPager,
+                        Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.Top
+                    ) { page ->
+                        val display = remember(
+                            value.timetable,
+                            page,
+                            showOtherWeeks, customizations,
+                        ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks, customizations) }
+                        TimetableWeekPage(
+                            display, value.timetable, customizations, courseColors,
+                            page, campus, currentWeek, today,
+                            onPickDate = if (historical) null else ::pickDate,
+                            onSelect = { index ->
+                                selectDate(weekDates(page, today, currentWeek)[index])
+                                viewingSelectedDay = true
+                            },
+                            bottom = bottom,
+                            toolbarExpanded = toolbarExpanded,
+                            onToolbarExpandedChange = onToolbarExpandedChange,
+                            onClick = { courses, row, column -> open(display, courses, row, column, page) },
+                        )
                     }
-                } else HorizontalPager(
-                    weekPager,
-                    Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.Top
-                ) { page ->
-                    val display = remember(
-                        value.timetable,
-                        page,
-                        showOtherWeeks, customizations,
-                    ) { TimetableDisplay.of(value.timetable.courses, page, showOtherWeeks, customizations) }
-                    TimetableWeekPage(
-                        display, value.timetable, customizations, courseColors,
-                        page, campus, currentWeek, today,
-                        onPickDate = if (historical) null else ::pickDate,
-                        onSelect = { index ->
-                            selectDate(weekDates(page, today, currentWeek)[index])
-                            viewingSelectedDay = true
-                        },
-                        bottom = bottom,
-                        toolbarExpanded = toolbarExpanded,
-                        onToolbarExpandedChange = onToolbarExpandedChange,
-                        onClick = { courses, row, column -> open(display, courses, row, column, page) },
-                    )
                 }
             }
         }
@@ -451,7 +463,7 @@ private fun TimetableHeader(
     dayView: Boolean,
     showOtherWeeks: Boolean,
     autoGenerateTimetable: Boolean?,
-    updatingCachedAt: Long?,
+    timestamp: @Composable () -> Unit,
     canGoPrevious: Boolean,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
@@ -492,6 +504,10 @@ private fun TimetableHeader(
                 Icon(Icons.Rounded.MoreVert, stringResource(Res.string.timetable_options))
             }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.refresh_timetable)) },
+                    leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                    onClick = { menu = false; onRefresh() })
                 if (showReturn) DropdownMenuItem(
                     text = {
                         Text(
@@ -507,10 +523,6 @@ private fun TimetableHeader(
                     leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
                     onClick = { menu = false; onPickSemester() },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.refresh_timetable)) },
-                    leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                    onClick = { menu = false; onRefresh() })
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.export_timetable_image)) },
                     leadingIcon = { Icon(Icons.Rounded.Image, null) },
@@ -617,7 +629,7 @@ private fun TimetableHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                CachedAcademicTimestamp(updatingCachedAt, updating = updatingCachedAt != null)
+                timestamp()
             }
         }
     } else {
@@ -675,7 +687,7 @@ private fun TimetableHeader(
                 Spacer(Modifier.weight(1f))
                 ViewModeToggle(dayView, onDayView, narrow, compact)
             }
-            CachedAcademicTimestamp(updatingCachedAt, updating = updatingCachedAt != null)
+            timestamp()
         })
     }
 }

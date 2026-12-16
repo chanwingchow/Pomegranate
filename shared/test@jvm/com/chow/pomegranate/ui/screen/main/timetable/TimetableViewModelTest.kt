@@ -106,6 +106,27 @@ class TimetableViewModelTest {
     }
 
     @Test
+    fun timestampFollowsTheSavedTimetableAcrossRefreshAndReopen() = runTest(dispatcher) {
+        withFixture { _, _, repository, model ->
+            val screen = model()
+            val semester = Semester.now()
+            val account = LocalAccount(MockAcademicAffairs.USER_ID)
+            screen.cachedAtMillis.first { it != null }
+            screen.refresh()
+            screen.isRefreshing.first { it }
+            screen.isRefreshing.first { !it }
+            val saved = assertNotNull(repository.cachedTimetable(account, semester))
+            assertEquals(saved.syncedAtMillis, screen.cachedAtMillis.value)
+            val reopened = model()
+            assertEquals(saved.syncedAtMillis, reopened.cachedAtMillis.first { it != null })
+            assertFalse(reopened.isUpdating.value)
+            reopened.onOfflineTimetableDeleted(semester)
+            advanceUntilIdle()
+            assertNull(reopened.cachedAtMillis.value)
+        }
+    }
+
+    @Test
     fun refreshKeepsTemporaryNavigationAndReturningToTodayResetsIt() = runTest(dispatcher) {
         withFixture { preferences, _, _, model ->
             preferences.set(PreferenceKeys.WEEK, "8")
