@@ -28,6 +28,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Section
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import org.w3c.dom.events.Event
 
 @Composable
 internal fun Downloads() {
@@ -108,6 +109,21 @@ private fun VersionList(packages: List<ReleasePackage>) {
         id("versions")
         attr("popover", "auto")
         attr("aria-label", "可用版本")
+        ref { panel ->
+            // The browser can flip the menu above its anchor on short screens.
+            val align: (Event) -> Unit = {
+                val trigger = panel.parentElement?.querySelector(".download-options")
+                if (trigger != null && panel.matches(":popover-open")) {
+                    val button = trigger.getBoundingClientRect()
+                    val menu = panel.getBoundingClientRect()
+                    val x = button.left + button.width / 2 - panel.offsetLeft
+                    val edge = if (menu.bottom <= button.bottom) "bottom" else "top"
+                    panel.style.setProperty("--menu-origin", "${x}px $edge")
+                }
+            }
+            panel.addEventListener("toggle", align)
+            onDispose { panel.removeEventListener("toggle", align) }
+        }
     }) {
         if (packages.isEmpty()) {
             P(attrs = { classes("versions-note") }) {
