@@ -19,7 +19,13 @@ kobweb {
             faviconPath.set("/assets/logo.png")
             head.add {
                 link(rel = "stylesheet", href = basePath.prependTo("/site.css"))
-                meta(name = "theme-color", content = "#ffffff")
+                meta(name = "color-scheme", content = "light dark")
+                meta(name = "theme-color", content = "#16121c") {
+                    attributes["media"] = "(prefers-color-scheme: dark)"
+                }
+                meta(name = "theme-color", content = "#fffaf7") {
+                    attributes["media"] = "(prefers-color-scheme: light)"
+                }
             }
         }
     }

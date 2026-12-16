@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 102 102">
+  <defs>
+    <linearGradient id="petals" x2="85%" y2="100%">
+      <stop stop-color="#ff9d87"/>
+      <stop offset=".49" stop-color="#ffdfc9"/>
+      <stop offset="1" stop-color="#f995b5"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#petals)" stroke="#ed7c74" stroke-width="1.2" d="M36 9 Q50 -8 64 9 Q67 13 73 13 Q95 13 92 35 Q91 40 95 45 Q108 62 89 72 Q84 74 83 80 Q78 101 57 93 Q50 90 43 93 Q22 101 17 80 Q16 74 11 72 Q-8 62 5 45 Q9 40 8 35 Q5 13 27 13 Q33 13 36 9Z"/>
+</svg>

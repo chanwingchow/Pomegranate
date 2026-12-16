@@ -22,13 +22,14 @@ internal enum class PackageType(
     val platform: Platform,
     val suffix: String,
     val label: String,
+    val compatibility: String = label,
 ) {
-    ANDROID_ARM64(Platform.ANDROID, "-android-arm64-v8a-release.apk", "ARM64 · .apk"),
-    ANDROID_LEGACY(Platform.ANDROID, "-android-release.apk", "安装包 · .apk"),
-    WINDOWS_MSI(Platform.WINDOWS, "-windows-x64.msi", "x64 安装包 · .msi"),
-    WINDOWS_PORTABLE(Platform.WINDOWS, "-windows-x64-portable.zip", "x64 免安装版 · .zip"),
-    MACOS_DMG(Platform.MACOS, "-macos-arm64.dmg", "Apple Silicon · .dmg"),
-    LINUX_DEB(Platform.LINUX, "-linux-x64.deb", "Debian / Ubuntu x64 · .deb"),
+    ANDROID_ARM64(Platform.ANDROID, "-android-arm64-v8a-release.apk", "ARM64（APK）", "适用于 ARM64 安卓手机和平板"),
+    ANDROID_LEGACY(Platform.ANDROID, "-android-release.apk", "安卓安装包（APK）", "适用于安卓手机和平板"),
+    WINDOWS_MSI(Platform.WINDOWS, "-windows-x64.msi", "x64 安装版（MSI）", "适用于 x64 架构的 Windows 电脑"),
+    WINDOWS_PORTABLE(Platform.WINDOWS, "-windows-x64-portable.zip", "x64 免安装版（ZIP）"),
+    MACOS_DMG(Platform.MACOS, "-macos-arm64.dmg", "Apple 芯片版（DMG）", "适用于搭载 Apple 芯片的 Mac"),
+    LINUX_DEB(Platform.LINUX, "-linux-x64.deb", "Debian / Ubuntu x64（DEB）", "适用于 x64 版 Debian 和 Ubuntu"),
     IOS_SIMULATOR(Platform.IOS, "-ios-simulator-arm64.zip", "下载模拟器包"),
 }
 
