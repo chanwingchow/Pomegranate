@@ -271,8 +271,29 @@ internal fun TimetableWeekSheet(route: TimetableWeekRoute) {
 internal fun TimetableDateDialog(route: TimetableDateRoute) {
     val backStack = LocalBackStack.current
     val results = LocalResultEventBus.current
-    var selectedMillis by rememberSaveable { mutableLongStateOf(route.initialDate) }
-    val initial = utcDate(route.initialDate)
+    CompactDateDialog(
+        initial = utcDate(route.initialDate),
+        first = utcDate(route.firstDate),
+        last = utcDate(route.lastDate),
+        confirmLabel = stringResource(Res.string.view),
+        onCancel = { backStack.removeLastOrNull() },
+        onConfirm = {
+            results.sendResult(TimetableDateSelection(it))
+            backStack.removeLastOrNull()
+        },
+    )
+}
+
+@Composable
+internal fun CompactDateDialog(
+    initial: LocalDate,
+    first: LocalDate,
+    last: LocalDate,
+    confirmLabel: String,
+    onCancel: () -> Unit,
+    onConfirm: (LocalDate) -> Unit,
+) {
+    var selectedMillis by rememberSaveable { mutableLongStateOf(initial.utcMillis()) }
     var monthMillis by rememberSaveable {
         mutableLongStateOf(
             LocalDate(
@@ -283,8 +304,6 @@ internal fun TimetableDateDialog(route: TimetableDateRoute) {
         )
     }
     val month = utcDate(monthMillis)
-    val first = utcDate(route.firstDate)
-    val last = utcDate(route.lastDate)
     val window = LocalWindowInfo.current.containerSize
     val width = with(LocalDensity.current) { minOf(window.width.toDp() * .86f, 336.dp) }
     val maximumHeight = with(LocalDensity.current) { window.height.toDp() * .9f }
@@ -405,12 +424,8 @@ internal fun TimetableDateDialog(route: TimetableDateRoute) {
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                TextButton(onClick = { backStack.removeLastOrNull() }) { Text(stringResource(Res.string.cancel)) }
-                Button(onClick = { results.sendResult(TimetableDateSelection(chosen)); backStack.removeLastOrNull() }) {
-                    Text(
-                        stringResource(Res.string.view)
-                    )
-                }
+                TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+                Button(onClick = { onConfirm(chosen) }) { Text(confirmLabel) }
             }
         }
     }

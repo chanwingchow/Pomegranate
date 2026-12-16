@@ -40,7 +40,7 @@ private fun String.teacherKey(): String = split(teacherSeparator)
     .sorted()
     .joinToString(",")
 
-private fun String.courseKey() = filterNot { it.isWhitespace() }
+internal fun String.courseKey() = filterNot { it.isWhitespace() }
     .replace('（', '(').replace('）', ')')
     .replace("Ⅰ", "I").replace("Ⅱ", "II").replace("Ⅲ", "III").replace("Ⅳ", "IV")
 

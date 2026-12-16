@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chow.pomegranate.*
 import com.chow.pomegranate.repository.ExamOption
@@ -44,11 +45,15 @@ import org.koin.compose.koinInject
 private fun examListPadding() = PaddingValues(bottom = 16.dp + examBottomInset())
 
 @Composable
-private fun ExamSheet(content: @Composable ColumnScope.() -> Unit) {
+internal fun ExamSheet(
+    modifier: Modifier = Modifier.imePadding(),
+    spacing: Dp = 12.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .82f }
     Column(
-        Modifier.fillMaxWidth().heightIn(max = height).padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.fillMaxWidth().heightIn(max = height).padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
 }
@@ -103,7 +108,7 @@ internal fun ExamDataSheet(
     }
     val picker = rememberSchoolFilePicker(exams = true)
     val scope = rememberCoroutineScope()
-    val saved by remember(local.owner) { model.savedExams(local.owner) }.collectAsState(null)
+    val saved by remember(local.owner, local.manual) { model.savedExams(local.owner) }.collectAsState(null)
     var expandedTerm by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(saved) {
         if (saved?.none { it.hasData && it.term.toString() == expandedTerm } == true) expandedTerm = null
@@ -194,6 +199,17 @@ internal fun ExamDataSheet(
                                         )
                                     }
                                 }
+                                if (entry.manual.isNotEmpty()) {
+                                    Surface(color = colors.surfaceContainer, contentColor = colors.onSurface) {
+                                        ExamDataRow(
+                                            stringResource(Res.string.exam_manual_count, entry.manual.size),
+                                            stringResource(Res.string.exam_manual_clear, term.toString()),
+                                            enabled = !busy,
+                                            onClick = { push(ExamManualListRoute(local.ownerKey, term)) },
+                                            onDelete = { push(ExamRemoveRoute(local.ownerKey, term)) },
+                                        )
+                                    }
+                                }
                                 entry.importCount?.takeIf { it > 0 }?.let { count ->
                                     Surface(color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
                                         ExamDataRow(
@@ -205,6 +221,48 @@ internal fun ExamDataSheet(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExamManualList(local: ExamViewModel.ImportState, push: (ExamOverlay) -> Unit) {
+    val names = manualCourseNames(local)
+    val exams = remember(local.manual) { local.manual.sortedBy { it.startTime } }
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    ExamSheet {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.exam_manual_count, exams.size), style = type.titleLarge)
+                Text(local.term.toString(), style = type.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            IconButton(onClick = { push(ExamEditRoute(local.ownerKey, local.term)) }) {
+                Icon(Icons.Rounded.Add, stringResource(Res.string.exam_add))
+            }
+        }
+        LazyColumn(
+            Modifier.weight(1f, fill = false), contentPadding = examListPadding(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(exams, key = { checkNotNull(it.manualId) }) { exam ->
+                val id = checkNotNull(exam.manualId)
+                val title = courseNameText(exam.courseName, names[exam.courseName])
+                Surface(
+                    onClick = { push(ExamEditRoute(local.ownerKey, local.term, id)) },
+                    shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow,
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                            Text(title, style = type.titleMedium)
+                            Text(exam.summary(), style = type.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { push(ExamRemoveRoute(local.ownerKey, local.term, id)) }) {
+                            Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.exam_remove, title), tint = colors.error)
                         }
                     }
                 }
@@ -231,13 +289,37 @@ private fun ExamDataRow(
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (onClick != null) Icon(Icons.Rounded.ChevronRight, null)
         }
-        IconButton(enabled = enabled, onClick = onDelete) {
+        IconButton(
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            onClick = onDelete,
+        ) {
             Icon(Icons.Rounded.DeleteOutline, deleteLabel)
         }
     }
 }
 
 private fun CourseExam.summary() = "${startTime.date} · ${timeRange()}"
+
+@Composable
+internal fun ExamFilterCheckbox(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.heightIn(min = 48.dp).toggleable(
+            value = checked, enabled = enabled, role = Role.Checkbox,
+            interactionSource = null, indication = null, onValueChange = onCheckedChange,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
 
 @Composable
 internal fun ExamChoiceSheet(
@@ -262,8 +344,8 @@ internal fun ExamChoiceSheet(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val list = rememberLazyListState()
-    ExamSheet {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    ExamSheet(spacing = 0.dp) {
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(local.term.toString(), Modifier.weight(1f), style = type.titleLarge)
             if (draft != table) TextButton(enabled = !busy, onClick = {
                 busy = true
@@ -279,21 +361,18 @@ internal fun ExamChoiceSheet(
             }
         }
         StudySearch(query, { query = it; list.requestScrollToItem(0) }, stringResource(Res.string.exam_option_search))
-        if (local.hasTimetable) Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                value = timetableOnly, enabled = !busy, role = Role.Checkbox,
-                onValueChange = { enabled ->
-                    list.requestScrollToItem(0)
-                    timetableOnly = enabled
-                },
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Checkbox(checked = timetableOnly, onCheckedChange = null, enabled = !busy)
-            Text(stringResource(Res.string.exam_timetable_only), style = type.bodyMedium)
-        }
-        if (failed) Text(stringResource(Res.string.exam_import_failed), color = colors.error)
+        if (local.hasTimetable) ExamFilterCheckbox(
+            label = stringResource(Res.string.exam_timetable_only),
+            checked = timetableOnly,
+            enabled = !busy,
+            onCheckedChange = {
+                list.requestScrollToItem(0)
+                timetableOnly = it
+            },
+        ) else Spacer(Modifier.height(12.dp))
+        if (failed) Text(
+            stringResource(Res.string.exam_import_failed), Modifier.padding(bottom = 12.dp), color = colors.error,
+        )
         LazyColumn(
             Modifier.weight(1f, fill = false), state = list,
             contentPadding = examListPadding(),

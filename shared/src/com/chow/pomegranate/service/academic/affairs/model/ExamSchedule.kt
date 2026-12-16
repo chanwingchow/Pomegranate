@@ -39,4 +39,6 @@ data class CourseExam(
     val classroom: String,
     val imported: Boolean = false,
     val importedCampuses: List<String> = emptyList(),
+    val manualId: String? = null,
+    val customCourse: Boolean = false,
 )

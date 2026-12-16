@@ -1,6 +1,10 @@
 package com.chow.pomegranate.ui.screen.exam
 
 import androidx.lifecycle.viewModelScope
+import com.chow.pomegranate.service.cet.model.CetExam
+import com.chow.pomegranate.service.cet.model.CetExamItem
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import com.chow.pomegranate.repository.match
 import com.chow.pomegranate.repository.ExamDisplayPreferences
 import com.chow.pomegranate.repository.ExamRepository
@@ -13,6 +17,7 @@ import com.chow.pomegranate.repository.memoryAcademicSnapshots
 import com.chow.pomegranate.service.academic.affairs.api.AcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.demo.MockAcademicAffairs
 import com.chow.pomegranate.service.academic.affairs.model.ExamSchedule
+import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
@@ -39,6 +44,60 @@ import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamLocalFirstTest {
+    @Test
+    fun cetNamesRequireAnUnambiguousEnglishTestLevel() {
+        for (name in listOf("四级", "英语四级", "CET-4", "cet4", "cet4笔试", "CET-4 笔试", "英语四级（笔试）", "大学英语四级考试（笔试）")) {
+            assertEquals(ExamCet.Written4, matchExamCet(name))
+        }
+        for (name in listOf("六级", "全国大学英语六级考试", "cet 6", "CET-6")) {
+            assertEquals(ExamCet.Written6, matchExamCet(name))
+        }
+        assertEquals(ExamCet.Speaking4, matchExamCet("四级口语考试"))
+        assertEquals(ExamCet.Speaking6, matchExamCet("CET-SET6"))
+        for (name in listOf("cet", "四六级", "计算机四级", "法语六级", "德语四级口试", "英语四级辅导")) {
+            assertNull(matchExamCet(name))
+        }
+    }
+
+    @Test
+    fun cetDatesAreScopedToSemesterAndOralTimesArePersonal() {
+        val written = CetExamItem(LocalDate(2026, 12, 12), "")
+        val oral = CetExamItem(LocalDate(2026, 11, 21), "")
+        val oral6 = CetExamItem(LocalDate(2026, 11, 22), "")
+        val schedule = CetExam("", written, written, oral, oral6, "", "")
+        val term = Semester.at(written.date)
+        assertEquals(written.date, ExamCet.Written4.date(schedule, term))
+        assertNull(ExamCet.Written6.date(schedule, term.previous()))
+        assertEquals(oral.date, ExamCet.Speaking4.date(schedule, term))
+        assertEquals(oral6.date, ExamCet.Speaking6.date(schedule, term))
+        assertNull(ExamCet.Speaking4.start)
+        assertNull(ExamCet.Speaking6.end)
+        assertEquals(LocalTime(9, 0), ExamCet.Written4.start)
+        assertEquals(LocalTime(11, 20), ExamCet.Written4.end)
+        assertEquals(LocalTime(15, 0), ExamCet.Written6.start)
+        assertEquals(LocalTime(17, 25), ExamCet.Written6.end)
+    }
+
+    @Test
+    fun nonEnglishTestsOnlyMatchListedJuneSubjects() {
+        val four = CetExamItem(LocalDate(2026, 6, 13), "英语、日语、俄语、德语、法语")
+        val six = four.copy(languages = "英语、日语、俄语、德语")
+        val schedule = CetExam("", four, six, four, six, "", "")
+        val term = Semester.at(four.date)
+        for ((name, code) in mapOf(
+            "日语四级" to "CJT4", "日语六级" to "cjt-6", "俄语四级" to "CRT4", "俄语六级" to "CRT6",
+            "德语四级" to "PHD4", "德语六级" to "phd6笔试", "法语四级" to "TFU4",
+        )) {
+            val kind = assertNotNull(matchExamCet(name))
+            assertEquals(kind, matchExamCet(code))
+            assertEquals(four.date, kind.date(schedule, term))
+            assertEquals(if ("四" in name) LocalTime(11, 10) else LocalTime(17, 10), kind.end)
+        }
+        val december = four.copy(date = LocalDate(2026, 12, 12))
+        assertNull(ExamCet.Japanese4.date(schedule.copy(cet4Written = december), term.next()))
+        assertNull(ExamCet.German6.date(schedule.copy(cet6Written = six.copy(languages = "英语")), term))
+    }
+
     private val preferences = object : ExamDisplayPreferences {
         override val showImportsWithOfficial = MutableStateFlow(false)
         override suspend fun setShowImportsWithOfficial(enabled: Boolean) {
@@ -99,6 +158,104 @@ class ExamLocalFirstTest {
             session.userId.value = null
             runCurrent()
             assertEquals(1, model.imports.value?.exams?.size)
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun roomSuggestionsKeepRoomNumbersAndDistinguishCampuses() = runTest {
+        val maps = com.chow.pomegranate.ui.screen.campusmap.loadCampusMaps()
+        val options = maps.examRooms("一教302")
+        assertEquals(setOf("博学楼302", "励学楼302"), options.map { it.examRoom }.toSet())
+        assertEquals(2, options.map { it.campus }.distinct().size)
+        assertEquals("励学楼302", maps.examRooms("佛山校区一教302").single().examRoom)
+        assertEquals("博学楼302", maps.examRooms("一教302", Campus.Canton).single().examRoom)
+        assertTrue(maps.examRooms("广州校区一教302", Campus.Foshan).isEmpty())
+        assertEquals("拓新楼302", maps.examRooms("SS1-302").first().examRoom)
+        assertTrue(maps.examRooms("自定义考场XYZ").isEmpty())
+    }
+
+    @Test
+    fun examCourseInputRequiresAnUnambiguousTimetableMatch() {
+        val math = ExamCourseChoice("线性代数", "线代", "数学一")
+        val choices = listOf(math, ExamCourseChoice("高等数学", "高数", null))
+        for (text in listOf("线性代数", " 线代 ", "数学一")) {
+            assertEquals(math.original, choices.resolveExamCourse(text))
+        }
+        assertTrue(math.matches("代数"))
+        assertTrue(math.matches("数学"))
+        for (text in listOf("", "  ", "线", "未选课程")) assertEquals("", choices.resolveExamCourse(text))
+        val overlap = choices + ExamCourseChoice("其他课程", "线代", "高等数学")
+        assertEquals("", overlap.resolveExamCourse("线代"))
+        assertEquals("高等数学", overlap.resolveExamCourse("高等数学"))
+    }
+
+    @Test
+    fun manualExamsKeepOriginalNamesAndRespectOfficialPriorityAcrossTerms() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val service = MockAcademicAffairs(0, 0)
+        val session = TimetableTestSession()
+        val snapshots = memoryAcademicSnapshots()
+        val owner = LocalAccount("demo")
+        val term = Semester.now().previous()
+        val official = service.enrollment.getExamSchedule(term).copy(userId = owner.userId)
+        val published = official.exams.first()
+        val course = service.enrollment.getTimetable(term).courses.first().copy(name = "线性代数（测试）")
+        val lessons = listOf(course, course.copy(name = published.courseName), course.copy(name = "旁听", isAudited = true))
+        snapshots.save(owner, "personal_timetable:$term", Timetable.serializer(), Timetable(owner.userId, term, lessons, null))
+        snapshots.save(owner, "exam:$term", ExamSchedule.serializer(), official)
+        val model = ExamViewModel(
+            ExamRepository(service), session, snapshots, TimetableRepository(service, session, snapshots), preferences,
+        )
+        fun local() = assertNotNull(model.imports.value)
+        fun visible() = assertIs<ExamUiState.Success>(model.uiState.value).examSchedule.exams
+        try {
+            model.selectSemester(term)
+            runCurrent()
+            val draft = published.copy(courseName = course.name, courseId = "", classroom = "", campus = null)
+            kotlin.test.assertFailsWith<IllegalArgumentException> {
+                model.updateManual(local(), null, draft.copy(courseName = "旁听"))
+            }
+            kotlin.test.assertFailsWith<IllegalArgumentException> {
+                model.updateManual(local(), null, draft.copy(endTime = draft.startTime))
+            }
+            val external = draft.copy(courseName = "校外考试", classroom = "市民中心", customCourse = true)
+            model.updateManual(local(), null, external)
+            val custom = local().manual.single()
+            assertTrue(custom in visible())
+            assertNull(custom.campus)
+            assertEquals("市民中心", custom.classroom)
+            model.updateManual(local(), custom, null)
+            model.updateManual(local(), null, draft)
+            val saved = local().manual.single()
+            assertNotNull(saved.manualId)
+            assertEquals(course.name, saved.courseName)
+            assertTrue(saved in visible())
+            model.updateManual(local(), null, draft.copy(courseName = published.courseName))
+            assertEquals(official.exams + saved, visible())
+            assertEquals(2, model.savedExams(owner).first().single { it.term == term }.manual.size)
+            model.selectSemester(term.previous())
+            runCurrent()
+            assertTrue(local().manual.isEmpty())
+            model.selectSemester(term)
+            runCurrent()
+            assertEquals(official.exams + saved, visible())
+            val edited = saved.copy(classroom = "一教101")
+            model.updateManual(local(), saved, edited)
+            assertTrue(edited in visible())
+            model.updateManual(local(), edited, null)
+            assertEquals(official.exams, visible())
+            model.deleteOfficialCache(local(), term)
+            assertEquals(published.courseName, visible().single().courseName)
+            assertNotNull(visible().single().manualId)
+            model.updateManual(local(), null, draft)
+            assertEquals(2, local().manual.size)
+            model.clearManual(local())
+            assertTrue(local().manual.isEmpty())
+            assertTrue(visible().isEmpty())
         } finally {
             model.viewModelScope.cancel()
             runCurrent()

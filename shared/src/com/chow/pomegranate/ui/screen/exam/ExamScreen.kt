@@ -59,6 +59,10 @@ import com.chow.pomegranate.close_details
 import com.chow.pomegranate.course_code_value
 import com.chow.pomegranate.days_of_week
 import com.chow.pomegranate.ended
+import com.chow.pomegranate.exam_add
+import com.chow.pomegranate.delete
+import com.chow.pomegranate.edit
+import com.chow.pomegranate.exam_manual_badge
 import com.chow.pomegranate.exam_classroom
 import com.chow.pomegranate.exam_data_manage
 import com.chow.pomegranate.exam_import
@@ -128,13 +132,15 @@ fun EntryProviderScope<NavKey>.examEntry(stores: ViewModelStoreProvider) {
             BottomSheetSceneStrategy.adaptiveDetail(scrollBottomInset = true),
     ) { route ->
         val exam = route.exam
-        val option = if (exam.imported) {
+        val local = if (exam.imported || exam.manualId != null) {
             val owner = rememberViewModelStoreOwner(ExamStoreKey, stores, savedStateRegistryOwner = null)
             val model = koinViewModel<ExamViewModel>(viewModelStoreOwner = owner)
             val local by model.imports.collectAsState()
-            local?.options?.firstOrNull { it.exam == exam }
+            local
         } else null
-        ExamDetail(exam, option)
+        val edit = local?.takeIf { exam in it.manual }?.let { ExamEditRoute(it.ownerKey, it.term, exam.manualId) }
+        val alias = if (edit != null) manualCourseNames(local)[exam.courseName] else null
+        ExamDetail(exam, local?.options?.firstOrNull { it.exam == exam }, edit, alias)
     }
 }
 
@@ -185,6 +191,7 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
     }
     val local by viewModel.imports.collectAsState()
     val active = local?.takeIf { it.term == semester }
+    val aliases = if (active != null && active.manual.isNotEmpty()) manualCourseNames(active) else emptyMap()
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +248,18 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                 onClick = {
                                     menu = false
                                     viewModel.refresh()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.exam_add)) },
+                                leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                                enabled = active != null,
+                                onClick = {
+                                    menu = false
+                                    dismissDetail()
+                                    if (active != null && backStack.lastOrNull() == ExamRoute) {
+                                        backStack.add(ExamEditRoute(active.ownerKey, active.term))
+                                    }
                                 },
                             )
                             DropdownMenuItem(
@@ -330,20 +349,24 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                 is ExamUiState.Success -> {
                     val now = examTimeNow()
                     val ordered = remember(current.examSchedule, filter) {
-                        val byTime = compareBy<IndexedValue<CourseExam>> { it.value.startTime }
+                        val byTime = compareBy<CourseExam> { it.startTime }
                         val order = if (filter == 2) byTime.reversed() else byTime
-                        current.examSchedule.exams.withIndex().sortedWith(
-                            order.thenBy { it.value.imported }.thenBy { it.value.courseName }.thenBy { it.value.courseId },
+                        current.examSchedule.exams.sortedWith(
+                            order.thenBy { it.imported }.thenBy { it.courseName }.thenBy { it.courseId },
                         )
                     }
-                    val exams = remember(ordered, filter, now, query) {
+                    val replacements = LocalCourseNameReplacements.current
+                    val exams = remember(ordered, filter, now, query, replacements, aliases) {
                         when (filter) {
-                            1 -> ordered.filter { it.value.endTime > now }
-                            2 -> ordered.filter { it.value.endTime <= now }
+                            1 -> ordered.filter { it.endTime > now }
+                            2 -> ordered.filter { it.endTime <= now }
                             else -> ordered
-                        }.filter { it.value.matchesExamQuery(query) }
+                        }.filter { exam ->
+                            exam.matchesExamQuery(query) || replacements.matches(exam.courseName, query.trim()) ||
+                                (exam.manualId != null && aliases[exam.courseName]?.contains(query.trim(), true) == true)
+                        }
                     }
-                    val next = if (current.browsingTable) -1 else exams.indexOfFirst { it.value.endTime > now }
+                    val next = if (current.browsingTable) -1 else exams.indexOfFirst { it.endTime > now }
                     Box(
                         Modifier.fillMaxSize().padding(
                             start = padding.calculateStartPadding(layoutDirection),
@@ -376,14 +399,14 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // Keep the visible position when a later batch inserts earlier exams above it.
                             itemsIndexed(
                                 exams,
-                                key = { _, item -> item.index },
                                 span = { index, _ -> GridItemSpan(if (index == next) maxLineSpan else 1) },
-                            ) { index, item ->
-                                val exam = item.value
+                            ) { index, exam ->
                                 ExamCard(
                                     exam, now,
+                                    alias = if (exam.manualId != null) aliases[exam.courseName] else null,
                                     featured = index == next,
                                     isSelected = exam == selectedExam,
                                     modifier = Modifier.animateItem(),
@@ -416,6 +439,7 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
 private fun ExamCard(
     exam: CourseExam,
     now: LocalDateTime,
+    alias: String?,
     featured: Boolean,
     isSelected: Boolean,
     modifier: Modifier,
@@ -444,7 +468,7 @@ private fun ExamCard(
         contentColor = if (featured) colors.onTertiaryContainer else colors.onSurface,
     ) {
         Box {
-            val badge = if (exam.imported) stringResource(Res.string.exam_import_badge) else null
+            val badge = exam.badge()
             val badgeSpace = if (badge == null) 0.dp else {
                 val width = rememberTextMeasurer().measure(badge, typography.labelSmall).size.width
                 with(LocalDensity.current) { width.toDp() + 12.dp }
@@ -454,7 +478,7 @@ private fun ExamCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (featured) {
-                    FeaturedExam(exam, now, "$dateText · $weekday", badgeSpace)
+                    FeaturedExam(exam, now, "$dateText · $weekday", badgeSpace, alias)
                 } else {
                     FlowRow(
                         Modifier.fillMaxWidth().padding(end = badgeSpace),
@@ -462,7 +486,7 @@ private fun ExamCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ExamTitle(exam, Modifier.padding(end = 10.dp))
+                        ExamTitle(exam, Modifier.padding(end = 10.dp), alias = alias)
                         Text(exam.timeRange(), color = accent, style = typography.titleSmall)
                     }
                     FlowRow(
@@ -488,25 +512,34 @@ private fun ExamCard(
 }
 
 @Composable
+private fun CourseExam.badge() = when {
+    imported -> stringResource(Res.string.exam_import_badge)
+    manualId != null -> stringResource(Res.string.exam_manual_badge)
+    else -> null
+}
+
+@Composable
 internal fun ExamTitle(
     exam: CourseExam,
     modifier: Modifier = Modifier,
     originalName: String? = null,
+    alias: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val name = courseNameText(exam.courseName)
+    val name = courseNameText(exam.courseName, alias)
     FlowRow(
         modifier, horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = if (originalName != null) MaterialTheme.typography.headlineSmall
             else MaterialTheme.typography.titleMedium)
-        if (originalName != null && exam.imported) Surface(
+        val badge = exam.badge()
+        if (originalName != null && badge != null) Surface(
             color = colors.tertiaryContainer,
             contentColor = colors.onTertiaryContainer,
             shape = MaterialTheme.shapes.small,
         ) {
-            Text(stringResource(Res.string.exam_import_badge), Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            Text(badge, Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -517,7 +550,7 @@ internal fun ExamTitle(
 }
 
 @Composable
-private fun FeaturedExam(exam: CourseExam, now: LocalDateTime, date: String, badgeSpace: Dp) {
+private fun FeaturedExam(exam: CourseExam, now: LocalDateTime, date: String, badgeSpace: Dp, alias: String?) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     FlowRow(
@@ -531,7 +564,7 @@ private fun FeaturedExam(exam: CourseExam, now: LocalDateTime, date: String, bad
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            ExamTitle(exam)
+            ExamTitle(exam, alias = alias)
             if (exam.courseId.isNotBlank()) {
                 Text(
                     stringResource(Res.string.course_code_value, exam.courseId),
@@ -551,12 +584,11 @@ private fun FeaturedExam(exam: CourseExam, now: LocalDateTime, date: String, bad
         return
     }
     val room = classroomText(exam.classroom)
-    val original = exam.classroom.takeIf { it.isNotBlank() && it != room }
     val campus = exam.campusText()
-    FeaturedExamLine(
+    if (room.isNotBlank() || campus.isNotBlank()) FeaturedExamLine(
         Icons.Rounded.LocationOn,
         room.ifBlank { campus },
-        listOfNotNull(campus.takeIf { room.isNotBlank() }, original).joinToString(" · "),
+        if (room.isNotBlank()) campus else "",
     )
 }
 
@@ -599,7 +631,11 @@ internal fun CourseExam.timeRange(): String =
 
 @Composable
 private fun CourseExam.campusText(): String =
-    stringResource(if (campus == Campus.Canton) Res.string.campus_canton else Res.string.campus_foshan)
+    when (campus) {
+        Campus.Canton -> stringResource(Res.string.campus_canton)
+        Campus.Foshan -> stringResource(Res.string.campus_foshan)
+        null -> ""
+    }
 
 @Composable
 private fun CourseExam.locationText(room: String = classroomText(classroom)): String =
@@ -630,7 +666,7 @@ internal fun examBottomInset() = WindowInsets.systemBars.union(WindowInsets.disp
     .asPaddingValues().calculateBottomPadding()
 
 @Composable
-private fun ExamDetail(exam: CourseExam, option: ExamOption?) {
+private fun ExamDetail(exam: CourseExam, option: ExamOption?, edit: ExamEditRoute?, alias: String?) {
     val stack = LocalBackStack.current
     val pane = isStudyTwoPane()
     val colors = MaterialTheme.colorScheme
@@ -652,12 +688,26 @@ private fun ExamDetail(exam: CourseExam, option: ExamOption?) {
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ExamTitle(exam, Modifier.semantics { heading() }, originalName = option?.originalName ?: exam.courseName)
+                            ExamTitle(exam, Modifier.semantics { heading() }, originalName = option?.originalName ?: exam.courseName, alias = alias)
                             if (exam.courseId.isNotBlank()) {
                                 Text(
                                     stringResource(Res.string.course_code_value, exam.courseId),
                                     style = typography.bodyMedium, color = colors.onSurfaceVariant,
                                 )
+                            }
+                        }
+                        if (edit?.id != null) {
+                            IconButton(onClick = {
+                                if (stack.lastOrNull() == ExamDetailRoute(exam)) {
+                                    stack.add(ExamRemoveRoute(edit.owner, edit.term, edit.id))
+                                }
+                            }) {
+                                Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.delete), tint = colors.error)
+                            }
+                            IconButton(onClick = {
+                                if (stack.lastOrNull() == ExamDetailRoute(exam)) stack.add(edit)
+                            }) {
+                                Icon(Icons.Rounded.Edit, stringResource(Res.string.edit))
                             }
                         }
                         if (pane) IconButton(onClick = {
@@ -685,7 +735,7 @@ private fun ExamDetail(exam: CourseExam, option: ExamOption?) {
                             ExamInfoRow(stringResource(Res.string.academic_program_college), option?.departments.orEmpty())
                             ExamInfoRow(stringResource(Res.string.campus), exam.importedCampuses.toSet())
                         }
-                    } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    } else if (exam.locationText().isNotBlank()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(Res.string.exam_classroom), style = typography.labelLarge, color = colors.onSurfaceVariant)
                         ExamLocationLink(exam)
                     }

@@ -102,6 +102,11 @@ import com.chow.pomegranate.ui.screen.cet.cetEntry
 import com.chow.pomegranate.ui.screen.contact.ContactRoute
 import com.chow.pomegranate.ui.screen.contact.contactEntry
 import com.chow.pomegranate.ui.screen.exam.ExamDetailRoute
+import com.chow.pomegranate.ui.screen.exam.ExamTimeRoute
+import com.chow.pomegranate.ui.screen.exam.ExamDateRoute
+import com.chow.pomegranate.ui.screen.exam.ExamManualListRoute
+import com.chow.pomegranate.ui.screen.exam.ExamEditRoute
+import com.chow.pomegranate.ui.screen.exam.ExamRemoveRoute
 import com.chow.pomegranate.ui.screen.exam.ExamDataRoute
 import com.chow.pomegranate.ui.screen.exam.ExamChoicesRoute
 import com.chow.pomegranate.ui.screen.exam.ExamClassesRoute
@@ -255,6 +260,11 @@ internal val savedStateConfiguration = SavedStateConfiguration {
             subclass(CampusMapPanelRoute::class)
             subclass(ExamRoute::class)
             subclass(ExamDetailRoute::class)
+            subclass(ExamTimeRoute::class)
+            subclass(ExamDateRoute::class)
+            subclass(ExamManualListRoute::class)
+            subclass(ExamEditRoute::class)
+            subclass(ExamRemoveRoute::class)
             subclass(ExamDataRoute::class)
             subclass(ExamChoicesRoute::class)
             subclass(ExamClassesRoute::class)

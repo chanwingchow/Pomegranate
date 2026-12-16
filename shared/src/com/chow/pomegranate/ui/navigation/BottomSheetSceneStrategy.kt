@@ -71,7 +71,7 @@ private data class BottomSheetScene<T : Any>(
             sheetMaxWidth = entry.metadata[BottomSheetSceneStrategy.SheetWidthMetadata] as? Dp
                 ?: BottomSheetDefaults.SheetMaxWidth,
             contentWindowInsets = {
-                val insets = BottomSheetDefaults.windowInsets
+                val insets = BottomSheetDefaults.modalWindowInsets
                 if (entry.metadata[BottomSheetSceneStrategy.ScrollBottomInset] == true) {
                     insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                 } else insets

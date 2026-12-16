@@ -15,6 +15,9 @@ import com.chow.pomegranate.repository.parseExamTable
 import com.chow.pomegranate.repository.readExamRows
 import com.chow.pomegranate.repository.syncPolicy
 import com.chow.pomegranate.repository.withImports
+import com.chow.pomegranate.service.academic.affairs.model.CourseExam
+import kotlinx.serialization.builtins.ListSerializer
+import kotlin.uuid.Uuid
 import com.chow.pomegranate.service.academic.affairs.model.ExamSchedule
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Semester
@@ -39,7 +42,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.KoinViewModel
 
-// Only used for imported files. Never pass this storage key to academic services.
+private val manualSerializer = ListSerializer(CourseExam.serializer())
+
+// Only used for local exams. Never pass this storage key to academic services.
 private val guestImports = LocalAccount("guest:exam_import")
 
 /** 考试安排页 UI 状态。 */
@@ -90,10 +95,14 @@ class ExamViewModel(
     private fun examSemesters(owner: LocalAccount?) = combine(
         owner?.let { snapshots.observeSemesters(it, "exam:") } ?: flowOf(emptyList()),
         importedSemesters(owner),
-    ) { official, imported -> (official + imported).distinct().sortedDescending() }
+        snapshots.observeSemesters(owner ?: guestImports, "exam_manual:"),
+    ) { official, imported, manual -> (official + imported + manual).distinct().sortedDescending() }
 
-    internal data class SavedExams(val term: Semester, val officialCount: Int?, val importCount: Int?) {
-        val hasData get() = (officialCount ?: 0) > 0 || (importCount ?: 0) > 0
+    internal data class SavedExams(
+        val term: Semester, val officialCount: Int?, val importCount: Int?,
+        val manual: List<CourseExam> = emptyList(),
+    ) {
+        val hasData get() = (officialCount ?: 0) > 0 || (importCount ?: 0) > 0 || manual.isNotEmpty()
     }
 
     // Load counts only while the management sheet is visible.
@@ -101,8 +110,9 @@ class ExamViewModel(
         terms.mapNotNull { term ->
             val official = owner?.let { snapshots.read(it, "exam:$term", ExamSchedule.serializer()) }
             val imported = snapshots.read(owner ?: guestImports, "exam_import:$term", ExamTable.serializer())
-            if (official == null && imported == null) null
-            else SavedExams(term, official?.exams?.size, imported?.records?.size)
+            val manual = readManual(owner, term)
+            if (official == null && imported == null && manual.isEmpty()) null
+            else SavedExams(term, official?.exams?.size, imported?.records?.size, manual.sortedBy { it.startTime })
         }
     }
 
@@ -132,6 +142,7 @@ class ExamViewModel(
         val term: Semester,
         val table: ExamTable?,
         val courses: List<TimetableCourse>,
+        val manual: List<CourseExam> = emptyList(),
     ) {
         val ownerKey = owner?.let { "${it.isDemo}:${it.userId}" }
         val hasTimetable = courses.any { !it.isAudited }
@@ -164,7 +175,8 @@ class ExamViewModel(
         val local = imports.value
         val remote = official
         val hasOfficial = remote is ExamUiState.Success && remote.examSchedule.exams.isNotEmpty()
-        if (local?.table == null || (hasOfficial && !showImportsWithOfficial.value)) {
+        val showTable = local?.table != null && (!hasOfficial || showImportsWithOfficial.value)
+        if (local == null || (!showTable && local.manual.isEmpty())) {
             uiState.value = remote
             return
         }
@@ -173,9 +185,46 @@ class ExamViewModel(
             syncing = remote == ExamUiState.Loading,
         )
         // Without a timetable or personal choices, browse the school schedule without a personal countdown.
-        val browse = !local.hasTimetable && local.exams.isEmpty() && base.examSchedule.exams.isEmpty()
-        val entries = if (browse) local.options.map { it.exam } else local.exams
-        uiState.value = base.copy(examSchedule = base.examSchedule.withImports(entries), browsingTable = browse)
+        val browse = showTable && local.manual.isEmpty() && !local.hasTimetable && local.exams.isEmpty() && base.examSchedule.exams.isEmpty()
+        val entries = when {
+            browse -> local.options.map { it.exam }
+            showTable -> local.exams
+            else -> emptyList()
+        }
+        val schedule = base.examSchedule.withImports(local.manual).withImports(entries)
+        uiState.value = base.copy(examSchedule = schedule, browsingTable = browse)
+    }
+
+    private suspend fun readManual(owner: LocalAccount?, term: Semester) =
+        snapshots.read(owner ?: guestImports, "exam_manual:$term", manualSerializer).orEmpty()
+
+    internal suspend fun updateManual(state: ImportState, original: CourseExam?, value: CourseExam?) {
+        val exams = state.manual.toMutableList()
+        if (original != null) {
+            require(original.manualId != null && exams.remove(original))
+        }
+        if (value != null) {
+            require(!value.imported && value.courseName.isNotBlank() && value.startTime < value.endTime)
+            require(value.customCourse || value.courseName == original?.courseName ||
+                state.courses.any { !it.isAudited && it.name == value.courseName })
+            exams += value.copy(manualId = original?.manualId ?: Uuid.random().toString())
+        }
+        saveManual(state, exams)
+    }
+
+    internal suspend fun clearManual(state: ImportState) = saveManual(state, emptyList())
+
+    private suspend fun saveManual(state: ImportState, exams: List<CourseExam>) {
+        check(sessionManager.localAccount.first() == state.owner)
+        val owner = state.owner ?: guestImports
+        val key = "exam_manual:${state.term}"
+        if (exams.isEmpty()) snapshots.delete(owner, key)
+        else snapshots.save(owner, key, manualSerializer, exams)
+        val current = imports.value
+        if (current != null && current.owner == state.owner && current.term == state.term) {
+            imports.value = current.copy(manual = exams)
+            publish()
+        }
     }
 
     // Browsing a different term must not change the list underneath the sheet or start a sync.
@@ -183,7 +232,7 @@ class ExamViewModel(
         val owner = state.owner
         val data = if (term == state.term) state else ImportState(
             owner, term, snapshots.read(owner ?: guestImports, "exam_import:$term", ExamTable.serializer()),
-            owner?.let { timetables.readSaved(it, term) }?.courses.orEmpty(),
+            owner?.let { timetables.readSaved(it, term) }?.courses.orEmpty(), readManual(owner, term),
         )
         val exams = owner?.let { snapshots.read(it, "exam:$term", ExamSchedule.serializer()) }
         return data to exams
@@ -225,17 +274,18 @@ class ExamViewModel(
                     official = ExamUiState.Loading
                     if (account == null) {
                         val saved = snapshots.read(guestImports, "exam_import:$semester", ExamTable.serializer())
-                        imports.value = ImportState(null, semester, saved, emptyList())
+                        imports.value = ImportState(null, semester, saved, emptyList(), readManual(null, semester))
                         official = ExamUiState.NotLoggedIn
                         return@semesterChanged
                     }
                     coroutineScope {
                         launch {
                             val saved = snapshots.read(account, "exam_import:$semester", ExamTable.serializer())
+                            val manual = readManual(account, semester)
                             timetables.observeSaved(account, semester).collect { timetable ->
                                 val courses = timetable?.courses.orEmpty()
                                 imports.value = imports.value?.copy(courses = courses)
-                                    ?: ImportState(account, semester, saved, courses)
+                                    ?: ImportState(account, semester, saved, courses, manual)
                                 publish()
                             }
                         }
