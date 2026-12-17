@@ -3,7 +3,6 @@ package com.chow.pomegranate.pages
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -123,20 +122,15 @@ private fun AnimateLayoutChange() {
 }
 
 private enum class Screen(val file: String, val label: String) {
-    Timetable("timetable", "课表"),
     Modules("modules", "模块"),
+    Timetable("timetable", "课表"),
     Me("me", "我的"),
 }
 
 @Composable
 private fun Preview() {
     var selected by remember { mutableStateOf(Screen.Timetable) }
-    var previous by remember { mutableStateOf<Screen?>(null) }
-    fun select(screen: Screen) {
-        if (selected == screen) return
-        previous = selected
-        selected = screen
-    }
+    fun select(screen: Screen) { selected = screen }
 
     GenericTag<Element>("figure", attrs = {
         classes("preview")
@@ -145,8 +139,8 @@ private fun Preview() {
         Div(attrs = { classes("devices") }) {
             Div(attrs = { classes("bubble", "bubble-large") })
             Div(attrs = { classes("bubble", "bubble-small") })
-            DevicePreview("desktop", "桌面端", selected, previous)
-            DevicePreview("phone", "手机端", selected, previous)
+            DevicePreview("desktop", "桌面端", selected)
+            DevicePreview("phone", "手机端", selected)
         }
         Div(attrs = {
             classes("switcher")
@@ -162,6 +156,12 @@ private fun Preview() {
                     attr("aria-pressed", (selected == screen).toString())
                     onClick { select(screen) }
                 }) { Text(screen.label) }
+            }
+            Div(attrs = {
+                classes("switcher-highlight")
+                attr("aria-hidden", "true")
+            }) {
+                Screen.entries.forEach { screen -> Div { Text(screen.label) } }
             }
         }
     }
@@ -218,7 +218,7 @@ private fun HTMLElement.trackSelection(current: () -> Screen, select: (Screen) -
 }
 
 @Composable
-private fun DevicePreview(device: String, label: String, selected: Screen, previous: Screen?) {
+private fun DevicePreview(device: String, label: String, selected: Screen) {
     fun image(screen: Screen) = BasePath.prependTo("/assets/$device-${screen.file}")
     val description = "$label · ${selected.label}"
     val target = "$device-preview"
@@ -226,7 +226,6 @@ private fun DevicePreview(device: String, label: String, selected: Screen, previ
         classes(device)
         attr("popovertarget", target)
         attr("aria-label", "放大查看$description")
-        if (previous != null) attr("data-direction", if (selected > previous) "next" else "back")
         onClick { event ->
             val bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
             val overlay = document.getElementById(target) as HTMLElement
@@ -234,9 +233,15 @@ private fun DevicePreview(device: String, label: String, selected: Screen, previ
             overlay.style.setProperty("--from-y", "${bounds.top + bounds.height / 2 - window.innerHeight / 2}px")
         }
     }) {
-        // Keep the last screen underneath while the new image loads and slides in.
-        if (previous != null) Screenshot(image(previous), "")
-        key(selected) { Screenshot(image(selected), description) }
+        // Stable layers let CSS reverse an in-flight transition on the next click.
+        Screen.entries.forEach { screen ->
+            val position = when {
+                screen < selected -> "left"
+                screen > selected -> "right"
+                else -> "current"
+            }
+            Screenshot(image(screen), "", position)
+        }
     }
     Button(attrs = {
         id(target)
@@ -251,8 +256,10 @@ private fun DevicePreview(device: String, label: String, selected: Screen, previ
 }
 
 @Composable
-private fun Screenshot(path: String, description: String) {
-    GenericTag<Element>("picture") {
+private fun Screenshot(path: String, description: String, position: String? = null) {
+    GenericTag<Element>("picture", attrs = {
+        if (position != null) attr("data-position", position)
+    }) {
         GenericTag<Element>("source", attrs = {
             attr("media", "(prefers-color-scheme: dark)")
             attr("srcset", "$path-dark.webp")
