@@ -1,69 +1,55 @@
-# 小石榴 - 广财 GDUFE 教务系统软件
+# 小石榴 - 跨平台广财教务直连软件
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![最新版本](https://img.shields.io/github/v/release/chanwingchow/Pomegranate?label=最新版本&color=ff7059)](https://github.com/chanwingchow/Pomegranate/releases/latest)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme/banner-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="readme/banner.png" />
+  <img src="readme/banner.png" alt="小石榴 Pomegranate · 广东财经大学图书馆，亮色为广州校区日景，暗色为佛山校区夜景" width="100%" />
+</picture>
+
+> 一年好景君须记，最是橙黄橘绿时。
+
+小石榴是一款直连学校官网的 **非官方** 广财教务客户端，由 21 级某不知名学长开发维护。小石榴想让你知道，同样的数据也可以有不同的呈现方式，他们只是不愿意把网站做好罢了。
+
+如果喜欢小石榴，可以点亮仓库的星标 ⭐，这对小石榴很重要。
+
 <p align="center">
-  <img src="shared/composeResources/drawable/ic_logo.png" alt="小石榴 Logo" width="128" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/devices-fold-dark.webp" />
+    <img src="readme/devices-fold.webp" alt="iPhone Duo 模拟器实录，展开和合拢时课表在内外屏之间切换。" width="288" align="middle" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/devices-flat-dark.webp" />
+    <img src="readme/devices-flat.webp" alt="桌面端模块页实录，窗口由窄变宽再缩回，底部导航切换为侧栏，功能卡片随宽度重新排列。" width="348" align="middle" />
+  </picture>
 </p>
-
-> 小石榴是一款直连学校官网的 **非官方** 广财教务系统客户端，由广财 21 级某不知名电商学长开发维护，安全、无广告、无付费功能。
-> 如果喜欢小石榴，可以点一下仓库的星标，这是对项目最大的支持。
-
-> 小石榴想让你知道，他们只是不愿意把网站做好罢了。
-
-> 感谢 **格拉多松** 的帮助，小石榴重制版 ~~v1.2.1+~~ v1.2.2+ 目前正常运作。
-> 
-> 感谢 **cd233ljx** 的开源项目 [gdufe-campus-balance](https://github.com/cd233ljx/gdufe-campus-balance)，v1.2.2 加入了宿舍水电功能（未经测试）。
-> 
-> 感谢 **suelingquan（斋藤酱）** 的反馈和开源项目 [gdufe-transfer-assistant](https://github.com/suelingquan/gdufe-transfer-assistant)，v1.2.4 修复了第二课堂活动、宿舍水电、培养方案等的展示问题。v1.3.0 修复了第二课堂、培养方案等等一系列功能问题。Windows 在 v1.3.0 才能正常使用。
-
-<table>
-  <tr><th colspan="3">桌面端 · 亮色演示</th></tr>
-  <tr><th width="33%">模块</th><th width="33%">课表</th><th width="33%">我</th></tr>
-  <tr>
-    <td><img src="readme/desktop-modules.png" alt="桌面端模块页，亮色演示模式" width="100%" /></td>
-    <td><img src="readme/desktop-timetable.png" alt="桌面端课表页，亮色演示模式" width="100%" /></td>
-    <td><img src="readme/desktop-me.png" alt="桌面端我的页面，亮色演示模式" width="100%" /></td>
-  </tr>
-</table>
-
-<table>
-  <tr><th colspan="3">手机端 · 亮色演示</th></tr>
-  <tr><th width="33%">模块</th><th width="33%">课表</th><th width="33%">我</th></tr>
-  <tr>
-    <td><img src="readme/phone-modules.png" alt="手机端模块页，亮色演示模式" width="100%" /></td>
-    <td><img src="readme/phone-timetable.png" alt="手机端课表页，亮色演示模式" width="100%" /></td>
-    <td><img src="readme/phone-me.png" alt="手机端我的页面，亮色演示模式" width="100%" /></td>
-  </tr>
-</table>
 
 ## 数据与隐私
 
-- 软件所有代码开源。
-- 应用内的数据都存储在本地设备。
-- 应用会直接访问学校相关服务，不经自建服务器。
+登录时，小石榴直接向学校系统提交登录信息。你选择保存的账号信息和下载的教务数据都存放在自己的设备上。小石榴项目代码开源。
 
-## 支持平台
+## 如何下载
 
-### Android
+打开 [**最新版下载页**](https://github.com/chanwingchow/Pomegranate/releases/latest)，找到 **Assets（附件）**，按设备选择安装包。只看文件名的结尾即可。
 
-- `Pomegranate-x.x.x-android-arm64-v8a-release.apk` 是正式签名安装包，仅适用于 ARM 64 位 Android 设备，包括大多数手机和平板。
+| 你的设备 | 下载哪个 | 怎么安装 |
+| --- | --- | --- |
+| 安卓手机、平板、折叠屏（ARM64） | `.apk` | 在设备上打开文件，按提示安装 |
+| Windows 电脑（x64） | `.msi` | 双击文件，按提示安装 |
+| Windows 电脑（x64，免安装） | `portable.zip` | 完整解压后，双击文件夹里的 `com.chow.pomegranate.exe` |
+| Mac 电脑（M 系列芯片） | `.dmg` | 打开文件，把小石榴拖到“应用程序”文件夹 |
+| Linux 电脑（x64，支持 DEB 包） | `.deb` | 用系统的软件安装工具打开 |
+| iPhone | 即将到来 | 计划通过 TestFlight 发布，目前开发者账号**正在审核中** |
 
-### Desktop
+## 致谢
 
-- <code>Pomegranate-x.x.x-<strong>windows</strong>-x64.msi</code>：Windows 安装包。
-- <code>Pomegranate-x.x.x-<strong>windows</strong>-x64-portable.zip</code>：Windows 免安装包。
-- <code>Pomegranate-x.x.x-<strong>macos</strong>-arm64.dmg</code>：Apple Silicon Mac 安装包。
-- <code>Pomegranate-x.x.x-<strong>linux</strong>-x64.deb</code>：Linux 安装包。
+谢谢每一位给小石榴提建议、反馈问题的财宝，特别感谢以下几位：
 
-### iOS（正在准备中）
-
-小石榴 iOS 版已经准备就绪，在不久的将来将在 TestFlight 中发布，你可以在 [issues](https://github.com/chanwingchow/Pomegranate/issues) 中反馈，这将推进这一进程。
-
-<p align="center">
-  <img src="readme/ios-iphone-18-pro-max.png" alt="Device Hub 完整窗口，显示 iPhone 18 Pro Max（iOS 27.0）上的小石榴演示" width="550" />
-</p>
+- **格拉多松** 帮助小石榴重制版恢复正常运行。
+- **cd233ljx** 开源的 [gdufe-campus-balance](https://github.com/cd233ljx/gdufe-campus-balance) 为宿舍水电查询功能提供了参考。
+- **suelingquan（斋藤酱）** 的反馈和开源项目 [gdufe-transfer-assistant](https://github.com/suelingquan/gdufe-transfer-assistant)，帮助小石榴添加了很多好用的功能。
 
 ## 许可证
 
