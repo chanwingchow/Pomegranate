@@ -3,7 +3,6 @@ package com.chow.pomegranate.ui.screen.feature
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
@@ -324,7 +323,7 @@ internal fun SchoolTimetableDetail(route: StudyDetailRoute, timetable: CourseTim
         if (pane) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val inset = if (maxWidth < 360.dp) 12.dp else 16.dp
+        val inset = maxWidth.scaleBetween(320.dp, 400.dp, 12.dp, 16.dp)
         key(route) {
             val groups = remember(timetable) { timetable.courses.schoolMeetingGroups() }
             var expanded by rememberSaveable { mutableIntStateOf(-1) }
@@ -348,7 +347,7 @@ internal fun SchoolTimetableDetail(route: StudyDetailRoute, timetable: CourseTim
                         Icon(Icons.Rounded.Close, stringResource(Res.string.close_details))
                     }
                 }
-                LazyColumn(
+                AnimatedLazyColumn(
                     modifier = Modifier.weight(1f, fill = false),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

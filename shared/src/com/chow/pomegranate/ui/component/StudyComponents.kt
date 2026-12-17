@@ -342,12 +342,15 @@ fun StudyTabs(
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
             val style = MaterialTheme.typography.titleSmall
-            val tabWidth = minOf(maxWidth, 560.dp) / labels.size.coerceAtLeast(1)
-            val shouldScroll = scrollable || labels.any { label ->
-                val labelWidth = textMeasurer.measure(label, style = style, maxLines = 1).size.width
-                with(density) { labelWidth.toDp() + 32.dp > tabWidth }
+            val minTabWidth = remember(labels, style, textMeasurer, density, scrollable) {
+                if (scrollable) 0.dp else with(density) {
+                    val widest = labels.maxOfOrNull { label ->
+                        textMeasurer.measure(label, style = style, maxLines = 1).size.width
+                    } ?: 0
+                    widest.toDp() + 32.dp
+                }
             }
-            if (shouldScroll) PrimaryScrollableTabRow(
+            if (scrollable || minTabWidth * labels.size > minOf(maxWidth, 560.dp)) PrimaryScrollableTabRow(
                 selectedTabIndex = selected,
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.surface,

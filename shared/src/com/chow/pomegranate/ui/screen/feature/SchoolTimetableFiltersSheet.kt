@@ -34,6 +34,7 @@ import com.chow.pomegranate.service.academic.affairs.model.Section
 import com.chow.pomegranate.ui.component.LocalClassroomReplacements
 import com.chow.pomegranate.ui.component.PomTextField
 import com.chow.pomegranate.ui.component.StudyDetailRoute
+import com.chow.pomegranate.ui.component.sheetInset
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.week
 import com.chow.pomegranate.week_number
@@ -63,7 +64,7 @@ internal fun SchoolTimetableFiltersSheet(route: SchoolTimetableFiltersRoute) {
     var week by rememberSaveable { mutableStateOf(route.filters.week) }
     val weekdays = stringArrayResource(Res.array.days_of_week)
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
-        val inset = if (maxWidth < 360.dp) 16.dp else 24.dp
+        val inset = maxWidth.sheetInset()
         val available = (maxWidth - inset * 2) / LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column(Modifier.fillMaxWidth()) {
             Column(

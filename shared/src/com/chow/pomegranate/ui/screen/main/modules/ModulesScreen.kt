@@ -1,6 +1,7 @@
 package com.chow.pomegranate.ui.screen.main.modules
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -65,6 +67,7 @@ import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.save_failed
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
+import com.chow.pomegranate.ui.component.scaleBetween
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.cet.CetRoute
 import com.chow.pomegranate.ui.screen.career.CareerTalkRoute
@@ -96,6 +99,17 @@ import org.koin.compose.koinInject
 
 @Serializable
 data object ModulesRoute : NavKey
+
+// 卡片宽度只随窗口连续变化。增减一列时不再把剩余宽度重新平分给所有卡片。
+internal fun moduleTileWidth(windowWidth: Dp, fontScale: Float): Dp {
+    val minimum = 76.dp * fontScale.coerceAtLeast(1f)
+    val preferred = if (windowWidth < 400.dp) {
+        windowWidth.scaleBetween(346.dp, 400.dp, 76.dp, 88.dp)
+    } else {
+        windowWidth.scaleBetween(400.dp, 1040.dp, 88.dp, 96.dp)
+    }
+    return maxOf(minimum, preferred)
+}
 
 private val ModuleLabelHorizontalPadding = 4.dp
 private val CompactModuleMinHeight = 72.dp
@@ -150,6 +164,13 @@ fun ModulesScreen() {
     }
 }
 
+// 只动画位置，切换卡片分组时不让新旧内容交叉淡入淡出。
+private fun LazyGridItemScope.modulePlacement() = Modifier.animateItem(
+    fadeInSpec = null,
+    placementSpec = tween(150),
+    fadeOutSpec = null,
+)
+
 /** 按业务关系连接入口，连接组内各功能依旧独立导航。 */
 @Composable
 private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
@@ -160,10 +181,13 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     val open: (Module) -> Unit = { module -> onModuleOpened(module); backStack.add(module.route()) }
     Scaffold { innerPadding ->
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val compact = maxWidth < 600.dp
+            // 侧栏展开时预留其最终宽度，避免同一次拖动中网格先变宽、再变窄。
+            val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+            val compact = maxWidth < 600.dp || windowWidth < 600.dp + 80.dp
             val minTileWidth = 76.dp * fontScale
-            val spacing = if (compact) 6.dp else 8.dp
-            val sidePadding = if (compact) 12.dp else 16.dp
+            val tileWidth = moduleTileWidth(windowWidth, fontScale)
+            val spacing = windowWidth.scaleBetween(400.dp, 680.dp, 6.dp, 8.dp)
+            val sidePadding = windowWidth.scaleBetween(400.dp, 680.dp, 12.dp, 16.dp)
             val contentPadding = innerPadding + PaddingValues(
                 start = sidePadding,
                 top = 16.dp,
@@ -174,29 +198,28 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                 constraints.maxWidth - contentPadding.calculateStartPadding(layoutDirection).roundToPx() -
                     contentPadding.calculateEndPadding(layoutDirection).roundToPx()
             }
-            val gap = with(density) { spacing.roundToPx() }
-            val compactColumns = ((contentWidth + gap) / (with(density) { minTileWidth.roundToPx() } + gap))
-                .coerceIn(1, 4)
-            val labelWidth = (contentWidth - gap * (compactColumns - 1)) / compactColumns -
-                2 * with(density) { ModuleLabelHorizontalPadding.roundToPx() }
-            val cardHeights = if (compact && compactColumns > 1) {
+            val singleColumn = with(density) {
+                contentWidth < 2 * tileWidth.roundToPx() + spacing.roundToPx()
+            }
+            val labelWidth = with(density) { tileWidth.roundToPx() - 2 * ModuleLabelHorizontalPadding.roundToPx() }
+            val cardHeights = if (compact && !singleColumn) {
                 moduleSections.map { compactCardHeight(it.modules, labelWidth) }
             } else {
                 emptyList()
             }
             LazyVerticalGrid(
-                columns = if (compact) GridCells.Fixed(1) else GridCells.Adaptive(minTileWidth),
+                columns = if (singleColumn) GridCells.Fixed(1) else GridCells.FixedSize(tileWidth),
                 modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
                 contentPadding = contentPadding,
                 verticalArrangement = Arrangement.spacedBy(spacing),
                 horizontalArrangement = Arrangement.spacedBy(spacing),
             ) {
                 moduleSections.forEachIndexed { index, section ->
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "header-$index", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             stringResource(section.title),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(
+                            modifier = modulePlacement().padding(
                                 start = 4.dp,
                                 top = if (index == 0) 0.dp else 16.dp,
                                 bottom = 4.dp,
@@ -205,13 +228,21 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                     }
                     if (compact) {
                         val cardHeight = cardHeights.getOrElse(index) { CompactModuleMinHeight }
-                        items(section.modules.chunked(compactColumns), key = { it.first().name }) { row ->
-                            CompactModuleRow(row, compactColumns, spacing, cardHeight, open)
+                        items(section.modules, key = { it.name }, contentType = { "compact" }) { module ->
+                            ModuleItem(
+                                module,
+                                onClick = { open(module) },
+                                modifier = modulePlacement(),
+                                compact = true,
+                                wide = singleColumn,
+                                compactCardHeight = cardHeight,
+                            )
                         }
                     } else {
                         items(
                             section.groups,
-                            key = { group -> group.joinToString { it.name } },
+                            key = { group -> group.first().name },
+                            contentType = { it.size },
                             span = { group ->
                                 val span = if (group.singleOrNull() == Module.CourseSelection) 2 else group.size
                                 GridItemSpan(span.coerceAtMost(maxLineSpan))
@@ -219,9 +250,14 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                         ) { group ->
                             if (group.size == 1) {
                                 val module = group.single()
-                                ModuleItem(module, onClick = { open(module) }, wide = module == Module.CourseSelection)
+                                ModuleItem(
+                                    module,
+                                    onClick = { open(module) },
+                                    modifier = modulePlacement(),
+                                    wide = module == Module.CourseSelection,
+                                )
                             } else {
-                                ConnectedModules(group, minTileWidth, open)
+                                ConnectedModules(group, minTileWidth, open, modulePlacement())
                             }
                         }
                     }
@@ -236,40 +272,22 @@ private fun compactCardHeight(modules: List<Module>, labelWidth: Int): Dp {
     val labels = modules.map { stringResource(it.label) }
     val style = MaterialTheme.typography.labelMedium
     val textMeasurer = rememberTextMeasurer(cacheSize = 0)
-    val labelHeight = remember(labels, style, textMeasurer, labelWidth) {
+    // 窗口连续缩放时，只对超过可用宽度的标题重新计算换行高度。
+    val naturalSizes = remember(labels, style, textMeasurer) {
+        labels.map { textMeasurer.measure(it, style = style).size }
+    }
+    val labelHeight = remember(naturalSizes, labels, style, textMeasurer, labelWidth) {
         val constraints = Constraints(maxWidth = labelWidth.coerceAtLeast(1))
-        labels.maxOf { textMeasurer.measure(it, style = style, constraints = constraints).size.height }
+        labels.indices.maxOf { index ->
+            val size = naturalSizes[index]
+            if (size.width <= constraints.maxWidth) size.height
+            else textMeasurer.measure(labels[index], style = style, constraints = constraints).size.height
+        }
     }
     return with(LocalDensity.current) {
         val contentHeight = labelHeight + CompactModuleBadgeSize.roundToPx() +
             CompactModuleContentSpacing.roundToPx() + 2 * CompactModuleVerticalPadding.roundToPx()
         maxOf(CompactModuleMinHeight, contentHeight.toDp())
-    }
-}
-
-@Composable
-private fun CompactModuleRow(
-    modules: List<Module>,
-    columns: Int,
-    spacing: Dp,
-    cardHeight: Dp,
-    onOpen: (Module) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        modules.forEach { module ->
-            ModuleItem(
-                module,
-                onClick = { onOpen(module) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                compact = true,
-                wide = columns == 1,
-                compactCardHeight = cardHeight,
-            )
-        }
-        repeat(columns - modules.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -285,8 +303,13 @@ private fun moduleConnection(hasPrevious: Boolean, hasNext: Boolean): ModuleConn
 /** 使用 Material3 连接式按钮组的形状与间距 token，外侧圆角、内侧连接。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectedModules(modules: List<Module>, minTileWidth: Dp, onOpen: (Module) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun ConnectedModules(
+    modules: List<Module>,
+    minTileWidth: Dp,
+    onOpen: (Module) -> Unit,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
         val columns = ((maxWidth + spacing) / (minTileWidth + spacing)).toInt().coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,9 +402,8 @@ private fun ModuleItem(
             wide -> 56.dp
             else -> compactCardHeight
         }
-        val fillCardHeight = if (compact) Modifier.fillMaxHeight() else Modifier
         Box(
-            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).then(fillCardHeight),
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight),
             contentAlignment = Alignment.Center,
         ) {
             val horizontalPadding = when {

@@ -41,8 +41,8 @@ internal fun CourseCreditsContent(
     value: CourseSelectionUiState.Success, state: LazyGridState, bottomPadding: Dp,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+        AnimatedCardGrid(
+            minWidth = 160.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
             state = state,
             modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
             contentPadding = PaddingValues(
@@ -52,7 +52,7 @@ internal fun CourseCreditsContent(
                 bottom = 24.dp + bottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            gap = 12.dp,
         ) {
             if (value.overview.credits.progress.isEmpty()) item(
                 key = "no-credit",
@@ -82,10 +82,10 @@ internal fun CourseDropLogsContent(
     val backStack = LocalBackStack.current
     val selected = if (isStudyTwoPane()) backStack.lastOrNull().studyDetailRoute()?.id else null
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+        AnimatedCardGrid(
+            minWidth = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
             state = state,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            gap = 10.dp,
             modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

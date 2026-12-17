@@ -161,13 +161,9 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                             stringResource(Res.string.cet4_speaking) to current.exam.cet4Speaking,
                             stringResource(Res.string.cet6_speaking) to current.exam.cet6Speaking
                         )
-                        LazyVerticalGrid(
-                            GridCells.Adaptive(
-                                300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                                    1f
-                                )
-                            ),
-                            Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                        AnimatedCardGrid(
+                            minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
+                            modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                             state = gridState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
@@ -176,12 +172,12 @@ private fun CetScreen(viewModel: CetViewModel = koinViewModel()) {
                                 bottom = 16.dp + padding.calculateBottomPadding()
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            gap = 12.dp
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Text(current.exam.name, style = MaterialTheme.typography.titleMedium)
                             }
-                            itemsIndexed(items) { index, (label, exam) ->
+                            itemsIndexed(items, key = { _, pair -> pair.first }) { index, (label, exam) ->
                                 CetCard(
                                     label,
                                     exam,

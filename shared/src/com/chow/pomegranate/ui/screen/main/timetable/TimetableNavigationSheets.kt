@@ -3,7 +3,6 @@ package com.chow.pomegranate.ui.screen.main.timetable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +41,7 @@ import com.chow.pomegranate.session.LocalAccount
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.show_older_semesters
 import com.chow.pomegranate.switch_semester
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.AppSnackbarHost
 import com.chow.pomegranate.ui.component.OfflineTimetableDeleteConfirmation
 import com.chow.pomegranate.ui.component.TimetableSemesterRow
@@ -119,7 +119,7 @@ internal fun PersonalTimetableSemestersSheet(route: PersonalTimetableSemestersRo
                 Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
                 style = MaterialTheme.typography.titleLarge,
             )
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),

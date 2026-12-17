@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.chow.pomegranate.ui.component.AnimatedCardGrid
 import com.chow.pomegranate.ui.component.BackToTopButton
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -129,8 +128,8 @@ private fun ContactContent(modifier: Modifier = Modifier) {
                 Campus.Foshan -> EmergencyContact.Foshan.entries
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(320.dp * fontScale), state = grids[page],
+                AnimatedCardGrid(
+                    minWidth = 320.dp * fontScale, state = grids[page],
                     modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -139,7 +138,7 @@ private fun ContactContent(modifier: Modifier = Modifier) {
                         bottom = 16.dp + innerPadding.calculateBottomPadding()
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    gap = 12.dp,
                 ) {
                     itemsIndexed(
                         contacts,

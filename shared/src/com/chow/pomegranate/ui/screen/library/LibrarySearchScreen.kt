@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +54,8 @@ import com.chow.pomegranate.library_title
 import com.chow.pomegranate.service.library.LibraryBook
 import com.chow.pomegranate.service.library.LibraryCatalog
 import com.chow.pomegranate.service.library.LibrarySearchField
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
@@ -152,7 +152,7 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel = koinViewMode
                 }
                 return@Scaffold
             }
-            LazyColumn(
+            AnimatedLazyColumn(
                 modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
                 state = listState,
                 contentPadding = padding + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -221,11 +221,11 @@ private fun LibrarySearchIntro(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LibrarySearchFilters(selected: LibrarySearchField, onSelect: (LibrarySearchField) -> Unit) {
-    LazyRow(
+    AnimatedLazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(LibrarySearchField.entries) { field ->
+        items(LibrarySearchField.entries, key = { it.name }) { field ->
             val label = when (field) {
                 LibrarySearchField.Keyword -> Res.string.library_keyword
                 LibrarySearchField.Title -> Res.string.library_title

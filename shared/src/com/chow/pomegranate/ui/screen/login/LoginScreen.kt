@@ -3,8 +3,6 @@ package com.chow.pomegranate.ui.screen.login
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -238,13 +236,13 @@ private fun LoginScreen(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.widthIn(max = 520.dp).fillMaxSize(),
                 contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (!gatewayOnly && retry == null && !verifyingWebVpn) item(key = "loginTarget") {
-                    LazyRow(
+                    AnimatedLazyRow(
                         state = targetListState,
                         contentPadding = PaddingValues.Zero,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -272,7 +270,7 @@ private fun LoginScreen(
                         }
                     }
                 }
-                if (!gatewayOnly && !verifyingWebVpn) item { ConnectionModeCard(service, enabled = !formLocked) }
+                if (!gatewayOnly && !verifyingWebVpn) item(key = "connection") { ConnectionModeCard(service, enabled = !formLocked) }
                 if (verifyingWebVpn) {
                     item(key = "webVpnVerification") {
                         if (connectionState.stage == WebVpnStage.Verification || connectionState.stage == WebVpnStage.Captcha) {
@@ -305,22 +303,22 @@ private fun LoginScreen(
                             }
                         }
                     }
-                    return@LazyColumn
+                    return@AnimatedLazyColumn
                 }
-                if (retry != null) item {
+                if (retry != null) item(key = "retry") {
                     InlineErrorCard(
                         message = stringResource(retry.error.message),
                         detail = retry.error.detailResource?.let { stringResource(it) } ?: retry.error.detail,
                     )
                 }
-                if (needsWebVpn && !gatewayOnly) item {
+                if (needsWebVpn && !gatewayOnly) item(key = "vpnHint") {
                     Text(
                         stringResource(Res.string.sign_in_through_webvpn),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item {
+                item(key = "username") {
                     Box {
                         PomStateTextField(
                             username,
@@ -376,7 +374,7 @@ private fun LoginScreen(
                     }
                 }
                 if (target.academic || needsWebVpn) {
-                    item {
+                    item(key = "password") {
                         PomStateTextField(
                             password,
                             fieldModifier(1),
@@ -396,7 +394,7 @@ private fun LoginScreen(
                                     { passwordVisible = it })
                             })
                     }
-                    if (target.academic && !needsWebVpn) item {
+                    if (target.academic && !needsWebVpn) item(key = "captcha") {
                         PomStateTextField(
                             captcha,
                             fieldModifier(2),
@@ -444,7 +442,7 @@ private fun LoginScreen(
                         )
                     }
                 }
-                if (target.secondClassroom) item {
+                if (target.secondClassroom) item(key = "classroom") {
                     if (target == LoginTarget.Both) TextButton(
                         onClick = { expanded = !expanded },
                         enabled = !formLocked,
@@ -482,7 +480,7 @@ private fun LoginScreen(
                             })
                     }
                 }
-                if (retry == null) item {
+                if (retry == null) item(key = "options") {
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -504,7 +502,7 @@ private fun LoginScreen(
                         }
                     }
                 }
-                item {
+                item(key = "submit") {
                     Button(
                         onClick = submit,
                         enabled = !loggingIn && (!target.academic || !loadingCaptcha),

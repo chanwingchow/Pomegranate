@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +53,7 @@ import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.update.AppRelease
 import com.chow.pomegranate.service.update.RELEASES_URL
 import com.chow.pomegranate.service.update.UpdateTarget
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTopAppBar
@@ -93,7 +93,7 @@ internal fun VersionHistoryScreen(target: UpdateTarget?) {
                 )
             }
 
-            is ReleaseHistoryState.Loaded -> LazyColumn(
+            is ReleaseHistoryState.Loaded -> AnimatedLazyColumn(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -43,6 +40,8 @@ import com.chow.pomegranate.in_progress
 import com.chow.pomegranate.no_events_with_status
 import com.chow.pomegranate.load_failed_retry
 import com.chow.pomegranate.service.extracurricular.api.EVENT_PAGE_SIZE
+import com.chow.pomegranate.ui.component.AnimatedCardGrid
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.InlineLoadingIndicatorSize
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.repository.StudyCatalogRepository
@@ -96,7 +95,7 @@ internal fun MyEventsContent(
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val (state, label) = eventFilters[selected]
     Column(Modifier.fillMaxSize()) {
-        LazyRow(
+        AnimatedLazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,12 +172,8 @@ private fun MyEventsList(
         )
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(
-                    300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                        1f
-                    )
-                ),
+            AnimatedCardGrid(
+                minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                 modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                 state = gridState,
                 contentPadding = PaddingValues(
@@ -188,7 +183,7 @@ private fun MyEventsList(
                     bottom = 16.dp + bottomPadding
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                gap = 12.dp,
             ) {
                 items(records.itemCount, key = records.itemKey { it.id }) { index ->
                     val record = records[index] ?: return@items

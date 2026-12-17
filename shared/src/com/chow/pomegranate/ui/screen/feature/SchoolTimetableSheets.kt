@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -202,7 +201,7 @@ internal fun SchoolSemesterSheet(
                 Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
                 style = MaterialTheme.typography.titleLarge,
             )
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -401,7 +400,7 @@ internal fun SchoolTimetableDataSheet(viewModel: SchoolTimetableSheetsViewModel 
                     Text(stringResource(Res.string.school_import_action))
                 }
             }
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -80,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.campus_card
 import com.chow.pomegranate.campus_card_balance_electricity
@@ -126,6 +126,7 @@ import com.chow.pomegranate.ui.component.PomStateTextField
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.VisibilityIconButton
+import com.chow.pomegranate.ui.component.scaleBetween
 import com.chow.pomegranate.ui.component.withoutBottom
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.navigation.popDestination
@@ -298,9 +299,9 @@ private fun CampusCardScreen(viewModel: CampusCardViewModel = koinViewModel()) {
                 Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val gutter = if (maxWidth < 360.dp || maxHeight < 360.dp) 12.dp else 20.dp
+                val gutter = minOf(maxWidth, maxHeight).scaleBetween(320.dp, 400.dp, 12.dp, 20.dp)
                 val wide = maxWidth >= 680.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val formWidth = if (wide && state.login == CampusCardLogin.Credentials) 760.dp else 520.dp
+                val formWidth = if (state.login == CampusCardLogin.Credentials) 760.dp else 520.dp
                 Column(
                     Modifier.widthIn(max = formWidth).fillMaxWidth().verticalScroll(rememberScrollState()).padding(gutter),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -343,7 +344,7 @@ private fun CampusCardList(
     content: LazyListScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
+        AnimatedLazyColumn(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().consumeWindowInsets(padding),
             contentPadding = padding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -515,7 +516,7 @@ private fun DormPicker(
     )
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * .78f }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(
+        AnimatedLazyColumn(
             modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp)
                 .fillMaxWidth().heightIn(max = height),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -562,7 +563,7 @@ private fun DormPicker(
                 }
             }
             if (state.selected(DormLevel.Campus) == null && state.choices[DormLevel.Campus].orEmpty().isNotEmpty()) {
-                return@LazyColumn
+                return@AnimatedLazyColumn
             }
             item {
                 Text(

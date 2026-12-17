@@ -2,8 +2,10 @@ package com.chow.pomegranate.ui.screen.main
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -247,7 +249,11 @@ private fun MainContent(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (isWideNavigation) {
+            AnimatedVisibility(
+                visible = isWideNavigation,
+                enter = expandHorizontally(tween(180), expandFrom = Alignment.Start) + fadeIn(tween(150)),
+                exit = shrinkHorizontally(tween(180), shrinkTowards = Alignment.Start) + fadeOut(tween(150)),
+            ) {
                 MainNavigationRail(
                     currentRoute = backStack.last(),
                     onNavigate = onNavigate,

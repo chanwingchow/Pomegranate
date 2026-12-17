@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -46,11 +45,13 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseTimetable
 import com.chow.pomegranate.service.academic.affairs.model.TimetableCourse
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.LocalAccount
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.LocalAppCoroutineScope
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTooltipBox
 import com.chow.pomegranate.ui.component.classroomText
 import com.chow.pomegranate.ui.component.courseNameText
+import com.chow.pomegranate.ui.component.scaleBetween
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.utils.runSuspendCatching
 import kotlinx.coroutines.launch
@@ -220,8 +221,8 @@ internal fun AuditBatchContent(
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val compact = maxHeight < 400.dp * scale
             val narrow = maxWidth < 320.dp * scale
-            val inset = if (compact || narrow) 12.dp else 20.dp
-            Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = if (compact) 6.dp else 16.dp)) {
+            val inset = minOf(maxWidth / scale, maxHeight / scale - 80.dp).scaleBetween(280.dp, 360.dp, 12.dp, 20.dp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = (maxHeight / scale).scaleBetween(360.dp, 440.dp, 6.dp, 16.dp))) {
                 Text(
                     title, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
                     style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
@@ -247,7 +248,7 @@ internal fun AuditBatchContent(
                     }
                 }
                 HorizontalDivider()
-                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                AnimatedLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                     itemsIndexed(courses) { index, course ->
                         AuditBatchRow(course, index in selected, enabled = !busy, showName = route.reviewing) { checked ->
                             selection = if (checked) selection + index else selection - index

@@ -62,8 +62,8 @@ internal fun CourseSelectionTimetableContent(
         ) {
             val wide = maxWidth >= 700.dp
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            val spacing = if (wide) 4.dp else 2.dp
-            val gutter = (if (wide) 44.dp else 36.dp) * scale
+            val spacing = maxWidth.timetableSpacing(2.dp, 4.dp)
+            val gutter = maxWidth.timetableSpacing(36.dp, 44.dp) * scale
             val header = 36.dp * scale
             val rowHeight = maxOf((maxHeight - header) / timetable.rows.size, 82.dp * scale)
             val preferences = koinInject<AppPreferenceRepository>()

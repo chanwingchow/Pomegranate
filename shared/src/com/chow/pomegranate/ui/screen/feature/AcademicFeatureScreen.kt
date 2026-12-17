@@ -404,7 +404,11 @@ private fun StudyCatalogScreen(
     Scaffold(topBar = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = if (feature == AcademicFeature.CourseTimetable) {
-                val size = rememberTextMeasurer().measure(title, MaterialTheme.typography.titleLarge, maxLines = 1).size
+                val measurer = rememberTextMeasurer()
+                val style = MaterialTheme.typography.titleLarge
+                val size = remember(title, style, measurer) {
+                    measurer.measure(title, style, maxLines = 1).size
+                }
                 // 返回键、四个操作按钮及标题边距，按当前语言和字号预留空间。
                 maxWidth < 272.dp + with(LocalDensity.current) { size.width.toDp() }
             } else false
@@ -604,12 +608,8 @@ private fun StudyCatalogScreen(
                                         Res.string.no_records
                                     )
                                 )
-                                else LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(
-                                        300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                                            1f
-                                        )
-                                    ),
+                                else AnimatedCardGrid(
+                                    minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                                     modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                                     state = pageGridState,
                                     contentPadding = PaddingValues(
@@ -619,7 +619,7 @@ private fun StudyCatalogScreen(
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(if (feature == AcademicFeature.CourseTimetable) 8.dp else 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    gap = 10.dp
                                 ) {
                                     itemsIndexed(
                                         records,

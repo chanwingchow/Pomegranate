@@ -10,10 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
@@ -40,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -74,6 +72,8 @@ import com.chow.pomegranate.searching_more_semesters
 import com.chow.pomegranate.semester_load_failed
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertItem
 import com.chow.pomegranate.service.academic.affairs.model.AcademicAlertLevel
+import com.chow.pomegranate.ui.component.AnimatedCardGrid
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
@@ -85,6 +85,7 @@ import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
+import com.chow.pomegranate.ui.component.occurrenceKeys
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.login.LoginRoute
 import kotlinx.serialization.Serializable
@@ -104,6 +105,9 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
     val snackbar = LocalSnackbarHostState.current
     val page = state.page
     val filteredItems = state.filteredItems
+    val alertKeys = remember(filteredItems) {
+        filteredItems.occurrenceKeys { "${it.semester}:${it.level}:${it.description}" }
+    }
     val loading = state.loading
     val error = state.error
     var appliedRefreshes by rememberSaveable { mutableIntStateOf(state.successfulRefreshes) }
@@ -192,19 +196,15 @@ internal fun AcademicAlertScreen(viewModel: AcademicAlertViewModel = koinViewMod
                         )
                     )
 
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(
-                        300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                            1f
-                        )
-                    ),
+                else -> AnimatedCardGrid(
+                    minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                     modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize(),
                     state = gridState,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    gap = 12.dp,
                 ) {
-                    items(filteredItems) { AcademicAlertCard(it) }
+                    items(filteredItems.size, key = alertKeys::get) { AcademicAlertCard(filteredItems[it]) }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
                             Modifier.fillMaxWidth().padding(12.dp),
@@ -256,7 +256,7 @@ private fun AcademicAlertFilters(
     onRetry: () -> Unit,
 ) {
     val semesters = state.page?.items.orEmpty().map { it.semester }.distinct().sortedDescending()
-    LazyRow(
+    AnimatedLazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -316,7 +316,7 @@ private fun AcademicAlertFilters(
                 }
             }
         }
-        items(listOf(null) + AcademicAlertLevel.entries) { level ->
+        items(listOf(null) + AcademicAlertLevel.entries, key = { it?.name ?: "all" }) { level ->
             FilterChip(
                 selected = state.filter.level == level,
                 onClick = { onFilterChange(state.filter.copy(level = level)) },

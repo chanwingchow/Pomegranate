@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,12 +94,14 @@ import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.session.SessionManager
 import com.chow.pomegranate.session.SessionExpiredException
 import com.chow.pomegranate.session.LocalAccount
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.NotLoggedInContent
 import com.chow.pomegranate.ui.component.PomPullToRefreshBox
 import com.chow.pomegranate.ui.component.PomToolbarSurface
+import com.chow.pomegranate.ui.component.scaleBetween
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.refresh_failed
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
@@ -179,19 +180,15 @@ internal fun CampusCalendarScreen() {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val short = maxHeight < 480.dp
         val inlineSemester = short && maxWidth >= 380.dp * scale
-        val inset = when {
-            maxWidth < 380.dp -> 8.dp
-            maxWidth >= 600.dp -> 24.dp
-            else -> 16.dp
-        }
-        val weekWidth = (if (maxWidth < 380.dp) 44.dp else 54.dp) * scale.coerceAtMost(1.45f)
+        val inset = maxWidth.scaleBetween(340.dp, 660.dp, 8.dp, 24.dp)
+        val weekWidth = maxWidth.scaleBetween(340.dp, 440.dp, 44.dp, 54.dp) * scale.coerceAtMost(1.45f)
         val cellWidth = (minOf(maxWidth, CalendarMaxWidth) - inset * 2 - weekWidth) / 7
         // 横屏放大字体时，吸顶月份下方仍需容纳完整的日期和假期条。
-        val rowHeight = when {
-            short -> 56.dp * scale.coerceAtMost(1.35f)
-            maxWidth >= 600.dp -> 72.dp * scale
-            else -> 58.dp * scale
-        }
+        val rowHeight = maxHeight.scaleBetween(
+            480.dp, 560.dp,
+            56.dp * scale.coerceAtMost(1.35f),
+            maxWidth.scaleBetween(480.dp, 720.dp, 58.dp, 72.dp) * scale,
+        )
         val layout = CalendarLayout(
             inset = inset,
             weekWidth = weekWidth,
@@ -375,7 +372,7 @@ private fun CampusCalendarGrid(
         }
     }
     PomPullToRefreshBox(schoolRefreshing || holidays.refreshing, onRefresh) {
-        LazyColumn(
+        AnimatedLazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = layout.inset, end = layout.inset, bottom = 16.dp),

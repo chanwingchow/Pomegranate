@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -51,7 +50,7 @@ internal fun AdaptiveStudyDetailScreen(
         else -> stringResource(Res.string.grade_details)
     } else stringResource(Res.string.course_details)
     val content: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->
-        LazyColumn(
+        AnimatedLazyColumn(
             modifier,
             state = listState,
             contentPadding = padding,
@@ -59,11 +58,11 @@ internal fun AdaptiveStudyDetailScreen(
         ) {
             if (isAcademicPlan) {
                 item { AcademicPlanDetailContent(detail) }
-                return@LazyColumn
+                return@AnimatedLazyColumn
             }
             if (secondClassroomLog != null) {
                 item { SecondClassroomLogContent(studyTitleText(detail), detail.summary, secondClassroomLog) }
-                return@LazyColumn
+                return@AnimatedLazyColumn
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

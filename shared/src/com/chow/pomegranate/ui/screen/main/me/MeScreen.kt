@@ -24,11 +24,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -102,10 +101,12 @@ import com.chow.pomegranate.gender
 import com.chow.pomegranate.ic_logo
 import com.chow.pomegranate.login
 import com.chow.pomegranate.settings
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
 import com.chow.pomegranate.ui.component.ExpressiveIconBadge
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomTextField
+import com.chow.pomegranate.ui.component.scaleBetween
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.ui.screen.account.AccountNicknameRoute
 import com.chow.pomegranate.ui.screen.account.AccountRoute
@@ -197,14 +198,15 @@ private fun MeContent(
     // 头像是应用私有文件的 URI，不是远端账户资料。
     val avatar = viewModel?.avatarUri?.collectAsState()?.value
     Scaffold(modifier = modifier) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
                 top = innerPadding.calculateTopPadding(),
                 end = innerPadding.calculateEndPadding(layoutDirection)
             ), contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            val profileHeight = maxHeight.scaleBetween(360.dp, 640.dp, 144.dp, 180.dp)
+            AnimatedLazyColumn(
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()
                     .floatingToolbarVerticalNestedScroll(
                         expanded = toolbarExpanded,
@@ -234,7 +236,7 @@ private fun MeContent(
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(180.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = profileHeight)
                     )
                 }
                 item(key = "palette") {
@@ -337,7 +339,7 @@ private fun UserCard(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 52.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -47,6 +47,7 @@ import com.chow.pomegranate.service.academic.affairs.model.CourseSelectCategory
 import com.chow.pomegranate.service.academic.affairs.model.Section
 import com.chow.pomegranate.service.foundation.Campus
 import com.chow.pomegranate.ui.component.PomTextField
+import com.chow.pomegranate.ui.component.sheetInset
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.weekday
 import kotlinx.serialization.Serializable
@@ -107,7 +108,7 @@ internal fun CourseFiltersSheet(route: CourseFiltersRoute) {
     val periods = Section.entries.map { stringResource(Res.string.class_period, it) }
     val any = stringResource(Res.string.no_filter)
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = 720.dp)) {
-        val inset = if (maxWidth < 360.dp) 16.dp else 24.dp
+        val inset = maxWidth.sheetInset()
         val width = maxWidth - inset * 2
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column(Modifier.fillMaxWidth()) {

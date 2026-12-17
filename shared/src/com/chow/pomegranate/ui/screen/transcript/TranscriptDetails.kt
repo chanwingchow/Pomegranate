@@ -3,7 +3,6 @@ package com.chow.pomegranate.ui.screen.transcript
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -159,7 +158,7 @@ private fun TranscriptDetail(route: TranscriptDetailRoute) {
     val close: () -> Unit = { backStack.removeLastOrNull() }
     val content: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->
         if (route.isLevelGrade) {
-            LazyColumn(modifier, contentPadding = padding) {
+            AnimatedLazyColumn(modifier, contentPadding = padding) {
                 item { LevelGradeOverview(route) }
             }
         } else {
@@ -211,7 +210,7 @@ private fun CourseGradeDetails(
     val breakdown = sections.firstOrNull { it.title == GradeBreakdownTitle }
     val courseInfo = sections.filter { it.title != GradeBreakdownTitle }
     val hasHistory = route.history.isNotEmpty()
-    LazyColumn(
+    AnimatedLazyColumn(
         modifier,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),

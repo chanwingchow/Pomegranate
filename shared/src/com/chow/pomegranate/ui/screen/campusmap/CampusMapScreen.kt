@@ -3,8 +3,6 @@ package com.chow.pomegranate.ui.screen.campusmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +52,8 @@ import com.chow.pomegranate.retry
 import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
@@ -406,7 +406,7 @@ private fun CampusMapFilters(group: PlaceGroup, wrap: Boolean, onSelect: (PlaceG
             PlaceGroup.entries.forEach { chip(it) }
         }
     } else {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AnimatedLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(PlaceGroup.entries, key = PlaceGroup::name) { chip(it) }
         }
     }
@@ -427,7 +427,7 @@ private fun CampusMapResults(matches: List<CampusPlaceMatch>, onChoose: (CampusP
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
-            LazyColumn {
+            AnimatedLazyColumn {
                 items(matches, key = { "${it.campus}-${it.place.id}" }) { match ->
                     CampusPlaceRow(match.place, campus = match.campus) { onChoose(match) }
                 }

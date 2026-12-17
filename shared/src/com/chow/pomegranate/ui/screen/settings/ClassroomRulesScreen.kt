@@ -3,11 +3,8 @@ package com.chow.pomegranate.ui.screen.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
@@ -273,7 +270,7 @@ internal fun ClassroomRulesScreen(viewModel: ClassroomRulesViewModel = koinViewM
                 end = padding.calculateEndPadding(layoutDirection),
             ).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), state = list,
                 contentPadding = PaddingValues(
                     start = 20.dp, end = 20.dp,
@@ -533,16 +530,12 @@ internal fun ClassroomBuiltinRulesSheet(
                     enabled = !busy
                 )
             }
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Adaptive(
-                    148.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                        1f
-                    )
-                ),
+            AnimatedStaggeredCardGrid(
+                minWidth = 148.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalItemSpacing = 12.dp,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                gap = 12.dp
             ) {
                 builtins.groupBy { it.campus.orEmpty() }.forEach { (campus, group) ->
                     if (campus.isNotBlank()) item(key = campus, span = StaggeredGridItemSpan.FullLine) {

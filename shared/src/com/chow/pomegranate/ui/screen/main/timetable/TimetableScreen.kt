@@ -6,8 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -374,11 +372,9 @@ private fun TimetableContent(
                 }
 
                 is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
-                    val wide = maxWidth >= 700.dp
-                    val sidePadding = if (wide) 16.dp else 8.dp
-                    val bottom = padding.calculateBottomPadding() + if (wide) 16.dp else with(
-                        FloatingToolbarDefaults
-                    ) { ContainerSize + ScreenOffset }
+                    val sidePadding = maxWidth.timetableSpacing(8.dp, 16.dp)
+                    val toolbarSpace = with(FloatingToolbarDefaults) { ContainerSize + ScreenOffset }
+                    val bottom = padding.calculateBottomPadding() + maxWidth.timetableSpacing(toolbarSpace, 16.dp)
                     if (useDayView) Column(Modifier.fillMaxSize()) {
                         TimetableDayDates(
                             dayPager.currentPage,
@@ -490,7 +486,7 @@ private fun TimetableHeader(
     val height = with(density) { window.height.toDp() }
     val compact = density.fontScale <= 1.3f || height < 480.dp && width >= 600.dp
     val narrow = width < 360.dp
-    val compactActionSize = if (narrow) 32.dp else 36.dp
+    val compactActionSize = width.scaleBetween(340.dp, 400.dp, 32.dp, 36.dp)
     val generated = timetable?.courses?.firstOrNull()?.isFromSelection == true
     val semesterLabel = if (generated) {
         "${timetable.semester} · ${stringResource(Res.string.selection_generated)}"
@@ -573,7 +569,7 @@ private fun TimetableHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 2.dp)
                 ) {
-                    val arrowSize = if (narrow) 32.dp else 36.dp
+                    val arrowSize = compactActionSize
                     IconButton(
                         onClick = onPrevious,
                         enabled = canGoPrevious,
@@ -807,7 +803,7 @@ private fun TimetableDayDates(
             )
             val list = rememberLazyListState(initialFirstVisibleItemIndex = firstVisible)
             LaunchedEffect(firstVisible) { list.animateScrollToItem(firstVisible) }
-            LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            AnimatedLazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(
                     TIMETABLE_MAX_WEEK * 7,
                     key = { timetableDateForDay(it, currentWeek, today).toString() }) { index ->
@@ -959,10 +955,10 @@ internal fun TimetableWeekPage(
     val owner = timetable.ownerKey()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 700.dp
-        val periodGutter = (if (wide) 44.dp else 36.dp) * fontScale
-        val columnSpacing = if (wide) 4.dp else 2.dp
+        val periodGutter = maxWidth.timetableSpacing(36.dp, 44.dp) * fontScale
+        val columnSpacing = maxWidth.timetableSpacing(2.dp, 4.dp)
         val pageHeight = maxHeight
-        Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 16.dp else 4.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = maxWidth.timetableSpacing(4.dp, 16.dp))) {
             WeekdayHeader(
                 week, currentWeek, today, periodGutter, columnSpacing, onPickDate,
                 shortWindow = pageHeight < 480.dp && fontScale <= 1.3f, onSelect = onSelect,
@@ -1146,7 +1142,7 @@ private fun TimetableDay(
     if (courses.isEmpty()) {
         EmptyContent(message = stringResource(Res.string.no_courses_today)); return
     }
-    LazyColumn(
+    AnimatedLazyColumn(
         Modifier.fillMaxSize().floatingToolbarVerticalNestedScroll(
             toolbarExpanded,
             onExpand = { onToolbarExpandedChange(true) },

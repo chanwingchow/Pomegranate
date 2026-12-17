@@ -3,9 +3,7 @@ package com.chow.pomegranate.ui.screen.account
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
@@ -111,18 +109,19 @@ private fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
             contentAlignment = Alignment.TopCenter,
         ) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            val gutter = if (maxWidth < 360.dp) 12.dp else 20.dp
+            val gutter = maxWidth.scaleBetween(320.dp, 400.dp, 12.dp, 20.dp)
             val width = maxWidth.coerceAtMost(1080.dp) - gutter * 2
             val otherCount = ordered.count { it.userId != currentId }
             val columns = ((width + 12.dp) / (320.dp * fontScale + 12.dp)).toInt()
                 .coerceIn(1, otherCount.coerceIn(1, 3))
             val compact = width < 340.dp * fontScale
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(columns),
+            AnimatedStaggeredCardGrid(
+                minWidth = 320.dp * fontScale,
+                maxColumns = otherCount.coerceIn(1, 3),
                 modifier = Modifier.widthIn(max = if (columns == 1) 640.dp else 1080.dp).fillMaxSize(),
                 state = listState,
                 contentPadding = PaddingValues(start = gutter, end = gutter, top = 16.dp, bottom = 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                gap = 12.dp,
                 verticalItemSpacing = if (columns > 1) 12.dp else 3.dp,
             ) {
                 item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
@@ -172,7 +171,6 @@ private fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
                         switching = switchingId == account.userId,
                         operating = operating,
                         nickname = nickname,
-                        modifier = Modifier.animateItem(),
                         onSwitch = { viewModel.switchAccount(account.userId) },
                         onEditNickname = {
                             backStack.add(AccountNicknameRoute(account.userId, account.isDemo, nickname.orEmpty()))

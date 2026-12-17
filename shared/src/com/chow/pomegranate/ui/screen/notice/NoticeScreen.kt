@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.material.icons.Icons
@@ -279,11 +278,11 @@ private fun NoticeTopBar(
             )
         },
         footer = {
-            LazyRow(
+            AnimatedLazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                items(NoticeFilter.entries) { option ->
+                items(NoticeFilter.entries, key = { it.name }) { option ->
                     val label = when (option) {
                         NoticeFilter.All -> stringResource(Res.string.notice_filter_all)
                         NoticeFilter.Today -> stringResource(Res.string.notice_filter_today)
@@ -337,12 +336,8 @@ private fun NoticeList(
     onOpenInBrowser: (String) -> Unit,
     onOpenNotice: (BasicNotice) -> Unit,
 ) {
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(
-            300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                1f
-            )
-        ),
+    AnimatedStaggeredCardGrid(
+        minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
         modifier = skyModifier.fillMaxSize(), state = gridState,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -350,7 +345,7 @@ private fun NoticeList(
             end = 16.dp,
             bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
-        verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalItemSpacing = 10.dp, gap = 10.dp,
     ) {
         items(notices, key = BasicNotice::urlString) { notice ->
             NoticeCard(notice, { onOpenInBrowser(notice.urlString) }, { onOpenNotice(notice) })

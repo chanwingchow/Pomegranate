@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +38,7 @@ import com.chow.pomegranate.repository.lessonKey
 import com.chow.pomegranate.repository.timetableOwnerKey
 import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.academic.affairs.model.ExamSchedule
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.LocalCourseNameReplacements
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.PomTextField
@@ -169,7 +169,7 @@ internal fun ExamEditSheet(
                 else Text(stringResource(Res.string.save))
             }
         }
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.weight(1f, fill = false), state = list,
             contentPadding = PaddingValues(bottom = 16.dp + examBottomInset()),
         ) {

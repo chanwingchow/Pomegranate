@@ -14,10 +14,9 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.chow.pomegranate.ui.component.AnimatedCardGrid
 import com.chow.pomegranate.ui.component.BackToTopButton
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -137,12 +136,12 @@ private fun WebsitesContent(modifier: Modifier = Modifier) {
         floatingActionButton = { BackToTopButton(gridState) },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(320.dp * fontScale), state = gridState,
+            AnimatedCardGrid(
+                minWidth = 320.dp * fontScale, state = gridState,
                 modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                gap = 12.dp,
             ) {
                 groups.forEach { (title, websites) ->
                     item(span = { GridItemSpan(maxLineSpan) }) {

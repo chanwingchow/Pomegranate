@@ -263,6 +263,9 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                         remember(levelItems, filters.levelKeyword) {
                             levelItems.filterLevelGradesByKeyword(filters.levelKeyword)
                         }
+                    val gradeKeys = remember(levelGrades) {
+                        levelGrades.occurrenceKeys { "${it.name}:${it.date}" }
+                    }
                     HorizontalPager(
                         pager,
                         Modifier.fillMaxSize().padding(padding.withoutBottom()),
@@ -298,13 +301,9 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                         Res.string.no_matching_exam_results
                                     )
                                 )
-                                else LazyVerticalGrid(
-                                    GridCells.Adaptive(
-                                        300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                                            1f
-                                        )
-                                    ),
-                                    Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                                else AnimatedCardGrid(
+                                    minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
+                                    modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                                     state = if (page == 0) courseGrid else levelGrid,
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
@@ -313,7 +312,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                         bottom = 16.dp + padding.calculateBottomPadding()
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    gap = 12.dp
                                 ) {
                                     if (page == 0) items(groups, key = { it.id }) { group ->
                                         CourseGradesCard(
@@ -325,7 +324,7 @@ private fun TranscriptScreen(viewModel: TranscriptViewModel = koinViewModel()) {
                                         }
                                     } else itemsIndexed(
                                         levelGrades,
-                                        key = { index, g -> "${g.name}:${g.date}:$index" },
+                                        key = { index, _ -> gradeKeys[index] },
                                     ) { index, grade ->
                                         val detailRoute = grade.detailRoute(index)
                                         LevelGradeCard(

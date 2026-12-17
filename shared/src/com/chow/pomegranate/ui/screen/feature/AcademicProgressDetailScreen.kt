@@ -2,7 +2,6 @@ package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -114,7 +113,7 @@ internal fun AcademicProgressDetailScreen(route: StudyDetailRoute) {
                 end = padding.calculateEndPadding(layoutDirection),
             ).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            AnimatedLazyColumn(
                 Modifier.widthIn(max = 800.dp).fillMaxSize(), state = listState,
                 contentPadding = PaddingValues(
                     start = 16.dp, top = 16.dp, end = 16.dp,

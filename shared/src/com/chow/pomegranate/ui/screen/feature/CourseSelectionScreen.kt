@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -662,8 +661,8 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                             else -> stringResource(Res.string.no_matching_courses)
                                         }
                                     )
-                                    else LazyVerticalStaggeredGrid(
-                                        StaggeredGridCells.Adaptive(332.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                                    else AnimatedStaggeredCardGrid(
+                                        minWidth = 332.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                                         modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                                         state = gridState,
                                         contentPadding = PaddingValues(
@@ -673,7 +672,7 @@ internal fun CourseSelectionScreen(viewModel: CourseSelectionViewModel = koinVie
                                             bottom = 16.dp + padding.calculateBottomPadding()
                                         ),
                                         verticalItemSpacing = 8.dp,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        gap = 10.dp
                                     ) {
                                         if (tab == CourseSelectionTab.Favorites) item(span = StaggeredGridItemSpan.FullLine) { FavoriteScopeHeader(workspace) }
                                         itemsIndexed(
@@ -798,7 +797,7 @@ private fun CourseTabStrip(
             else if (end > 0) state.scrollBy(end.toFloat())
         }
     }
-    LazyRow(
+    AnimatedLazyRow(
         modifier = modifier.fillMaxWidth().selectableGroup(),
         state = state,
         contentPadding = PaddingValues(horizontal = 16.dp),

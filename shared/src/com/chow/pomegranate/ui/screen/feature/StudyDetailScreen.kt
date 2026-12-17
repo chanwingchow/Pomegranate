@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,7 +65,7 @@ internal fun StudyDetailScreen(
                     message = stringResource(Res.string.no_details_available)
                 )
 
-                else -> LazyColumn(
+                else -> AnimatedLazyColumn(
                     Modifier.widthIn(max = 800.dp).fillMaxSize(),
                     state = listState,
                     contentPadding = padding + PaddingValues(16.dp),

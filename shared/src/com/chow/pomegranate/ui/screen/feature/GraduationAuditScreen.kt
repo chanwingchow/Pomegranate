@@ -1,8 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -18,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.chow.pomegranate.Res
+import com.chow.pomegranate.ui.component.AnimatedStaggeredCardGrid
 import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.completion_credit_ratio
 import com.chow.pomegranate.degree_gpa
@@ -37,6 +36,7 @@ import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.component.StudyTabs
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
+import com.chow.pomegranate.ui.component.occurrenceKeys
 import com.chow.pomegranate.ui.navigation.LocalBackStack
 import com.chow.pomegranate.view_audit_report
 import com.conamobile.pdfkmp.viewer.PdfSource
@@ -118,14 +118,17 @@ private fun GraduationAuditPage(
             ))
         } else {
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Adaptive(340.dp * scale),
+            val keys = remember(audit.items) {
+                audit.items.occurrenceKeys { "${it.year}:${it.batchName}:${it.category}:${it.enrollmentMethod}" }
+            }
+            AnimatedStaggeredCardGrid(
+                minWidth = 340.dp * scale,
                 modifier = Modifier.widthIn(max = if (audit.items.size == 1) 680.dp else 1100.dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ToolbarContentSpacing, bottom = 16.dp),
                 verticalItemSpacing = 12.dp,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                gap = 12.dp,
             ) {
-                items(audit.items) { item ->
+                itemsIndexed(audit.items, key = { index, _ -> keys[index] }) { _, item ->
                     val route = owner?.takeIf { item.reportUrlString.isNotBlank() }
                         ?.let { GraduationReportRoute(item.reportUrlString, it) }
                     GraduationAuditCard(item, route?.let { report -> { backStack.add(report) } })

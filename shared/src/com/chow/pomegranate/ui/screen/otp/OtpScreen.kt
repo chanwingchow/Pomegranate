@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -130,6 +128,7 @@ import com.chow.pomegranate.tool.clipboard.writePlainText
 import com.chow.pomegranate.tool.otp.TotpGenerator
 import com.chow.pomegranate.tool.otp.parseOtpAuthUri
 import com.chow.pomegranate.tool.qr.QrScannerScreen
+import com.chow.pomegranate.ui.component.AnimatedCardGrid
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.LocalAppCoroutineScope
@@ -535,13 +534,13 @@ private fun OtpAccountGrid(
         )
         return
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(300.dp * fontScale),
+    AnimatedCardGrid(
+        minWidth = 300.dp * fontScale,
         state = gridState,
         modifier = modifier,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        gap = 12.dp,
     ) {
         items(accounts, key = { it.id }) { account ->
             OtpCard(
@@ -550,7 +549,6 @@ private fun OtpAccountGrid(
                 isSelecting = isSelecting,
                 isSelected = account.id in selectedIds,
                 onToggleSelection = { onToggleSelection(account) },
-                modifier = Modifier.animateItem(),
                 onEdit = { onEdit(account) },
                 onDelete = { onDelete(account) },
                 onCopy = onCopy,

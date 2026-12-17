@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -259,7 +258,7 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -306,13 +305,13 @@ internal fun CourseBasketSheet(route: CourseBasketRoute) {
                 }
             }
             work.report?.let { report ->
-                item {
+                item(key = "report") {
                     Text(
                         stringResource(report.summary, report.successCount, report.failureCount),
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
-                items(report.results) { result ->
+                items(report.results, key = { "result:${it.item.id}" }) { result ->
                     val status = if (result.success) "✓" else stringResource(Res.string.unsuccessful)
                     val message = result.message ?: stringResource(result.fallback)
                     Text(

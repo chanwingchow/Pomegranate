@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -108,7 +107,7 @@ fun ErrorContent(
     contentPadding: PaddingValues = PaddingValues.Zero,
     actions: (@Composable () -> Unit)? = null,
 ) {
-    LazyColumn(
+    AnimatedLazyColumn(
         modifier = modifier.fillMaxSize().padding(16.dp),
         contentPadding = contentPadding + PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(
@@ -159,7 +158,7 @@ fun EmptyContent(
     contentPadding: PaddingValues = PaddingValues.Zero,
     message: String? = null,
 ) {
-    LazyColumn(
+    AnimatedLazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterVertically),

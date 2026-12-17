@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -70,11 +69,11 @@ internal fun CourseSelectionDetail(route: AdaptiveStudyDetailRoute) {
         if (pane) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val inset = if (maxWidth < 360.dp) 16.dp else 24.dp
+        val inset = maxWidth.sheetInset()
         val pinAction = maxHeight >= 420.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column(Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
             if (courses.size > 1) {
-                LazyRow(
+                AnimatedLazyRow(
                     contentPadding = PaddingValues(horizontal = inset),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

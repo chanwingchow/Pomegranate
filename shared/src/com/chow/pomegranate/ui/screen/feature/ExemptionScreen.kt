@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,10 +55,13 @@ import com.chow.pomegranate.repository.LocalAcademicLoad
 import com.chow.pomegranate.service.academic.affairs.model.ExemptionItem
 import com.chow.pomegranate.service.foundation.Semester
 import com.chow.pomegranate.ui.component.AcademicRefreshFeedback
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.CachedAcademicTimestamp
 import com.chow.pomegranate.ui.component.EmptyContent
 import com.chow.pomegranate.ui.component.StudySearch
 import com.chow.pomegranate.ui.component.ToolbarContentSpacing
+import com.chow.pomegranate.ui.component.occurrenceKeys
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -96,7 +97,7 @@ internal fun ExemptionScreen(viewModel: ExemptionViewModel = koinViewModel()) {
                     stringResource(Res.string.exemption_search),
                     Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
                 )
-                LazyRow(
+                AnimatedLazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -106,7 +107,7 @@ internal fun ExemptionScreen(viewModel: ExemptionViewModel = koinViewModel()) {
                             selectedSemester = it.toString()
                         }
                     }
-                    items(listOf(null) + options) { status ->
+                    items(listOf(null) + options, key = { "status:$it" }) { status ->
                         FilterChip(
                             selected = selectedStatus == status,
                             onClick = {
@@ -146,7 +147,10 @@ internal fun ExemptionScreen(viewModel: ExemptionViewModel = koinViewModel()) {
                 } else if (results.isEmpty()) {
                     EmptyContent(message = stringResource(Res.string.no_matching_records))
                 } else {
-                    LazyColumn(
+                    val keys = remember(results) {
+                        results.occurrenceKeys { "${it.courseId}:${it.teacher}:${it.appliedDate}" }
+                    }
+                    AnimatedLazyColumn(
                         Modifier.widthIn(max = 760.dp).fillMaxSize(),
                         state = listState,
                         contentPadding = PaddingValues(
@@ -155,8 +159,8 @@ internal fun ExemptionScreen(viewModel: ExemptionViewModel = koinViewModel()) {
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(results) { item ->
-                            key(item) { ExemptionCard(item) }
+                        items(results.size, key = keys::get) { index ->
+                            ExemptionCard(results[index])
                         }
                     }
                 }

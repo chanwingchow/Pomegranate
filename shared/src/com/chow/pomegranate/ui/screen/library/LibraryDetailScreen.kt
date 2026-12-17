@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -66,6 +65,7 @@ import com.chow.pomegranate.service.library.LibraryBookDetails
 import com.chow.pomegranate.service.library.LibraryCatalog
 import com.chow.pomegranate.service.library.LibraryHolding
 import com.chow.pomegranate.tool.clipboard.writePlainText
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.AppSnackbarHost
 import com.chow.pomegranate.ui.component.PomTopAppBar
 import com.chow.pomegranate.ui.component.isStudyTwoPane
@@ -169,7 +169,7 @@ private fun LibraryDetailContent(
     val metadataError = state.details?.exceptionOrNull()
     val holdings = state.holdings?.getOrNull()
     val holdingsError = state.holdings?.exceptionOrNull()
-    LazyColumn(
+    AnimatedLazyColumn(
         modifier = modifier,
         state = listState,
         contentPadding = contentPadding,

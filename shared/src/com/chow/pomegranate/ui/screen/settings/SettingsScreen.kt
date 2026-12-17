@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -115,6 +114,7 @@ import com.chow.pomegranate.set_current_week
 import com.chow.pomegranate.save_failed
 import com.chow.pomegranate.settings
 import com.chow.pomegranate.theme_mode
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.LocalSnackbarHostState
 import com.chow.pomegranate.ui.component.PomSettingRow
@@ -294,12 +294,12 @@ private fun SettingsContent(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
+        AnimatedLazyColumn(
             modifier = Modifier.sky(sky = sky),
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item {
+            item(key = "app") {
                 // 应用信息卡片
                 AppCard(
                     onOpenProject = { uriHandler.openUri(PROJECT_URL) },
@@ -308,7 +308,7 @@ private fun SettingsContent(
                 )
             }
 
-            item {
+            item(key = "theme") {
                 // 主题模式
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -321,9 +321,9 @@ private fun SettingsContent(
                 }
             }
 
-            item { LanguageSetting(viewModel != null) }
+            item(key = "language") { LanguageSetting(viewModel != null) }
 
-            item {
+            item(key = "week") {
                 // 周次设置
                 PomSettingRow(
                     stringResource(Res.string.week), Icons.Rounded.CalendarMonth, 2,
@@ -338,7 +338,7 @@ private fun SettingsContent(
                     onClick = { backStack.add(weekSetting) })
             }
 
-            item {
+            item(key = "connection") {
                 PomSettingRow(
                     stringResource(Res.string.connection_method), Icons.Rounded.Language, 3,
                     trailing = {
@@ -350,13 +350,13 @@ private fun SettingsContent(
                     onClick = { backStack.add(ConnectionSettingsRoute) })
             }
 
-            item {
+            item(key = "replacements") {
                 PomSettingRow(
                     stringResource(Res.string.name_replacements), Icons.Rounded.Domain, 4,
                     onClick = { backStack.add(ClassroomRulesRoute) })
             }
 
-            if (onStartupPromptsChange != null) item {
+            if (onStartupPromptsChange != null) item(key = "startup") {
                 PomSettingRow(
                     stringResource(Res.string.update_startup_prompt),
                     Icons.Outlined.Notifications,
@@ -371,7 +371,7 @@ private fun SettingsContent(
                 startupPromptsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
 
-            item {
+            item(key = "history") {
                 PomSettingRow(
                     stringResource(Res.string.version_history),
                     Icons.Outlined.History,
@@ -379,7 +379,7 @@ private fun SettingsContent(
                     onClick = { backStack.add(VersionHistoryRoute) })
             }
 
-            item {
+            item(key = "demo") {
                 PomSettingRow(
                     demoModeLabel, Icons.Rounded.Science, 1,
                     modifier = Modifier.semantics {
@@ -531,19 +531,12 @@ private fun AppCard(
                 )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val nameWidth = with(density) {
-                    textMeasurer.measure(
-                        appName,
-                        style = nameStyle
-                    ).size.width.toDp()
-                } + 32.dp
-                val badgeWidth = with(density) {
-                    textMeasurer.measure(
-                        updateLabel,
-                        style = labelStyle
-                    ).size.width.toDp()
-                } + 16.dp
-                if (onUpdate != null && nameWidth + badgeWidth > maxWidth) {
+                val requiredWidth = remember(appName, nameStyle, updateLabel, labelStyle, textMeasurer, density) {
+                    val nameWidth = textMeasurer.measure(appName, style = nameStyle).size.width
+                    val badgeWidth = textMeasurer.measure(updateLabel, style = labelStyle).size.width
+                    with(density) { (nameWidth + badgeWidth).toDp() } + 32.dp + 16.dp
+                }
+                if (onUpdate != null && requiredWidth > maxWidth) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -620,14 +613,11 @@ private fun ThemeModeSetting(
         BoxWithConstraints {
             val arrangement = ButtonGroupDefaults.HorizontalArrangement
             val buttonWidth = (maxWidth - arrangement.spacing * (options.size - 1)) / options.size
-            val labelWidth = with(density) {
-                options.maxOf { (_, label) ->
-                    textMeasurer.measure(
-                        label,
-                        style = style,
-                        maxLines = 1
-                    ).size.width
-                }.toDp()
+            val labelWidth = remember(options, style, textMeasurer, density) {
+                val widest = options.maxOf { (_, label) ->
+                    textMeasurer.measure(label, style = style, maxLines = 1).size.width
+                }
+                with(density) { widest.toDp() }
             }
             val standardPadding = ButtonDefaults.ButtonWithIconContentPadding
             val standardWidth = labelWidth + ButtonDefaults.IconSize + ButtonDefaults.IconSpacing +

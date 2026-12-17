@@ -3,7 +3,6 @@ package com.chow.pomegranate.ui.screen.exam
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +30,7 @@ import com.chow.pomegranate.repository.SchoolTimetableRepository
 import com.chow.pomegranate.repository.coveredBy
 import com.chow.pomegranate.service.academic.affairs.model.CourseExam
 import com.chow.pomegranate.service.foundation.Semester
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.PomLoadingIndicator
 import com.chow.pomegranate.ui.component.StudySearch
 import com.chow.pomegranate.ui.component.courseNameText
@@ -145,7 +145,7 @@ internal fun ExamDataSheet(
         val entries = remember(saved, available, current, local.term) {
             examSemesterEntries(current, local.term, available, saved.orEmpty())
         }
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.weight(1f, fill = false),
             contentPadding = examListPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -245,7 +245,7 @@ internal fun ExamManualList(local: ExamViewModel.ImportState, push: (ExamOverlay
                 Icon(Icons.Rounded.Add, stringResource(Res.string.exam_add))
             }
         }
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.weight(1f, fill = false), contentPadding = examListPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -373,7 +373,7 @@ internal fun ExamChoiceSheet(
         if (failed) Text(
             stringResource(Res.string.exam_import_failed), Modifier.padding(bottom = 12.dp), color = colors.error,
         )
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.weight(1f, fill = false), state = list,
             contentPadding = examListPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -468,7 +468,7 @@ internal fun ExamClassesSheet(local: ExamViewModel.ImportState, route: ExamClass
                 )
             }
         }
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.fillMaxWidth().weight(1f, fill = false),
             contentPadding = examListPadding(),
         ) {

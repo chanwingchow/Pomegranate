@@ -1,7 +1,6 @@
 package com.chow.pomegranate.ui.screen.campusmap
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +25,7 @@ import com.chow.pomegranate.campus_map_open_vicinity
 import com.chow.pomegranate.campus_map_room
 import com.chow.pomegranate.retry
 import com.chow.pomegranate.service.foundation.Campus
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
 import com.chow.pomegranate.ui.component.ErrorContent
 import com.chow.pomegranate.ui.component.LoadingContent
 import com.chow.pomegranate.ui.navigation.LocalBackStack
@@ -99,7 +99,7 @@ private fun CampusMapDirectory(map: CampusMap, route: CampusMapPanelRoute) {
             modifier = Modifier.padding(horizontal = 24.dp),
             style = MaterialTheme.typography.titleLarge,
         )
-        LazyColumn(
+        AnimatedLazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

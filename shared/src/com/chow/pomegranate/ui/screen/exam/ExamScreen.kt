@@ -14,8 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -291,7 +289,7 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                             Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
                         )
                     }
-                    if (current != null) LazyRow(
+                    if (current != null) AnimatedLazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -366,6 +364,9 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                 (exam.manualId != null && aliases[exam.courseName]?.contains(query.trim(), true) == true)
                         }
                     }
+                    val examKeys = remember(exams) {
+                        exams.occurrenceKeys { it.manualId ?: "${it.courseId}:${it.courseName}:${it.startTime}:${it.classroom}" }
+                    }
                     val next = if (current.browsingTable) -1 else exams.indexOfFirst { it.endTime > now }
                     Box(
                         Modifier.fillMaxSize().padding(
@@ -382,13 +383,9 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                 ); else -> stringResource(Res.string.no_exam_schedule)
                             }
                         )
-                        else LazyVerticalGrid(
-                            GridCells.Adaptive(
-                                300.dp * LocalDensity.current.fontScale.coerceAtLeast(
-                                    1f
-                                )
-                            ),
-                            Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                        else AnimatedCardGrid(
+                            minWidth = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
+                            modifier = Modifier.widthIn(max = 1100.dp).fillMaxSize(),
                             state = gridState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
@@ -397,11 +394,12 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                 bottom = 16.dp + padding.calculateBottomPadding()
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            gap = 12.dp
                         ) {
                             // Keep the visible position when a later batch inserts earlier exams above it.
                             itemsIndexed(
                                 exams,
+                                key = { index, _ -> examKeys[index] },
                                 span = { index, _ -> GridItemSpan(if (index == next) maxLineSpan else 1) },
                             ) { index, exam ->
                                 ExamCard(
@@ -409,7 +407,6 @@ private fun ExamScreen(viewModel: ExamViewModel = koinViewModel()) {
                                     alias = if (exam.manualId != null) aliases[exam.courseName] else null,
                                     featured = index == next,
                                     isSelected = exam == selectedExam,
-                                    modifier = Modifier.animateItem(),
                                 ) {
                                     if (current.browsingTable) {
                                         val option = active?.options?.firstOrNull { it.exam == exam }
@@ -442,7 +439,7 @@ private fun ExamCard(
     alias: String?,
     featured: Boolean,
     isSelected: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -680,7 +677,7 @@ private fun ExamDetail(exam: CourseExam, option: ExamOption?, edit: ExamEditRout
         ) else Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
+        AnimatedLazyColumn(
             Modifier.widthIn(max = 640.dp).fillMaxWidth(),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = if (pane) 24.dp else 0.dp, bottom = 28.dp + examBottomInset()),
         ) {

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -61,6 +59,8 @@ import com.chow.pomegranate.service.career.CareerTalk
 import com.chow.pomegranate.service.career.CareerTalkCampus
 import com.chow.pomegranate.service.career.CareerTalkSchedule
 import com.chow.pomegranate.service.career.CareerTalkStatus
+import com.chow.pomegranate.ui.component.AnimatedLazyColumn
+import com.chow.pomegranate.ui.component.AnimatedLazyRow
 import com.chow.pomegranate.ui.component.BackIconButton
 import com.chow.pomegranate.ui.component.BackToTopButton
 import com.chow.pomegranate.ui.component.ExpressiveActionCard
@@ -178,7 +178,7 @@ private fun CareerTalkList(viewModel: CareerTalkViewModel, compactHeight: Boolea
             contentPadding = innerPadding,
             enabled = !state.isLoading,
         ) {
-            LazyColumn(
+            AnimatedLazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(16.dp),
@@ -239,11 +239,11 @@ private fun CareerTalkFilters(
         showDivider = showDivider,
         onSelect = { onCampusSelected(CareerTalkCampus.entries[it]) },
     )
-    LazyRow(
+    AnimatedLazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(CareerTalkStatus.entries) { status ->
+        items(CareerTalkStatus.entries, key = { it.name }) { status ->
             val label = when (status) {
                 CareerTalkStatus.All -> Res.string.notice_filter_all
                 CareerTalkStatus.Upcoming -> Res.string.event_not_started
