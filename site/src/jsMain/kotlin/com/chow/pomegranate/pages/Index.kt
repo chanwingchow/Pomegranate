@@ -25,6 +25,7 @@ import org.w3c.dom.events.Event
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.json
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 @Page
@@ -45,8 +46,11 @@ fun HomePage() {
         Preview()
     }
     AnimateLayoutChange()
+    GlassLenses()
     DisposableEffect(Unit) {
-        val lights = listOf(".switcher", ".source-link", ".versions-panel").mapNotNull {
+        val lights = listOf(
+            ".switcher", ".source-link", ".versions-panel", ".download-primary", ".download-options",
+        ).mapNotNull {
             (document.querySelector(it) as? HTMLElement)?.trackLight()
         }
         onDispose { lights.forEach { it() } }
@@ -61,8 +65,11 @@ private fun HTMLElement.trackLight(): () -> Unit {
         when (event.type) {
             "pointerdown", "pointermove" -> {
                 val bounds = getBoundingClientRect()
-                style.setProperty("--light-x", "${input.clientX - bounds.left}px")
-                style.setProperty("--light-y", "${input.clientY - bounds.top}px")
+                val x = (input.clientX - bounds.left) / bounds.width
+                val y = (input.clientY - bounds.top) / bounds.height
+                style.setProperty("--light-x", "${x * 100}%")
+                style.setProperty("--light-y", "${y * 100}%")
+                style.setProperty("--reflection", "${atan2(x - .5, .5 - y)}rad")
                 setAttribute("data-lit", "")
             }
             "pointerup" -> if (input.pointerType != "mouse") removeAttribute("data-lit")
