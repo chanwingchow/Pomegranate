@@ -20,7 +20,7 @@ import com.chow.pomegranate.convergence_portal
 import com.chow.pomegranate.extracurricular_activities
 import com.chow.pomegranate.financial_system
 import com.chow.pomegranate.gdufe_blackboard
-import com.chow.pomegranate.gdufe_mooc
+import com.chow.pomegranate.chaoxing_learning
 import com.chow.pomegranate.integrated_platform
 import com.chow.pomegranate.gdufe_name
 import com.chow.pomegranate.library
@@ -79,11 +79,11 @@ enum class UsefulWebsite(
         urlString = "http://2ketang.gdufe.edu.cn",
     ),
 
-    /** 广财慕课 */
-    GdufeMooc(
-        label = Res.string.gdufe_mooc,
+    /** 超星学习通 */
+    ChaoxingLearning(
+        label = Res.string.chaoxing_learning,
         icon = Icons.TwoTone.OndemandVideo,
-        urlString = "https://www.gdufemooc.cn",
+        urlString = "https://gdcj.fanya.chaoxing.com",
     ),
 
     /** 毕博平台 */

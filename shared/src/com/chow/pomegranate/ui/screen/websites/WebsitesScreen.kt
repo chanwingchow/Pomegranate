@@ -116,7 +116,7 @@ private fun WebsitesContent(modifier: Modifier = Modifier) {
         UsefulWebsite.Library,
         UsefulWebsite.AcademicAffairsSystem,
         UsefulWebsite.ExtracurricularActivities,
-        UsefulWebsite.GdufeMooc,
+        UsefulWebsite.ChaoxingLearning,
         UsefulWebsite.GdufeBlackboard
     )
     val campusServices = UsefulWebsite.entries.filterNot { it in learning }
