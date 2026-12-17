@@ -36,6 +36,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,6 +114,19 @@ import com.chow.pomegranate.data.local.PreferenceKeys
 import com.chow.pomegranate.repository.AppPreferenceRepository
 import com.chow.pomegranate.ui.screen.main.me.Gender
 import org.koin.compose.koinInject
+
+internal class SideNavigation(val update: (Int, List<String>) -> Unit) {
+    var onSelect: ((Int) -> Unit)? = null
+}
+
+internal val LocalSideNavigation = compositionLocalOf<SideNavigation?> { null }
+
+private val MainSection.route: NavKey
+    get() = when (this) {
+        MainSection.Modules -> ModulesRoute
+        MainSection.Timetable -> TimetableRoute
+        MainSection.Me -> MeRoute
+    }
 
 /**
  * 主页导航入口。
@@ -227,12 +242,31 @@ private fun MainContent(
         if (destination != TimetableRoute && appBackStack.lastOrNull() is TimetableCourseRoute) appBackStack.removeLastOrNull()
         backStack.selectTopLevel(destination)
     }
-    val isWideNavigation = currentWindowAdaptiveInfoV2().windowSizeClass
+    val sideNavigation = LocalSideNavigation.current
+    if (sideNavigation != null && appBackStack.lastOrNull() == MainRoute) {
+        val labels = MainSection.entries.map { stringResource(it.label) }
+        val selection = MainSection.entries.indexOfFirst { it.route == backStack.last() }
+        DisposableEffect(sideNavigation) {
+            onDispose {
+                sideNavigation.onSelect = null
+                sideNavigation.update(-1, emptyList())
+            }
+        }
+        SideEffect {
+            sideNavigation.onSelect = { index ->
+                MainSection.entries.getOrNull(index)?.let { onNavigate(it.route) }
+            }
+            sideNavigation.update(selection, labels)
+        }
+    }
+    val isWideNavigation = sideNavigation == null && currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+
+    val showBottomBar = sideNavigation == null && !isWideNavigation
 
     // Android 11 使用半透明底色，避免在没有背景模糊时录制整页。
     val supportsBackdropBlur = remember { BlurEffect(1f, 1f).isSupported() }
-    val liquidState = if (!isWideNavigation && supportsBackdropBlur) rememberLiquidState() else null
+    val liquidState = if (showBottomBar && supportsBackdropBlur) rememberLiquidState() else null
     val backdrop = if (liquidState != null) {
         // 页面切换时连同 Scaffold 的底色一起采样，淡入淡出期间也能保持玻璃底色。
         Modifier.liquefiable(liquidState).background(MaterialTheme.colorScheme.background)
@@ -303,7 +337,7 @@ private fun MainContent(
                     },
                 )
 
-                if (!isWideNavigation) {
+                if (showBottomBar) {
                     DisposableEffect(Unit) {
                         onDispose { onBottomNavigationHeightChanged(0) }
                     }
@@ -336,11 +370,7 @@ private fun MainNavigationRail(
 ) {
     NavigationRail {
         MainSection.entries.forEach { section ->
-            val route = when (section) {
-                MainSection.Modules -> ModulesRoute
-                MainSection.Timetable -> TimetableRoute
-                MainSection.Me -> MeRoute
-            }
+            val route = section.route
             NavigationRailItem(
                 selected = currentRoute::class == route::class,
                 onClick = { onNavigate(route) },

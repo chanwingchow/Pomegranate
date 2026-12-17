@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.main.modules
 
+import com.chow.pomegranate.ui.screen.main.LocalSideNavigation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -182,7 +183,14 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
     Scaffold { innerPadding ->
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // 侧栏展开时预留其最终宽度，避免同一次拖动中网格先变宽、再变窄。
-            val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+            val sideNavigation = LocalSideNavigation.current != null
+            // 系统竖栏占用的是安全区，卡片按实际可用宽度缩放。
+            val windowWidth = if (sideNavigation) {
+                maxWidth - innerPadding.calculateStartPadding(layoutDirection) -
+                    innerPadding.calculateEndPadding(layoutDirection)
+            } else {
+                with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+            }
             val compact = maxWidth < 600.dp || windowWidth < 600.dp + 80.dp
             val minTileWidth = 76.dp * fontScale
             val tileWidth = moduleTileWidth(windowWidth, fontScale)
@@ -192,7 +200,7 @@ private fun ModulesContent(onModuleOpened: (Module) -> Unit = {}) {
                 start = sidePadding,
                 top = 16.dp,
                 end = sidePadding,
-                bottom = 104.dp,
+                bottom = if (sideNavigation) 16.dp else 104.dp,
             )
             val contentWidth = with(density) {
                 constraints.maxWidth - contentPadding.calculateStartPadding(layoutDirection).roundToPx() -

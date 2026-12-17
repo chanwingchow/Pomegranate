@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.main.timetable
 
+import com.chow.pomegranate.ui.screen.main.LocalSideNavigation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.BorderStroke
@@ -373,7 +374,7 @@ private fun TimetableContent(
 
                 is TimetableUiState.Success -> BoxWithConstraints(contentModifier) {
                     val sidePadding = maxWidth.timetableSpacing(8.dp, 16.dp)
-                    val toolbarSpace = with(FloatingToolbarDefaults) { ContainerSize + ScreenOffset }
+                    val toolbarSpace = if (LocalSideNavigation.current != null) 16.dp else with(FloatingToolbarDefaults) { ContainerSize + ScreenOffset }
                     val bottom = padding.calculateBottomPadding() + maxWidth.timetableSpacing(toolbarSpace, 16.dp)
                     if (useDayView) Column(Modifier.fillMaxSize()) {
                         TimetableDayDates(

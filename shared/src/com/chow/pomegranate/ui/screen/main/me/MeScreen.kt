@@ -1,5 +1,6 @@
 package com.chow.pomegranate.ui.screen.main.me
 
+import com.chow.pomegranate.ui.screen.main.LocalSideNavigation
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -215,7 +216,7 @@ private fun MeContent(
                     ),
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp, top = 16.dp,
-                    bottom = 16.dp + innerPadding.calculateBottomPadding() + with(
+                    bottom = 16.dp + innerPadding.calculateBottomPadding() + if (LocalSideNavigation.current != null) 0.dp else with(
                         FloatingToolbarDefaults
                     ) { ContainerSize + ScreenOffset }),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
