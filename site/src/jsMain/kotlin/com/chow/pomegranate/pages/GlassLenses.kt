@@ -10,10 +10,9 @@ import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.hypot
-import kotlin.math.min
 import kotlin.math.roundToInt
 
-// Generate once per shape. SVG scales the map with the control, including during a drag.
+// Use a single small displacement map for the moving thumb.
 @Composable
 internal fun GlassLenses() {
     if (AppGlobals.isExporting) return
@@ -23,27 +22,26 @@ internal fun GlassLenses() {
         svg.setAttribute("height", "0")
         svg.setAttribute("style", "position:absolute")
         svg.setAttribute("aria-hidden", "true")
-        svg.innerHTML = lens("bar", 242, 54, 18) + lens("thumb", 77, 44, 12) +
-            lens("link", 125, 54, 20) + lens("menu", 350, 170, 30)
+        svg.innerHTML = thumbLens()
         document.body?.appendChild(svg)
         onDispose { svg.remove() }
     }
 }
 
-private fun lens(id: String, width: Int, height: Int, strength: Int): String {
+private fun thumbLens(): String {
+    val width = 77
+    val height = 44
     val canvas = document.createElement("canvas") as HTMLCanvasElement
     canvas.width = width
     canvas.height = height
     val context = canvas.getContext("2d") as? CanvasRenderingContext2D ?: return ""
     val image = context.createImageData(width.toDouble(), height.toDouble())
     val pixels = Uint8Array(image.data.buffer)
-    val radius = min(height / 2.0, 27.0)
-    // R/G sample towards the centre for mild magnification, then bend more at the rim.
-    fun channel(pixel: Int, size: Int, normal: Double, bend: Double): Byte {
-        val magnification = (pixel + .5 - size / 2.0) * .05
-        val shift = magnification + normal * bend
-        return (127.5 - 255 * shift / strength).roundToInt().coerceIn(0, 255).toByte()
-    }
+    val radius = height / 2.0
+    // Neutral R/G at the centre. A scale of 3 limits each axis to 1.5 CSS pixels.
+    fun channel(normal: Double, bend: Double): Byte =
+        (127.5 - 127.5 * normal / radius * bend).roundToInt().coerceIn(0, 255).toByte()
+
     fun normal(pixel: Int, size: Int): Double {
         val p = pixel + 0.5
         return p - p.coerceIn(radius, size - radius)
@@ -52,19 +50,19 @@ private fun lens(id: String, width: Int, height: Int, strength: Int): String {
         val dy = normal(y, height)
         for (x in 0 until width) {
             val dx = normal(x, width)
-            val distance = min(1.0, hypot(dx, dy) / radius)
-            val bend = .14 * distance * distance
+            val distance = ((hypot(dx, dy) - radius + 6.0) / 6.0).coerceIn(0.0, 1.0)
+            val bend = distance * distance
             val offset = 4 * (y * width + x)
-            pixels[offset] = channel(x, width, dx, bend)
-            pixels[offset + 1] = channel(y, height, dy, bend)
+            pixels[offset] = channel(dx, bend)
+            pixels[offset + 1] = channel(dy, bend)
             pixels[offset + 3] = 255.toByte()
         }
     }
     context.putImageData(image, 0.0, 0.0)
     return """
-        <filter id="lens-$id" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <filter id="lens-thumb" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
           <feImage href="${canvas.toDataURL()}" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="$strength" xChannelSelector="R" yChannelSelector="G"/>
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="3" xChannelSelector="R" yChannelSelector="G"/>
         </filter>
     """.trimIndent()
 }

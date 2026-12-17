@@ -192,7 +192,8 @@ h1::after {
   --press-light: radial-gradient(4rem at var(--light-x, 50%) var(--light-y, 50%), var(--glint, transparent), transparent);
   box-shadow: var(--button-shadow);
   transition: translate var(--motion-fast), box-shadow var(--motion-fast),
-    --glint .25s ease-out, border-radius var(--motion-fast), filter var(--motion-fade);
+    --glint .25s ease-out, border-radius var(--motion-fast), filter var(--motion-fade),
+    background-color var(--motion-fade), color var(--motion-fade);
 }
 .download-primary {
   flex: 1;
@@ -208,7 +209,12 @@ h1::after {
   background: var(--press-light), var(--arrow-fill);
   padding: 0;
 }
-.downloads:has(:popover-open) .download-options { border-radius: 2rem; }
+.downloads:has(:popover-open) .download-options {
+  background-color: #fff;
+  color: #472131;
+  border-radius: 2rem;
+  box-shadow: 0 2px 5px #40152c1a, 0 5px 14px #4b23312b;
+}
 .source-link:active {
   border-radius: .875rem;
   scale: .96;
@@ -292,15 +298,9 @@ h1::after {
   -webkit-backdrop-filter: blur(var(--blur, 3px)) saturate(135%);
   backdrop-filter: blur(var(--blur, 3px)) saturate(135%);
 }
-/* Bend only the backdrop so text and hit targets stay aligned. */
-@supports (backdrop-filter: url("#lens-bar")) {
-  .switcher { --lens: url("#lens-bar"); }
-  .switcher::before { --lens: url("#lens-thumb"); }
-  .source-link { --lens: url("#lens-link"); }
-  .versions-panel { --lens: url("#lens-menu"); }
-  .versions-panel, .source-link, .switcher, .switcher::before {
-    backdrop-filter: blur(var(--blur, 3px)) var(--lens) saturate(135%);
-  }
+/* Refracting both the track and the thumb mirrors the ribbon at their edges. */
+@supports (backdrop-filter: url("#lens-thumb")) {
+  .switcher::before { backdrop-filter: url("#lens-thumb") saturate(120%); }
 }
 @supports (mask-composite: exclude) {
   .versions-panel, .source-link, .switcher { border-color: transparent; }
@@ -646,22 +646,25 @@ h1::after {
     width: calc(var(--segment) + 2 * var(--lift) - 6px);
     translate: var(--thumb-x) 0;
     border-radius: 999px;
-    padding: calc(1px + var(--lift) * .43) max(0px, var(--bend))
-      calc(1px + var(--lift) * .43) max(0px, -1 * var(--bend));
-    background: linear-gradient(90deg, transparent, white 24% 76%, transparent)
+    /* Move the shine without changing the mask's layout on every pointer move. */
+    padding: calc(1px + var(--lift) * .43);
+    background: linear-gradient(90deg, transparent 12%, white 34% 66%, transparent 88%)
       calc(50% + 4 * var(--bend)) center / 150% 100% no-repeat;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
     opacity: .45;
     transition: opacity var(--motion-fade);
   }
-  .switcher:is([data-dragging], :has(button:active)) .switcher-highlight::before { opacity: .85; }
+  .switcher[data-dragging] .switcher-highlight::before { opacity: .85; }
 }
 .switcher:has(:nth-child(2)[aria-pressed=true]) { --selected-x: var(--segment); }
 .switcher:has(:nth-child(3)[aria-pressed=true]) { --selected-x: calc(2 * var(--segment)); }
-.switcher:has(button:active), .switcher[data-dragging] { --lift: .69rem; }
-.switcher[data-dragging] { transition-property: --lift; }
-.switcher:is([data-dragging], :has(button:active))::before {
+.switcher:not([data-dragging]):has(button:active) { --lift: .12rem; }
+.switcher[data-dragging] {
+  --lift: .69rem;
+  transition-property: --lift;
+}
+.switcher[data-dragging]::before {
   --depth: 6px;
   background: linear-gradient(180deg, transparent 30%, #ffffff40), var(--lens-base);
 }
@@ -718,11 +721,17 @@ h1::after {
     from { --rim-angle: -68deg; }
     to { --rim-angle: -23deg; }
   }
-  :is(.source-link, .switcher, .versions-panel):not([data-lit])::after {
+  .source-link::after, .versions-panel:not([data-lit])::after {
     animation: rim-drift 5s ease-in-out infinite alternate;
   }
-  :is(.source-link, .switcher, .versions-panel)[data-lit]::after {
+  .versions-panel[data-lit]::after {
     --rim-angle: var(--reflection, -48deg);
+  }
+  .switcher::after {
+    --light-x: calc(var(--inset) + var(--thumb-x) + var(--segment) / 2);
+    --light-y: 50%;
+  }
+  .switcher[data-dragging]::after, :is(.source-link, .versions-panel)[data-lit]::after {
     --glint: #fff;
     transition-duration: 55ms, 120ms;
   }
@@ -827,6 +836,26 @@ h1::after {
     border-color: #ffffff26;
   }
   .source-link, .versions-panel, .switcher button { color: #fff; }
+  .source-link {
+    --blur: 2px;
+    border-color: #ffffff54;
+    background:
+      radial-gradient(ellipse 85% 40% at 68% 108%, #e6dcff42, transparent),
+      linear-gradient(168deg, #ffffff38, #ffffff08 43%, transparent 47%, #ffffff12 48%, transparent 80%),
+      #b3a7cd35;
+    box-shadow: inset 0 0 6px #ffffff24, inset 0 -4px 9px #d2bcf41f,
+      0 2px 4px #0b041633, 0 8px 18px #09041840;
+  }
+  @supports (mask-composite: exclude) {
+    .source-link { border-color: transparent; }
+    .source-link::after {
+      padding: 1px;
+      background:
+        radial-gradient(42px at var(--light-x, 50%) var(--light-y, 0%), var(--glint, transparent), transparent),
+        conic-gradient(from var(--rim-angle), #fff, #fff3 54deg, #fff4 128deg,
+          #fffe 180deg, #fff3 235deg, #fff4 312deg, #fff);
+    }
+  }
   .versions-panel {
     --glass-tint: #4a405b79;
     --blur: 5px;

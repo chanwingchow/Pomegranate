@@ -49,7 +49,7 @@ fun HomePage() {
     GlassLenses()
     DisposableEffect(Unit) {
         val lights = listOf(
-            ".switcher", ".source-link", ".versions-panel", ".download-primary", ".download-options",
+            ".source-link", ".versions-panel", ".download-primary", ".download-options",
         ).mapNotNull {
             (document.querySelector(it) as? HTMLElement)?.trackLight()
         }
@@ -69,8 +69,8 @@ private fun HTMLElement.trackLight(): () -> Unit {
                 val y = (input.clientY - bounds.top) / bounds.height
                 style.setProperty("--light-x", "${x * 100}%")
                 style.setProperty("--light-y", "${y * 100}%")
-                style.setProperty("--reflection", "${atan2(x - .5, .5 - y)}rad")
-                setAttribute("data-lit", "")
+                if (id == "versions") style.setProperty("--reflection", "${atan2(x - .5, .5 - y)}rad")
+                if (!hasAttribute("data-lit")) setAttribute("data-lit", "")
             }
             "pointerup" -> if (input.pointerType != "mouse") removeAttribute("data-lit")
             else -> removeAttribute("data-lit")
@@ -208,7 +208,8 @@ private fun HTMLElement.trackSelection(current: () -> Screen, select: (Screen) -
             }
             val offset = (input.clientX - firstCenter).coerceIn(0.0, step * Screen.entries.lastIndex)
             style.setProperty("--drag-x", "${offset}px")
-            select(Screen.entries[(offset / step).roundToInt()])
+            val target = Screen.entries[(offset / step).roundToInt()]
+            if (target != current()) select(target)
         } else {
             // Touch transfers implicit capture from the button to the bar.
             if (event.type == "lostpointercapture" && event.target != this) return@handle
