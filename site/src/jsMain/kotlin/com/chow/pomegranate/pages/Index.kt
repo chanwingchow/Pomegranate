@@ -46,7 +46,7 @@ fun HomePage() {
     }
     AnimateLayoutChange()
     DisposableEffect(Unit) {
-        val lights = listOf(".switcher", ".source-link").mapNotNull {
+        val lights = listOf(".switcher", ".source-link", ".versions-panel").mapNotNull {
             (document.querySelector(it) as? HTMLElement)?.trackLight()
         }
         onDispose { lights.forEach { it() } }
