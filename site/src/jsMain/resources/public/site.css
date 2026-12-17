@@ -192,8 +192,7 @@ h1::after {
   --press-light: radial-gradient(4rem at var(--light-x, 50%) var(--light-y, 50%), var(--glint, transparent), transparent);
   box-shadow: var(--button-shadow);
   transition: translate var(--motion-fast), box-shadow var(--motion-fast),
-    --glint .25s ease-out, border-radius var(--motion-fast), filter var(--motion-fade),
-    background-color var(--motion-fade), color var(--motion-fade);
+    --glint .25s ease-out, border-radius var(--motion-fast), filter var(--motion-fade);
 }
 .download-primary {
   flex: 1;
@@ -203,18 +202,13 @@ h1::after {
 }
 .download-options {
   width: 3.5rem;
-  color: inherit;
+  color: #fff;
   border: none;
   border-radius: .6rem 2rem 2rem .6rem;
   background: var(--press-light), var(--arrow-fill);
   padding: 0;
 }
-.downloads:has(:popover-open) .download-options {
-  background-color: #fff;
-  color: #472131;
-  border-radius: 2rem;
-  box-shadow: 0 2px 5px #40152c1a, 0 5px 14px #4b23312b;
-}
+.downloads:has(:popover-open) .download-options { border-radius: 2rem; }
 .source-link:active {
   border-radius: .875rem;
   scale: .96;
@@ -294,6 +288,15 @@ h1::after {
     inset 0 0 5px #3e254522, 0 1px 2px #33142915,
     0 var(--depth, 5px) calc(2.5 * var(--depth, 5px)) var(--glass-shadow);
 }
+.source-link {
+  background:
+    radial-gradient(ellipse 74% 18% at 72% 105%, var(--glass-edge), transparent),
+    linear-gradient(164deg, var(--glass-shine) -18%, transparent 42%, #ffffff19 43%, transparent 72%),
+    var(--glass-tint);
+  box-shadow: inset 0 2px 2px var(--glass-shine), inset 0 -2px 2px var(--glass-edge),
+    inset 0 0 7px #42224b38, 0 1px 3px #33142924,
+    0 var(--depth, 5px) calc(2.5 * var(--depth, 5px)) var(--glass-shadow);
+}
 .versions-panel, .source-link, .switcher, .switcher::before {
   -webkit-backdrop-filter: blur(var(--blur, 3px)) saturate(135%);
   backdrop-filter: blur(var(--blur, 3px)) saturate(135%);
@@ -323,16 +326,29 @@ h1::after {
   }
   .versions-panel::after {
     inset: 0;
-    padding: 1.5px;
+    padding: 2px;
     border-radius: calc(1.6rem - 1px);
+    background:
+      radial-gradient(85px at var(--light-x, 0%) var(--light-y, 0%), var(--glint, transparent), transparent),
+      linear-gradient(calc(160deg + var(--rim-angle)), #fff 2%, #fff2 24%, #fff9 40%, #fff1 58%, #fff3 75%, #fff 97%);
   }
 }
 .versions-panel {
-  --blur: 4px;
-  --depth: 12px;
-  --glass-tint: #ffffff32;
-  --glass-shine: #ffffff87;
+  --blur: 3px;
+  --glass-tint: #ffffff25;
+  --glass-shine: #fffe;
   --glass-edge: #fff9;
+  --glass-shade: #653a752b;
+  /* A clear centre and curved internal reflections keep the backdrop aligned. */
+  background:
+    radial-gradient(ellipse 65% 14% at 68% 104%, var(--glass-shine), transparent),
+    radial-gradient(ellipse 74% 18% at 26% -5%, var(--glass-edge), transparent),
+    linear-gradient(155deg, var(--glass-edge) -12%, transparent 34%, #ffffff28 34.5%, transparent 58%),
+    var(--glass-tint);
+  box-shadow:
+    inset 0 2px 3px var(--glass-shine), inset 0 -3px 4px var(--glass-edge),
+    inset 0 0 0 5px #ffffff15, inset 0 0 6px 5px var(--glass-shade),
+    0 2px 4px #27112f24, 0 14px 32px var(--glass-shadow);
   text-shadow: 0 1px 3px #fffe;
   position: fixed;
   width: min(23.5rem, 91vw);
@@ -713,7 +729,7 @@ h1::after {
 }
 @media (hover: hover) and (pointer: fine) {
   .release-link:hover, .release-version:hover { color: var(--accent); }
-  .download-primary:hover, .download-options:hover { filter: brightness(1.08); }
+  .download-primary:hover, .download-options:hover { filter: brightness(var(--download-hover, 1.08)); }
   .source-link:hover { filter: brightness(1.04); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -781,7 +797,8 @@ h1::after {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark;
+    /* Override the runtime light scheme so auto-darkening leaves our dark palette intact. */
+    color-scheme: only dark !important;
     color: #fff6f3;
     --muted: #d0c1cc;
     --line: #fff2;
@@ -823,11 +840,12 @@ h1::after {
   }
   h1::after { filter: drop-shadow(0 0 9px #ff76617a); }
   .download-split {
-    color: #300f19;
-    --primary-fill: linear-gradient(115deg, #ffa181, #ff7086);
-    --arrow-fill: #ff7791;
+    --primary-fill: linear-gradient(115deg, #d43e30, #cc3048 55%, #be2356);
+    --arrow-fill: #be2356;
+    --download-hover: .96;
     --button-shadow: 0 9px 28px -8px #fd405860;
   }
+  .download-primary:active, .download-options:active { --glint: #ff846e18; }
   .versions-panel, .source-link, .switcher {
     --glass-tint: #837b9b73;
     --glass-shine: #ffffff38;
@@ -857,11 +875,12 @@ h1::after {
     }
   }
   .versions-panel {
-    --glass-tint: #4a405b79;
-    --blur: 5px;
+    --glass-tint: #564e686b;
+    --glass-shade: #150e2659;
+    --blur: 4px;
     text-shadow: 0 1px 4px #11091be6;
-    --glass-shine: #ffffff24;
-    --glass-edge: #ffffff12;
+    --glass-shine: #ffffff60;
+    --glass-edge: #ffffff30;
   }
   .platform + .platform { border-color: #ffffff38; }
   .release-link, .versions-note a { color: #fff; text-decoration-color: #ffffff85; }
