@@ -353,8 +353,10 @@ private class InMemoryAcademicAffairs : AcademicAffairs {
             })
 
         override suspend fun getCampusCalendar(semester: Semester): CampusCalendar {
-            val start = if (semester.term == Semester.Term.First) LocalDate(semester.year, 9, 1)
-            else LocalDate(semester.year + 1, 2, 20)
+            val start = if (semester.term == Semester.Term.First) {
+                val september = LocalDate(semester.year, 9, 1)
+                september.plus(DayOfWeek.SUNDAY.ordinal - september.dayOfWeek.ordinal, DateTimeUnit.DAY)
+            } else LocalDate(semester.year + 1, 2, 20)
             return CampusCalendar(semester, start..start.plus(125, DateTimeUnit.DAY))
         }
 

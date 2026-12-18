@@ -88,6 +88,7 @@ import com.chow.pomegranate.repository.NationalHolidayRepository
 import com.chow.pomegranate.repository.NationalHolidayYear
 import com.chow.pomegranate.repository.bundledNationalHoliday
 import com.chow.pomegranate.repository.currentLocalDate
+import com.chow.pomegranate.repository.firstTeachingMonday
 import com.chow.pomegranate.repository.holidayMarkers
 import com.chow.pomegranate.repository.CampusCalendarRepository
 import com.chow.pomegranate.service.foundation.Semester
@@ -713,7 +714,6 @@ internal fun holidayScheduleYears(start: YearMonth, end: YearMonth): IntRange =
     start.year..(end.year + if (end.month == Month.DECEMBER) 1 else 0)
 
 internal fun ClosedRange<LocalDate>.teachingWeek(monday: LocalDate): Int? {
-    val firstMonday = start.monday()
-    if (monday < firstMonday || monday > endInclusive) return null
-    return firstMonday.daysUntil(monday) / 7 + 1
+    if (monday < start.monday() || monday > endInclusive) return null
+    return start.firstTeachingMonday().daysUntil(monday) / 7 + 1
 }

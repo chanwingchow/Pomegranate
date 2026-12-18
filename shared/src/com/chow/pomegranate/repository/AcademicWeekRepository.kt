@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -29,6 +30,10 @@ internal fun currentLocalDate(): LocalDate =
     Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 private fun LocalDate.monday(): LocalDate = minus(DatePeriod(days = dayOfWeek.ordinal))
+
+// 取距校历首日最近的周一。周一至周四归本周，周五至周日归下周。
+internal fun LocalDate.firstTeachingMonday(): LocalDate =
+    plus(DatePeriod(days = 3)).monday()
 
 @Serializable
 internal data class AcademicWeekAnchor(val week: Int, val monday: LocalDate) {
@@ -99,9 +104,8 @@ class AcademicWeekRepository(
                     )
                     else (calendars?.observe(semester) ?: flowOf(null)).map { calendar ->
                         val week = calendar?.start?.let { start ->
-                            if (date < start) 0 else AcademicWeekAnchor(1, start.monday()).weekOn(
-                                date
-                            )
+                            if (date < start) 0
+                            else AcademicWeekAnchor(1, start.firstTeachingMonday()).weekOn(date)
                         }
                         AcademicWeekSelection(week)
                     }

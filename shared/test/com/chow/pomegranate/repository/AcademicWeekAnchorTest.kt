@@ -6,6 +6,14 @@ import kotlin.test.assertEquals
 
 class AcademicWeekAnchorTest {
     @Test
+    fun semesterStartsUseTheNearestMondayForEveryWeekday() {
+        for (day in 7..13) {
+            val expected = if (day <= 10) LocalDate(2026, 9, 7) else LocalDate(2026, 9, 14)
+            assertEquals(expected, LocalDate(2026, 9, day).firstTeachingMonday())
+        }
+    }
+
+    @Test
     fun increasesOnMondayInsteadOfSevenDaysAfterTheSettingWasChanged() {
         val anchor = AcademicWeekAnchor(8, LocalDate(2026, 11, 9))
         assertEquals(8, anchor.weekOn(LocalDate(2026, 11, 9)))

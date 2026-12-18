@@ -25,6 +25,27 @@ import kotlin.test.*
 
 class AcademicWeekRepositoryTest {
     @Test
+    fun offlineRestartRecalculatesTheWeekFromTheCachedSunday() = runBlocking {
+        withWeekDatabase { preferences ->
+            val session = CalendarWeekSession()
+            val snapshots = memoryAcademicSnapshots()
+            fun reopen() = AcademicWeekRepository(
+                preferences, CampusCalendarRepository(MockAcademicAffairs(0, 0), session, snapshots)
+            )
+            val date = LocalDate(2026, 12, 18)
+            val dates = MutableStateFlow(date)
+            assertEquals(15, reopen().observeSelection(dates).first { it.week != null }.week)
+            session.state.value = SessionState.Inactive
+            val offline = reopen()
+            assertEquals(AcademicWeekSelection(15), offline.observeSelection(dates).first())
+            offline.set(16, date)
+            assertEquals(AcademicWeekSelection(16, true), reopen().observeSelection(dates).first())
+            offline.reset(date)
+            assertEquals(AcademicWeekSelection(15), reopen().observeSelection(dates).first())
+        }
+    }
+
+    @Test
     fun persistsTheMondayAnchorAndResetsItOnlyWhenTheUserRecalibrates() = runBlocking {
         withWeekDatabase { preferences ->
             val repository = AcademicWeekRepository(preferences)
@@ -57,21 +78,28 @@ class AcademicWeekRepositoryTest {
             val session = CalendarWeekSession()
             val calendars = CampusCalendarRepository(MockAcademicAffairs(0, 0), session, memoryAcademicSnapshots())
             val repository = AcademicWeekRepository(preferences, calendars)
-            val first = LocalDate(2026, 9, 1)
-            val later = LocalDate(2026, 9, 14)
-            val nextTerm = LocalDate(2027, 2, 23)
+            val first = LocalDate(2026, 9, 7)
+            val later = LocalDate(2026, 9, 21)
+            val nextTerm = LocalDate(2027, 3, 2)
             // Older automatic initialization wrote this anchor without a numeric override.
             preferences.set(PreferenceKeys.WEEK_ANCHOR, """{"week":0,"monday":"2026-08-31"}""")
 
             assertEquals(
                 AcademicWeekSelection(0),
-                repository.observeSelection(MutableStateFlow(LocalDate(2026, 8, 31))).first { it.week != null }
+                repository.observeSelection(MutableStateFlow(LocalDate(2026, 9, 6))).first { it.week != null }
             )
             assertEquals(
                 AcademicWeekSelection(1),
                 repository.observeSelection(MutableStateFlow(first)).first()
             )
             assertEquals(3, repository.get(later))
+            assertEquals(15, repository.get(LocalDate(2026, 12, 18)))
+            assertEquals(15, repository.get(LocalDate(2026, 12, 20)))
+            assertEquals(16, repository.get(LocalDate(2026, 12, 21)))
+            assertEquals(
+                AcademicWeekSelection(1),
+                repository.observeSelection(MutableStateFlow(LocalDate(2027, 2, 23))).first { it.week != null }
+            )
 
             repository.set(8, first)
             assertEquals(

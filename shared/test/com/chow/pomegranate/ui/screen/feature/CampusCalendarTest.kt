@@ -14,6 +14,18 @@ import kotlin.test.assertTrue
 
 class CampusCalendarTest {
     @Test
+    fun openingSundayIsVisibleWithoutAdvancingTeachingWeeks() {
+        val range = LocalDate(2026, 9, 6)..LocalDate(2027, 1, 30)
+        val weeks = calendarWeeks(range, emptyMap())
+        assertEquals(listOf(range.start), weeks.first().dates.filterNotNull())
+        assertEquals(0, weeks.first().number)
+        assertEquals(1, weeks[1].number)
+        assertEquals(15, weeks.single { LocalDate(2026, 12, 18) in it.dates }.number)
+        assertEquals(21, weeks.last().number)
+        assertEquals(range.endInclusive, weeks.last().dates.filterNotNull().last())
+    }
+
+    @Test
     fun officialDaysOffAndMakeupWorkdaysStayDistinct() {
         val marks = holidayMarkers(
             listOfNotNull(
