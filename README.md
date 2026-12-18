@@ -1,7 +1,7 @@
 # 小石榴 - 跨平台广财教务直连软件
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![最新版本](https://img.shields.io/github/v/release/chanwingchow/Pomegranate?label=最新版本&color=ff7059)](https://github.com/chanwingchow/Pomegranate/releases/latest)
+[![最新版本](https://img.shields.io/github/v/release/pompose/Pomegranate?label=最新版本&color=ff7059)](https://github.com/pompose/Pomegranate/releases/latest)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="readme/banner-dark.png" />
@@ -32,7 +32,7 @@
 
 ## 如何下载
 
-安卓和电脑用户可在 [**最新版下载页**](https://github.com/chanwingchow/Pomegranate/releases/latest) 的 **Assets（附件）** 中按文件名后缀选择安装包。iPhone 和 iPad 用户请联系开发者 [chanwingchow@163.com](mailto:chanwingchow@163.com) 获取 TestFlight 内测邀请。
+安卓和电脑用户可在 [**最新版下载页**](https://github.com/pompose/Pomegranate/releases/latest) 的 **Assets（附件）** 中按文件名后缀选择安装包。iPhone 和 iPad 用户请联系开发者 [chanwingchow@163.com](mailto:chanwingchow@163.com) 获取 TestFlight 内测邀请。
 
 | 你的设备 | 下载哪个 | 怎么安装 |
 | --- | --- | --- |

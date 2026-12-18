@@ -47,9 +47,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.StringResource
 
-internal const val PROJECT_URL = "https://github.com/chanwingchow/Pomegranate"
+internal const val PROJECT_URL = "https://github.com/pompose/Pomegranate"
 internal const val RELEASES_URL = "$PROJECT_URL/releases"
-internal const val RELEASES_API = "https://api.github.com/repos/chanwingchow/Pomegranate/releases"
+internal const val RELEASES_API = "https://api.github.com/repos/pompose/Pomegranate/releases"
 internal const val UPDATE_API = "$RELEASES_API/latest"
 private const val MAX_PACKAGE_SIZE = 512L * 1024 * 1024
 private const val MIN_PARALLEL_PACKAGE_SIZE = 8L * 1024 * 1024
