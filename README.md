@@ -32,16 +32,16 @@
 
 ## 如何下载
 
-打开 [**最新版下载页**](https://github.com/chanwingchow/Pomegranate/releases/latest)，找到 **Assets（附件）**，按设备选择安装包。只看文件名的结尾即可。
+安卓和电脑用户可在 [**最新版下载页**](https://github.com/chanwingchow/Pomegranate/releases/latest) 的 **Assets（附件）** 中按文件名后缀选择安装包。iPhone 和 iPad 用户请联系开发者 [chanwingchow@163.com](mailto:chanwingchow@163.com) 获取 TestFlight 内测邀请。
 
 | 你的设备 | 下载哪个 | 怎么安装 |
 | --- | --- | --- |
 | 安卓手机、平板、折叠屏（ARM64） | `.apk` | 在设备上打开文件，按提示安装 |
+| iPhone、iPad（iOS / iPadOS 18.2 及以上） | [TestFlight](https://apps.apple.com/cn/app/testflight/id899247664)（邀请制内测） | 先安装 TestFlight，再点开邀请邮件中的链接安装小石榴，后续可在 TestFlight 中更新 |
 | Windows 电脑（x64） | `.msi` | 双击文件，按提示安装 |
 | Windows 电脑（x64，免安装） | `portable.zip` | 完整解压后，双击文件夹里的 `com.chow.pomegranate.exe` |
 | Mac 电脑（M 系列芯片） | `.dmg` | 打开文件，把小石榴拖到“应用程序”文件夹 |
 | Linux 电脑（x64，支持 DEB 包） | `.deb` | 用系统的软件安装工具打开 |
-| iPhone | 即将到来 | 计划通过 TestFlight 发布，目前开发者账号**正在审核中** |
 
 ## 致谢
 
